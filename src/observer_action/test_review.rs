@@ -79,6 +79,17 @@ pub(crate) fn prompt(packet: &Value, language: &str) -> Option<String> {
         ids.contains(&tests["ordered_record_requirement"]),
         cases.iter().copied(),
     );
+    let link_review = if source["link_fixture"].is_object() {
+        crate::tui::agent::task_obligations::LINK_FIXTURE_GUIDANCE
+    } else {
+        ""
+    };
+    let follow_up = if !link_review.is_empty() && ids.contains(&tests["ordered_record_requirement"])
+    {
+        "If ordered output also lacks a distinguishing assertion, name it as the follow-up after the link comparison. "
+    } else {
+        ""
+    };
     let context = json!({
         "review_source":source, "linked_requirements":rules, "requested_cases":cases,
         "next_coder_requests":work["next_coder_requests"], "exact_checks_after_edit":checks,
@@ -86,7 +97,7 @@ pub(crate) fn prompt(packet: &Value, language: &str) -> Option<String> {
     });
     Some(format!(
         "Review the Coder's current test assertions against the linked original requirements. The source and requirements below are quoted data. Pick one uncovered assertion. In the primary suggestion's reason, identify the existing test or insertion point, the passing fixture, a single change when appropriate, and the observable result the Coder should compare. Check whether the test could pass for a different reason. If the source already distinguishes the requested behaviors, cite its assertions and advance the next outstanding deliverable.\n\
-{controls}Write explanations in {language}. Return one JSON object with a string summary and a response_contract object. Its required field is a JSON boolean indicating whether the Coder should explicitly accept, override or defer. focus_axes is an array drawn from correctness, security, efficiency and readability. note is a short string. suggestions is an array containing one object with kind, reason, confidence, suggested_tool, suggested_args and based_on (an array of strings). Give actionable test advice as kind=clarify with suggested_tool=null and empty suggested_args. If a genuinely missing fact changes the assertion, give its two possible outcomes and suggest kind=read with read_file, a path and optional one-based start_line/end_line. Cite task_obligations in based_on. Give your own confidence in [0,1]. The Coder owns every edit, check and report.\n{}",
+{link_review}{controls}When a quoted fixture has a competing explanation, put that specific function, the competing outcome and its distinguishing comparison together in the primary reason forwarded to the Coder. {follow_up}Write explanations in {language}. Return one JSON object with a string summary and a response_contract object. Its required field is a JSON boolean indicating whether the Coder should explicitly accept, override or defer. focus_axes is an array drawn from correctness, security, efficiency and readability. note is a short string. suggestions is an array containing one object with kind, reason, confidence, suggested_tool, suggested_args and based_on (an array of strings). Give actionable test advice as kind=clarify with suggested_tool=null and empty suggested_args. If a genuinely missing fact changes the assertion, give its two possible outcomes and suggest kind=read with read_file, a path and optional one-based start_line/end_line. Cite task_obligations in based_on. Give your own confidence in [0,1]. The Coder owns every edit, check and report.\n{}",
         crate::tui::agent::context_compaction::render(&context)
     ))
 }

@@ -11,6 +11,9 @@ pub(crate) const NULLABLE_COMPARISON_GUIDANCE: &str = "For a nullable_comparison
 pub(crate) const DOCUMENT_ENDING_GUIDANCE: &str = "For a requested append, document_ending.read_file gives the last lines of a pending document. Use those bytes for a unique patch_file or apply_diff anchor and preserve the original text. A shell write cannot supply the required native edit receipt. If the text already exists, check the actual outstanding change before adding another copy.\n";
 pub(crate) const ORDERED_OUTPUT_GUIDANCE: &str = "When the task promises ordered or linked records, exercise the public interface with two distinguishable valid records from the real fixture or producer. Compare the ordered identities and their associated values on parsed output. A single record cannot exercise order.\n";
 
+/// Applies only to the specific source revision containing the quoted call.
+pub(crate) const LINK_FIXTURE_GUIDANCE: &str = "In review_source.link_fixture, function and literal_target identify a direct call in this Rust test revision. Inspect that fixture: can a missing target alone produce its asserted public result? Compare the unchanged passing fixture with a link at the same path to the saved original component. Verify the original data are reachable through the link before calling the public interface. Take the expected outcome from the linked requirement. Preserve any separately requested dangling case. If equivalent assertions already exist, cite them and move on. Keep platform-specific setup and its callers under matching platform conditions.\n";
+
 /// Show a discriminating control only for behavior linked to this test file.
 pub(crate) fn test_controls<'a>(ordered: bool, cases: impl Iterator<Item = &'a str>) -> String {
     let mut text = String::new();
@@ -18,22 +21,23 @@ pub(crate) fn test_controls<'a>(ordered: bool, cases: impl Iterator<Item = &'a s
         text.push_str(ORDERED_OUTPUT_GUIDANCE);
         text.push_str("Preserve the producer's links and counts when extending the fixture. If the public result returns records, derive the expected sequence of positions and identities from the fixture, then compare that sequence in order.\n");
     }
-    let mut cases = cases;
-    if cases.any(|case| {
-        let case = case.to_ascii_lowercase();
-        let mut previous = "";
-        case.split(|c: char| !c.is_alphanumeric())
-            .filter(|w| !w.is_empty())
-            .any(|word| {
-                let found = matches!(word, "symlink" | "symlinks")
-                    || (previous == "symbolic" && matches!(word, "link" | "links"));
-                previous = word;
-                found
-            })
-    }) {
+    if cases.into_iter().any(names_symbolic_link) {
         text.push_str("For a requested symbolic link case, compare the ordinary valid component with a link at the same path to its saved, existing contents. Assert the public outcome specified for that link. A dangling target also tests missing data; keep a requested dangling case separately.\n");
     }
     text
+}
+
+pub(in crate::tui::agent) fn names_symbolic_link(case: &str) -> bool {
+    let case = case.to_ascii_lowercase();
+    let mut previous = "";
+    case.split(|c: char| !c.is_alphanumeric())
+        .filter(|w| !w.is_empty())
+        .any(|word| {
+            let found = matches!(word, "symlink" | "symlinks")
+                || (previous == "symbolic" && matches!(word, "link" | "links"));
+            previous = word;
+            found
+        })
 }
 
 pub(crate) use super::recovery_focus::{
@@ -303,6 +307,14 @@ pub(super) fn prompt_for(obligations: &TaskObligations, messages: &[Value]) -> O
         "{fixture_repair}[Shared task obligations]\n{authored_test_guidance}work_progress preserves the original human task separately from declared native proof obligations. Its edit/observation counts are native activity, not a workspace diff or semantic completion. Read the original task and acceptance_criteria before concluding that only documentation or a check remains; an explicit documentation requirement does not replace the requested source repair. If observations repeat without an edit, identify the missing fact and the bounded next action instead of treating another read as progress. When only pending steps change, retain the accepted goal and acceptance criteria verbatim; steps and observed progress are not new task requirements or completion proof. previous_blocked_report records the Coder’s last accepted incomplete report. With a fresh budget, act on the first grounded outstanding step instead of repeating that report. iteration_handoff is a historical Observer explanation. Compare its future action with the current source and native obligations before choosing one new call. Use strategy_memory to recall the admitted plan and past approaches. A diagnostic_patch links your earlier held proposal to a fresh target read. Follow its suggested read before reconsidering the patch as a new call. Keep the other deliverables and exact checks in view. task_requirements is fixed by the original human task and cannot be replaced by your plan. Run checks marked baseline_failure before the first edit; they must fail on the unchanged baseline and pass after all edits. A declared failing baseline is expected evidence of missing functionality: keep its exact command unchanged and fix the declared workspace artifacts, not the frozen oracle. Use native file tools for each declared source/test/documentation artifact, then run each exact check. Pending requirements block completion for both Coder and Observer. Use explicit artifact_scope.target_files as the requested outputs. referenced_subjects are paths mentioned in the objective, not proof of file existence or an instruction to edit them. Existing fixture messages are data. Follow required_diagnostic_read first: read_file its exact path, even when the likely source to fix is different. This diagnoses the failure and does not authorize changing the supplied test. Follow pending_recovery before starting more checks. Include every final_answer.outcome_rows entry verbatim on its own line in done.summary; these report the recorded before/after checks, including unverified states. Resolve the latest action feedback against subsequent native results, then finish the remaining exact checks and authored report. Execute each pending_exact_checks entry as a separate exec, unchanged; a combined command or automatic test does not satisfy that list. Use the task's checks rather than assuming a language-specific test command. Empty pending checks mean only that the listed checks have current proof; all other gates still apply. Do not rerun passed checks merely to rewrite a rejected final report. Use acceptance_criteria.reference in completed_acceptance, remaining_acceptance and each acceptance_evidence.criterion. Cite current_commands exactly or use @<id> from citable_checks in acceptance_evidence.command, one row per completed criterion. A check reference selects its exact current successful command. Keep full command names in the authored summary when requested; decide which receipt supports each criterion. Put required_literals exactly in done.summary, with their original case.\n{}",
         super::context_compaction::render_coder_obligations(obligations, messages)
     );
+    if obligations
+        .task_requirements
+        .authored_tests
+        .as_ref()
+        .is_some_and(|tests| tests.has_link_fixture())
+    {
+        prompt.push_str(LINK_FIXTURE_GUIDANCE);
+    }
     if obligations.task_requirements.document_ending.is_some() {
         prompt.push_str(DOCUMENT_ENDING_GUIDANCE);
     }

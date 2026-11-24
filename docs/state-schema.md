@@ -1401,6 +1401,16 @@ edited declared test path, resolved inside the workspace. The
 `workspace_readback` origin identifies this source, and `call_id` points to
 the edit that selected its path. The readback creates no native read or check
 receipt. Browser advisory packets continue to derive source from history.
+For an edited Rust test linked to an explicit symbolic-link case, the revision
+may include `link_fixture.function` and `link_fixture.literal_target`. These
+locate a single direct call spelled `symlink`, `symlink_file`, or `symlink_dir`
+with a string-literal first argument. Both roles can use that location to
+check whether missing data could explain the same result. The test author
+can compare a passing original with the same reachable data behind a link.
+Multiple direct calls, dynamic targets, and unparseable revisions omit the
+hint. Aliases and macro-generated calls can escape this syntactic observation.
+Only a test's execution establishes how its target resolves. The observation
+follows the current revision and carries no coverage, budget, or edit authority.
 Test design guidance asks both roles to preserve declared path names when
 exercising filesystem type validation, so a naming rule cannot mask the fault.
 An Observer reply with a path-only edit for a declared test can be projected
