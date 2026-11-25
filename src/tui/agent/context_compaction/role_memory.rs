@@ -205,6 +205,22 @@ fn review_exchange(task: &[Value], results: &[Receipt<'_>]) -> Option<Value> {
     Some(review)
 }
 
+fn coder_report(task: &[Value], results: &[Receipt<'_>]) -> Option<Value> {
+    let receipt = results.iter().rev().find(|r| r.call.name == "done")?;
+    if !super::super::blocked_report::is_accepted_closeout(task, receipt.index.checked_sub(1)?) {
+        return None;
+    }
+    let args: Value = serde_json::from_str(&receipt.call.arguments).ok()?;
+    let quote = args["summary"].as_str()?.trim();
+    if quote.is_empty() || receipt.row["blocked_report"]["summary"].as_str()? != quote {
+        return None;
+    }
+    Some(
+        json!({"author":"Coder","outcome":"blocked","call_id":receipt.call.id,
+        "summary_excerpt":super::super::truncate_output(quote,400)}),
+    )
+}
+
 pub(super) fn facts(messages: &[Value]) -> Option<Value> {
     let task = crate::task_origin::current_task_messages(messages);
     if !task
@@ -218,9 +234,12 @@ pub(super) fn facts(messages: &[Value]) -> Option<Value> {
     if let Some(last) = results.iter().rev().find_map(edit) {
         facts.insert("coder_edit".into(), last);
     }
+    if let Some(report) = coder_report(task, &results) {
+        facts.insert("coder_report".into(), report);
+    }
     if let Some(note) = iteration_handoff::Note::from_task(task) {
         let (source, proposal) = note.author_and_proposal();
-        facts.insert("observer_handoff".into(), json!({"source_task_id":source, "proposal_excerpt":super::super::truncate_output(proposal,400)}));
+        facts.insert("observer_handoff".into(), json!({"author":"Observer","source_task_id":source, "proposal_excerpt":super::super::truncate_output(proposal,400)}));
     }
     if let Some(review) = review_exchange(task, &results) {
         facts.insert("review_exchange".into(), review);
@@ -233,11 +252,11 @@ pub(super) fn facts(messages: &[Value]) -> Option<Value> {
 
 pub(super) fn view(role: &str, facts: &Value) -> Value {
     let perspective = if role == "Coder" {
-        "I am continuing the Coder role. I made the recorded Coder edits and replies. The Observer supplied the proposals."
+        "I am continuing the Coder role. I made the recorded Coder edits, replies and reports. The Observer supplied the proposals."
     } else {
-        "I am continuing the Observer role. I supplied the recorded Observer proposals. The Coder made the edits and replies."
+        "I am continuing the Observer role. I supplied the recorded Observer proposals. The Coder made the edits, replies and reports."
     };
-    json!({"perspective":perspective,"use":"Runtime-assembled role history. First person identifies a task role across calls. Test the prior proposal against the tool observation and its source before choosing the next action. An edit records a change. Verify its correctness with a check.","receipts":facts})
+    json!({"perspective":perspective,"use":"Runtime-assembled role history. First person identifies a task role across calls. Compare prior claims with the tool observation and its source before choosing the next action. Agreement between roles can repeat an error. An edit records a change. Verify its correctness with a check.","receipts":facts})
 }
 
 pub(crate) fn attach_observer(packet: &mut Value, messages: &[Value]) {
@@ -249,6 +268,7 @@ pub(crate) fn attach_observer(packet: &mut Value, messages: &[Value]) {
     if task.len() <= super::history::RECENT_MESSAGES
         && !task.iter().any(|r| {
             r.get("iteration_handoff").is_some()
+                || r.get("blocked_report").is_some()
                 || r.pointer("/recovery_focus/test_review_offer").is_some()
                 || r.pointer("/recovery_focus/comparison").is_some()
         })

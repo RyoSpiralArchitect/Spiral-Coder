@@ -286,7 +286,9 @@ Request context compression:
   requires a changed file-tool receipt with a unique call ID and matching path.
   A focused review records the Observer's proposal, the Coder's explicit reply
   and any later confirmed edit to that path as separate events. Terminal
-  Observer advice is quoted as a proposal with its source task ID. A new human
+  Observer advice is quoted as a proposal with its source task ID. A Coder's
+  accepted incomplete report can be quoted separately when its summary matches
+  the recorded `done` call. Each role can repeat the same error. A new human
   task starts a new scope.
 - A captured unittest comparison carries its original check and read IDs.
   Where a full native read shows the failing single-line positional

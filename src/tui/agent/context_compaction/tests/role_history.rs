@@ -115,3 +115,30 @@ fn medium_string_references_roundtrip_without_renumbering_long_literals() {
     let marginal = json!([medium, medium]);
     assert_eq!(text_pool::encode(&marginal), marginal);
 }
+
+#[test]
+fn incomplete_coder_report_requires_its_own_accepted_summary() {
+    let mut h = task();
+    exchange(
+        &mut h,
+        "blocked",
+        "done",
+        json!({"summary":" My diagnosis is preliminary. "}),
+        "OK: blocked",
+    );
+    let last = h.len() - 1;
+    h[last]["blocked_report"] =
+        json!({"summary":"My diagnosis is preliminary.","remaining_acceptance":["coverage"]});
+    let note = role_memory::facts(&h).unwrap();
+    assert_eq!(note["coder_report"]["author"], "Coder");
+    assert_eq!(note["coder_report"]["outcome"], "blocked");
+    assert_eq!(
+        note["coder_report"]["summary_excerpt"],
+        "My diagnosis is preliminary."
+    );
+    h[last]["blocked_report"]["summary"] = json!("Observer said so");
+    assert!(role_memory::facts(&h).is_none());
+    h[last]["blocked_report"]["summary"] = json!("My diagnosis is preliminary.");
+    h[last]["content"] = json!("Rejected");
+    assert!(role_memory::facts(&h).is_none());
+}
