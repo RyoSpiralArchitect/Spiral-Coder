@@ -1411,6 +1411,22 @@ Multiple direct calls, dynamic targets, and unparseable revisions omit the
 hint. Aliases and macro-generated calls can escape this syntactic observation.
 Only a test's execution establishes how its target resolves. The observation
 follows the current revision and carries no coverage, budget, or edit authority.
+A focused Observer clarification that calls for an explicit decision and cites
+a linked requirement can attach a bounded `test_review_offer` to the native
+runtime continuation, under `recovery_focus`. The offer records the single
+test path, its edit receipt and the primary reason. After an explicit Coder
+acceptance in that continuation, both roles see `authored_tests.accepted_review`
+until another native change to that test path or a new human task. A matching
+failed and then successful declared check in the same workspace can supply
+`resumed_after` with both receipt IDs. Diagnostic and report-only obligations
+retain precedence. The reminder grants no edit permission or proof.
+On the native TUI/agent path, identical labeled assertions around a single
+landed Rust source patch or diff can add `unchanged_after_patch.caller`.
+The bounded workspace readback must match the edit receipt fingerprint. A
+unique guarded error arm in the same file can name a direct caller or one
+intervening free function that propagates the edited function's result with
+`?`. The quoted arm, line numbers and bounded read arguments locate a possible
+consumer. They establish neither name resolution nor runtime reachability.
 Test design guidance asks both roles to preserve declared path names when
 exercising filesystem type validation, so a naming rule cannot mask the fault.
 An Observer reply with a path-only edit for a declared test can be projected

@@ -14,6 +14,7 @@ pub(crate) const ORDERED_OUTPUT_GUIDANCE: &str = "When the task promises ordered
 /// Applies only to the specific source revision containing the quoted call.
 pub(crate) const LINK_FIXTURE_GUIDANCE: &str = "In review_source.link_fixture, function and literal_target identify a direct call in this Rust test revision. Inspect that fixture: can a missing target alone produce its asserted public result? Compare the unchanged passing fixture with a link at the same path to the saved original component. Verify the original data are reachable through the link before calling the public interface. Take the expected outcome from the linked requirement. Preserve any separately requested dangling case. If equivalent assertions already exist, cite them and move on. Keep platform-specific setup and its callers under matching platform conditions.\n";
 
+pub(crate) const ACCEPTED_TEST_GUIDANCE: &str = "authored_tests.accepted_review retains the focused test comparison the Coder accepted for this file. While a mandatory diagnosis or recheck is open, carry the comparison forward. On the next ordinary work turn after repair, return to that file before the final check sweep. resumed_after identifies a formerly failing declared check that just passed. When available, make the agreed assertion the next edit or explain what evidence supersedes it. Use the quoted reason and current assertions to implement the agreed comparison or explain an override. An edit retires the reminder; only the assertions and checks establish coverage.\n";
 /// Show a discriminating control only for behavior linked to this test file.
 pub(crate) fn test_controls<'a>(ordered: bool, cases: impl Iterator<Item = &'a str>) -> String {
     let mut text = String::new();
@@ -45,7 +46,7 @@ pub(crate) use super::recovery_focus::{
 };
 
 pub(crate) const SUBTEST_GUIDANCE: &str = "Use reported_subtests as quoted observations from the latest failed check. Trace each row through the test setup to its controlling source condition. Name which rows the next edit addresses, which control must keep passing, and which rows still need a separate change or read. For a patch suggestion, compare its literal search and replacement before claiming coverage. Keep changes needed elsewhere in the remaining work. Rerun the original exact check to measure coverage.";
-pub(crate) const UNCHANGED_PATCH_GUIDANCE: &str = "unchanged_after_patch records the same labeled assertions before and after one successful source edit. Trace one failing input from the public entry to the edited branch. Inspect the caller or earlier return that selects the branch, and how its result is consumed. Identify a bounded observation that distinguishes a skipped branch from an ineffective change before revising the same helper again. The matching results alone do not identify the cause.";
+pub(crate) const UNCHANGED_PATCH_GUIDANCE: &str = "unchanged_after_patch records the same labeled assertions before and after one successful source edit. Trace one failing input from the public entry to the edited branch. Inspect the caller or earlier return that selects the branch, and how its result is consumed. Identify a bounded observation that distinguishes a skipped branch from an ineffective change before revising the same helper again. If caller is present, inspect its quoted guarded error arm at error_arm_line. Follow the edited function through via, when present, to the caller. Compare the error actually propagated with the condition that converts it to the public result. Use caller.read_file for missing context before another change to the helper. The matching results alone do not identify the cause.";
 
 pub(crate) const DIAGNOSTIC_FOLLOWUP_GUIDANCE: &str = "The native diagnostic_followup links the current failed check with a completed read of its failure location. Use the returned observations to state the specific missing fact. Choose one different bounded observation that could distinguish likely causes, such as comparing the actual and expected result for the one failing case. A different file or line range must address an identified gap. If current evidence already supports a repair, make it in the allowed scope. Keep the original check pending for after the repair. The read and this comparison supply no completion proof.";
 pub(crate) const SOURCE_REPAIR_GUIDANCE: &str = "Use the linked failed check, test read and implementation read to identify the accepted control, the single changed condition, and what the repair must preserve. When a declaration is visible but its use site is missing, search for its qualified name inside that file and read the matching lines. Use known evidence for validation and preserve the output contract for fields still unknown. Apply a shared rule where it covers every in-scope branch with the same preconditions. Ground the edit in the current source. Recheck both outcomes with the original exact command after the edit. These reads grant no proof or approval.";
@@ -133,6 +134,38 @@ impl TaskObligations {
     }
 }
 
+impl TaskObligations {
+    pub(super) fn review_followup_observation(&self) -> Option<Value> {
+        let caller = self
+            .diagnostic_followup
+            .as_ref()
+            .and_then(|f| f.caller_location());
+        let accepted = self
+            .task_requirements
+            .authored_tests
+            .as_ref()
+            .and_then(|t| t.accepted_review.as_ref())
+            .map(|review| review.trace());
+        if caller.is_none() && accepted.is_none() {
+            return None;
+        }
+        Some(
+            serde_json::json!({"caller":caller,"accepted_test":accepted,"pending_recovery":!self.pending_recovery.is_empty(),"required_recheck":self.required_recheck.is_some(),"required_diagnostic_read":self.required_diagnostic_read.is_some()}),
+        )
+    }
+}
+
+pub(crate) fn record_test_review_offer(
+    messages: &[Value],
+    test_cmd: Option<&str>,
+    continuation: &mut Value,
+    reply: &crate::tui::suggestion::ObserverSuggestionEnvelope,
+) {
+    if let Some(tests) = super::requirement_proof::project(messages, test_cmd).authored_tests {
+        tests.attach_review_offer(continuation, reply);
+    }
+}
+
 pub(crate) fn project(messages: &[Value], test_cmd: Option<&str>) -> TaskObligations {
     project_advisory(messages, test_cmd, None)
 }
@@ -151,6 +184,12 @@ pub(crate) fn project_at(
             failure.include_source(tests);
             failure.include_fixture_context(workspace);
         }
+    }
+    if let (Some(followup), Some(root)) = (
+        &mut obligations.diagnostic_followup,
+        workspace.and_then(|s| std::path::Path::new(s).canonicalize().ok()),
+    ) {
+        followup.include_caller(crate::task_origin::current_task_messages(messages), &root);
     }
     obligations.diagnostic_patch =
         workspace.and_then(|root| super::deferred_edit::diagnosis::project(messages, root));
@@ -314,6 +353,14 @@ pub(super) fn prompt_for(obligations: &TaskObligations, messages: &[Value]) -> O
         .is_some_and(|tests| tests.has_link_fixture())
     {
         prompt.push_str(LINK_FIXTURE_GUIDANCE);
+    }
+    if obligations
+        .task_requirements
+        .authored_tests
+        .as_ref()
+        .is_some_and(|t| t.accepted_review.is_some())
+    {
+        prompt.push_str(ACCEPTED_TEST_GUIDANCE);
     }
     if obligations.task_requirements.document_ending.is_some() {
         prompt.push_str(DOCUMENT_ENDING_GUIDANCE);

@@ -5,6 +5,7 @@ use crate::tui::agent::evidence_packet::ActionEvidence;
 use serde::Serialize;
 use std::collections::{BTreeMap, BTreeSet};
 
+mod accepted_review;
 mod fixture_input;
 mod link_fixture;
 mod review_source;
@@ -14,6 +15,8 @@ const MAX_DESCRIPTION_BYTES: usize = 4096;
 #[derive(Debug, Serialize)]
 pub(crate) struct AuthoredTests {
     targets: Vec<Target>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(in crate::tui::agent) accepted_review: Option<accepted_review::AcceptedReview>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(in crate::tui::agent) ordered_record_requirement: Option<String>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
@@ -76,6 +79,7 @@ impl AuthoredTests {
         tool_root: Option<&str>,
         baselines_ready: bool,
     ) {
+        self.include_accepted_review(messages, tool_root);
         self.review_source = review_source::project(self, messages, context, tool_root);
         if baselines_ready && self.has_explicit_cases() {
             self.fixture_input = fixture_input::project(self, messages, context, tool_root);
@@ -192,6 +196,7 @@ pub(super) fn project(contract: &Contract, actions: &[ActionEvidence]) -> Option
         .collect();
     Some(AuthoredTests {
         targets,
+        accepted_review: None,
         ordered_record_requirement,
         test_only_requirements,
         shared_requirements,

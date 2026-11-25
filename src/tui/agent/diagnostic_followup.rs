@@ -3,6 +3,8 @@ use super::*;
 use crate::execution_evidence::{exec_cwd, exec_may_have_run, exec_outcome, file_edit_succeeded};
 use crate::file_tools::read_range;
 
+#[path = "diagnostic_followup/caller.rs"]
+mod caller;
 #[path = "diagnostic_followup/reported_subtests.rs"]
 mod reported_subtests;
 #[path = "diagnostic_followup/unittest_comparison.rs"]
@@ -58,6 +60,19 @@ impl ComparisonReceipt<'_> {
 impl DiagnosticFollowup {
     pub(in crate::tui::agent) fn has_reported_subtests(&self) -> bool {
         self.reported_subtests.is_some()
+    }
+
+    pub(in crate::tui::agent) fn include_caller(&mut self, messages: &[Value], root: &Path) {
+        if let Some(edit) = &mut self.unchanged_after_patch {
+            edit.include_caller(messages, root);
+        }
+    }
+
+    pub(in crate::tui::agent) fn caller_location(&self) -> Option<Value> {
+        let patch = self.unchanged_after_patch.as_ref()?;
+        Some(
+            json!({"patch_call_id":patch.patch_call_id,"path":patch.path,"caller":patch.caller.as_ref()?}),
+        )
     }
 
     pub(in crate::tui::agent) fn has_unchanged_after_patch(&self) -> bool {

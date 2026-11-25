@@ -107,6 +107,9 @@ pub(super) async fn assemble_turn(ctx: &mut AssemblyCtx<'_>) -> AssemblyOut {
         task_obligations::project_at(messages, test_cmd.as_deref(), tool_root_abs.as_deref());
     if let Some(hint) = task_obligations::prompt_for(&obligations, messages) {
         msgs_for_call.push(json!({"role":"system", "content":hint}));
+        if let Some(note) = obligations.review_followup_observation() {
+            emit_telemetry_event(&tx, "review_followup_context", note).await;
+        }
     }
     if let Some(h) = pending_system_hint.take() {
         let note = format!(

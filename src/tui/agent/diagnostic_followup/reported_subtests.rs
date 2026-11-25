@@ -21,8 +21,10 @@ struct Case {
 #[derive(Debug, Serialize)]
 pub(super) struct UnchangedAfterPatch {
     before_check_call_id: String,
-    patch_call_id: String,
-    path: String,
+    pub(super) patch_call_id: String,
+    pub(super) path: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(super) caller: Option<super::caller::Caller>,
     repeated_assertions: usize,
 }
 
@@ -57,7 +59,7 @@ impl ReportedSubtests {
         if current.name != "exec"
             || current.id != current_id
             || before.name != "exec"
-            || patch.name != "patch_file"
+            || !matches!(patch.name.as_str(), "patch_file" | "apply_diff")
         {
             return None;
         }
@@ -92,6 +94,7 @@ impl ReportedSubtests {
         .then(|| UnchangedAfterPatch {
             before_check_call_id: before.id,
             patch_call_id: patch.id,
+            caller: None,
             path,
             repeated_assertions: self.cases.len(),
         })

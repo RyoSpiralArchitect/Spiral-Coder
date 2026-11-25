@@ -211,9 +211,13 @@ pub(crate) fn prompt(packet: &Value) -> String {
     } else {
         ""
     };
+    let caller = brief
+        .diagnostic_followup
+        .and_then(|f| f["unchanged_after_patch"].get("caller"))
+        .filter(|c| c.is_object());
     let source_repair = brief.diagnostic_followup
         .and_then(|view| view.get("source_repair"))
-        .filter(|read| read.is_object())
+        .filter(|read| read.is_object() && caller.is_none())
         .map_or(String::new(), |read| {
             let additional = if read["previous_read_call_id"].is_string() {
                 "The additional read you requested has returned with new lines. Resolve the decision from your previous suggestion using this window. "
@@ -233,6 +237,7 @@ pub(crate) fn prompt(packet: &Value) -> String {
     } else {
         ""
     };
+    let caller_read = caller.map_or(String::new(), |c|format!("The repeated public assertions survived the edit. The matching source revision locates a caller at {} and a guarded error arm at line {}. Explain which error the edited helper can return, and which result the caller substitutes under its guard. When the consumer has not been read, offer its bounded read_file {} as the primary action and cite task_obligations. Use a current read of that consumer for any edit. Recheck the original public case after repair.\n", c["caller"], c["error_arm_line"], c["read_file"]));
     let test_guidance = if packet["task_obligations"]["task_requirements"]["authored_tests"]
         .is_object()
     {
@@ -286,6 +291,17 @@ pub(crate) fn prompt(packet: &Value) -> String {
     } else {
         ""
     };
+    let accepted_test =
+        &packet["task_obligations"]["task_requirements"]["authored_tests"]["accepted_review"];
+    let accepted_test = if accepted_test.is_object() {
+        format!(
+            "{}Quoted accepted comparison: {}\n",
+            crate::tui::agent::task_obligations::ACCEPTED_TEST_GUIDANCE,
+            accepted_test
+        )
+    } else {
+        String::new()
+    };
     let link_review = if packet["task_obligations"]["task_requirements"]["authored_tests"]
         ["review_source"]["link_fixture"]
         .is_object()
@@ -309,7 +325,7 @@ pub(crate) fn prompt(packet: &Value) -> String {
             )
         })
         .unwrap_or_default();
-    format!("{fixture_repair}[Observer decision brief]\n{}\n{follow_up}{after_diagnosis}{comparison}{source_repair}{failure_site_guidance}{fixture_guidance}{test_guidance}{link_review}{fixture_input}{document_ending}{ordered_output}{explicit_cases}{nullable_comparisons}{unchanged_patch}\
+    format!("{fixture_repair}[Observer decision brief]\n{}\n{follow_up}{after_diagnosis}{comparison}{source_repair}{failure_site_guidance}{fixture_guidance}{caller_read}{test_guidance}{accepted_test}{link_review}{fixture_input}{document_ending}{ordered_output}{explicit_cases}{nullable_comparisons}{unchanged_patch}\
 For a bounded read or exact check under the admitted plan, put the immediate purpose in the primary reason and keep the original goal and acceptance criteria. The Coder can act under the current plan; a new diagnostic step does not require a new task objective.\n\
 Put the short actionable decision rationale in the primary suggestion reason, which is forwarded to the Coder with bounded why_this_first and fallback advice. Identify the immediate blocker separately from the unfinished product work. A proposed action with executed=false obtained no observation and changed no file. If immediate_admission_block is plan, first tell the Coder how to satisfy that native gate; when admitted_plan_fields are present, quote the goal and each acceptance item verbatim in the primary reason and revise only steps, risks and assumptions. Recommending the same blocked read without this prerequisite does not unblock it. Other native restrictions and approval refusals remain binding.\n\
 Use recent_attempts.disposition to distinguish a governor rejection, a user refusal and an action awaiting approval. A pending approval needs a decision before that action can proceed.\n\
