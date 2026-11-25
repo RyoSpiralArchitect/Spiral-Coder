@@ -3,13 +3,14 @@
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
 
-const MIN_TEXT_BYTES: usize = 256;
+const MIN_TEXT_BYTES: usize = 64;
+const LONG_TEXT_BYTES: usize = 256;
 const REF_KEY: &str = "$context_text";
 
-fn collect(value: &Value, counts: &mut BTreeMap<String, usize>) -> bool {
+fn collect<'a>(value: &'a Value, counts: &mut BTreeMap<&'a str, usize>) -> bool {
     match value {
         Value::String(s) if s.len() >= MIN_TEXT_BYTES => {
-            *counts.entry(s.clone()).or_default() += 1;
+            *counts.entry(s.as_str()).or_default() += 1;
         }
         Value::Array(values) => {
             for v in values {
@@ -34,10 +35,10 @@ fn collect(value: &Value, counts: &mut BTreeMap<String, usize>) -> bool {
     true
 }
 
-fn replace(value: &Value, ids: &BTreeMap<String, String>) -> Value {
+fn replace(value: &Value, ids: &BTreeMap<&str, String>) -> Value {
     match value {
         Value::String(s) => ids
-            .get(s)
+            .get(s.as_str())
             .map(|id| json!({REF_KEY:id}))
             .unwrap_or_else(|| value.clone()),
         Value::Array(values) => Value::Array(values.iter().map(|v| replace(v, ids)).collect()),
@@ -56,12 +57,27 @@ pub(super) fn encode(value: &Value) -> Value {
     if !collect(value, &mut counts) {
         return value.clone();
     }
-    let ids: BTreeMap<_, _> = counts
-        .into_iter()
-        .filter(|(_, count)| *count > 1)
+    // Assign the original long-string IDs first so a shorter addition cannot renumber them.
+    let mut ids: BTreeMap<&str, String> = counts
+        .iter()
+        .filter(|(s, count)| s.len() >= LONG_TEXT_BYTES && **count > 1)
         .enumerate()
-        .map(|(i, (text, _))| (text, format!("t{}", i + 1)))
+        .map(|(i, (text, _))| (*text, format!("t{}", i + 1)))
         .collect();
+    for (text, count) in counts {
+        if count < 2 || text.len() >= LONG_TEXT_BYTES {
+            continue;
+        }
+        let id = format!("t{}", ids.len() + 1);
+        let literal = serde_json::to_string(&text)
+            .expect("string serializes")
+            .len();
+        let reference = json!({REF_KEY:&id}).to_string().len();
+        let entry = literal + id.len() + 4;
+        if literal.saturating_sub(reference).saturating_mul(count) > entry {
+            ids.insert(text, id);
+        }
+    }
     if ids.is_empty() {
         return value.clone();
     }

@@ -27,6 +27,10 @@ struct Recheck {
 }
 
 impl AcceptedReview {
+    pub(in crate::tui::agent) fn attribution(&self) -> (&str, &str, &str) {
+        (&self.path, &self.reviewed_edit_call_id, &self.reason)
+    }
+
     pub(in crate::tui::agent) fn trace(&self) -> Value {
         serde_json::json!({"path":self.path,"reviewed_edit_call_id":self.reviewed_edit_call_id,"resumed_after":self.resumed_after})
     }
@@ -114,39 +118,44 @@ impl AuthoredTests {
         workspace: Option<&str>,
     ) {
         let task = crate::task_origin::current_task_messages(messages);
-        let Some(index) = task.iter().rposition(|row| {
-            row["role"] == "user"
-                && row["origin"] == "runtime"
-                && row["recovery_focus"][KEY].is_object()
-        }) else {
+        let Some((_, response, decision, mut offer)) = Self::review_response(task) else {
             return;
         };
-        let Ok(mut offer) =
-            serde_json::from_value::<AcceptedReview>(task[index]["recovery_focus"][KEY].clone())
-        else {
-            return;
-        };
-        if offer.reason.trim().is_empty()
-            || offer.reason.chars().count() > LIMIT
-            || !self.targets.iter().any(|t| {
+        if decision == ObserverResponseMode::Accept
+            && self.targets.iter().any(|t| {
                 t.path == offer.path
                     && t.latest_changed_call_id.as_deref()
                         == Some(offer.reviewed_edit_call_id.as_str())
             })
         {
-            return;
+            offer.resumed_after =
+                workspace.and_then(|root| recovered_check(task, &task[response..], root));
+            self.accepted_review = Some(offer);
         }
-        let decision = task[index + 1..]
+    }
+
+    /// Local runtime offer and the first explicit Coder decision in that continuation.
+    pub(in crate::tui::agent) fn review_response(
+        task: &[Value],
+    ) -> Option<(usize, usize, ObserverResponseMode, AcceptedReview)> {
+        let index = task.iter().rposition(|row| {
+            row["role"] == "user"
+                && row["origin"] == "runtime"
+                && row["recovery_focus"][KEY].is_object()
+        })?;
+        let offer =
+            serde_json::from_value::<AcceptedReview>(task[index]["recovery_focus"][KEY].clone())
+                .ok()?;
+        if offer.reason.trim().is_empty() || offer.reason.chars().count() > LIMIT {
+            return None;
+        }
+        let (i, decision) = task[index + 1..]
             .iter()
             .enumerate()
             .take_while(|(_, r)| r["role"] != "user")
             .filter(|(_, r)| r["role"] == "assistant")
-            .find_map(|(i, r)| Some((i, explicit_response_decision(r["content"].as_str()?)?)));
-        if let Some((i, ObserverResponseMode::Accept)) = decision {
-            offer.resumed_after =
-                workspace.and_then(|root| recovered_check(task, &task[index + 1 + i..], root));
-            self.accepted_review = Some(offer);
-        }
+            .find_map(|(i, r)| Some((i, explicit_response_decision(r["content"].as_str()?)?)))?;
+        Some((index, index + 1 + i, decision, offer))
     }
 }
 

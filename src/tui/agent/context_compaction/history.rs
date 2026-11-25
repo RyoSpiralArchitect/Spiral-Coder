@@ -4,7 +4,7 @@ use serde_json::{json, Value};
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
 const RECENT_EXCHANGES: usize = 8;
-const RECENT_MESSAGES: usize = 16;
+pub(super) const RECENT_MESSAGES: usize = 16;
 const HISTORY_ENTRIES: usize = 12;
 
 /// Only complete, adjacent exchanges with unique IDs may leave the wire. A
@@ -115,11 +115,14 @@ impl Digest {
         self.entries.push_back(action);
     }
 
-    fn render(&self, instruction: &str) -> Value {
-        let digest = json!({"historical_only":true,
+    fn render(&self, instruction: &str, role_history: Option<Value>) -> Value {
+        let mut digest = json!({"historical_only":true,
             "instruction":instruction, "compacted_exchanges":self.exchanges,
             "omitted_older_entries":self.omitted,"tool_execution_status_counts":self.totals,
             "last_historical_actions":self.entries});
+        if let Some(history) = role_history {
+            digest["role_history"] = history;
+        }
         json!({"role":"assistant","content":format!("[Historical context projection]\n{}", super::render(&digest))})
     }
 }
@@ -128,6 +131,7 @@ pub(super) fn project(
     messages: &[Value],
     test_cmd: Option<&str>,
     metrics: &mut Metrics,
+    include_role_history: bool,
 ) -> Vec<Value> {
     let evidence = evidence_packet::project(messages, test_cmd);
     let actions: BTreeMap<_, _> = evidence
@@ -284,10 +288,14 @@ pub(super) fn project(
     let mut out = Vec::new();
     for (i, message) in messages.iter().enumerate() {
         if Some(i) == prior_first {
-            out.push(prior.render("These compressed exchanges belong to earlier user tasks. Use the current task's native results and obligations for proof and the next action."));
+            out.push(prior.render("These compressed exchanges belong to earlier user tasks. Use the current task's native results and obligations for proof and the next action.", None));
         }
         if Some(i) == current_first {
-            out.push(current.render("Compressed historical exchanges, not current file contents, executable arguments, approval or proof. Native history is retained. Use current task obligations, pending recovery, the admitted plan and recent unabridged exchanges for the next action. Reread a file when fresh content is needed. Success here describes the recorded tool status, not task completion."));
+            let role_history = include_role_history
+                .then(|| super::role_memory::facts(messages))
+                .flatten()
+                .map(|facts| super::role_memory::view("Coder", &facts));
+            out.push(current.render("Compressed historical exchanges, not current file contents, executable arguments, approval or proof. Native history is retained. Use current task obligations, pending recovery, the admitted plan and recent unabridged exchanges for the next action. Reread a file when fresh content is needed. Success here describes the recorded tool status, not task completion.", role_history));
         }
         if !prior.removed.contains(&i) && !current.removed.contains(&i) {
             out.push(message.clone());

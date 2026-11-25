@@ -279,6 +279,22 @@ Request context compression:
   outdated read in the current task contributes its file and range header.
   Native actions from the current task establish its execution and completion
   proof.
+- On a compacted current task, the Coder digest can include `role_history`.
+  Observer requests use the same receipts with the Observer perspective on long
+  tasks and when a review, handoff or comparison is available. First person
+  identifies the role continuing the task across invocations. A Coder edit
+  requires a changed file-tool receipt with a unique call ID and matching path.
+  A focused review records the Observer's proposal, the Coder's explicit reply
+  and any later confirmed edit to that path as separate events. Terminal
+  Observer advice is quoted as a proposal with its source task ID. A new human
+  task starts a new scope.
+- A captured unittest comparison carries its original check and read IDs.
+  Where a full native read shows the failing single-line positional
+  `self.assertEqual` and exactly one supported expression reads stdout, the
+  display pairs each operand's changed lines with its source expression.
+  Other forms retain the signed frame. A later successful run of the same
+  check in the same directory retires that comparison. The native transcript
+  and completion checks keep their original inputs.
 - The target is soft: mandatory context can exceed it. `context_compaction`
   telemetry records version, role, before/after serialized message bytes,
   target bytes, compacted exchanges/messages, omitted historical entries and
@@ -286,9 +302,10 @@ Request context compression:
   tokens. Compaction adds no provider calls or task-budget allowance.
 - Coder shared obligations and all three next-action Observer modes (general,
   diagnosis and continuation handoff) use the same `shared_text_v1` encoding
-  when it is smaller. Repeated strings of at least 256 bytes are stored once in
-  `texts`; single-key `{"$context_text":"t1"}` objects in `value` refer to the
-  exact string. A source tag collision disables encoding. No string is shortened
+  when it is smaller. Adding shorter entries preserves the IDs assigned to long
+  strings. Repeated strings of 64–255 bytes may share an entry when that saves
+  space. A single-key `{"$context_text":"t1"}` object in `value` identifies the
+  exact string in `texts`. A source tag collision disables encoding. No string is shortened
   by this encoding. The prompt instructs the model to expand references before
   copying literal commands or report requirements. These references are distinct
   from executable/citable check IDs and are never resolved in native arguments.

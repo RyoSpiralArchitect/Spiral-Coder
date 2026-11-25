@@ -246,6 +246,7 @@ pub(crate) fn evaluate(mut request: Request) -> Response {
     if !request.packet.is_object() {
         request.packet = json!({});
     }
+    agent::context_compaction::role_memory::attach_observer(&mut request.packet, &request.messages);
     // Only the native Observer can attach workspace readbacks.
     request
         .packet
