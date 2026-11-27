@@ -2341,6 +2341,10 @@ pub(crate) fn latest_tui_next_action_target(app: &App) -> Option<(usize, String)
     latest_tui_next_action_target_impl(app)
 }
 
+/// Test shorthand for `replay_observer_next_action_round` without a chain
+/// round. The runtime always goes through the round variant, so this wrapper
+/// exists only for the unit tests.
+#[cfg(test)]
 pub(crate) fn replay_observer_next_action_case(
     app: &mut App,
     selector: &str,
