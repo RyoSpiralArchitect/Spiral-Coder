@@ -4,13 +4,18 @@ use std::hash::{Hash, Hasher};
 
 mod delivery;
 mod uncertain;
+mod work_return;
 pub(super) use delivery::take_delivery_window;
 pub(super) mod reconnect;
+pub(super) use work_return::{
+    low_confidence_leaves_work, low_confidence_work_return, native_work_remains,
+    rejected_repair_work_return, resume_rejected_test_review,
+};
 
 #[derive(Debug)]
 pub(crate) struct ObserverAssistRequest {
     source_stamp: u64,
-    output: crate::observer_action::diagnostic::Output,
+    pub(super) output: crate::observer_action::diagnostic::Output,
     original_prompt: String,
     repair_used: bool,
     repair_started: bool,
@@ -194,9 +199,12 @@ pub(super) fn finalize_observer_next_action_suggestion(app: &mut App) {
         return;
     };
     let raw = app.observer.messages[idx].content.clone();
-    let parsed = suggestion::parse_observer_suggestion_envelope(&raw);
     let coder_remaining = app.work_budget.remaining_for("coder");
-    let issue = crate::observer_action::validation_issue_with_capacity(
+    let crate::observer_action::ResolvedAdvice {
+        envelope: parsed,
+        issue,
+        test_recipe_retained,
+    } = crate::observer_action::resolve_advice(
         &raw,
         app.coder_session
             .as_ref()
@@ -264,12 +272,14 @@ pub(super) fn finalize_observer_next_action_suggestion(app: &mut App) {
             let malformed = wire.status == "completed"
                 && wire.transport_rejection
                     == Some(crate::work_budget::TransportRejection::ObserverEnvelope);
-            // A malformed first envelope cannot reliably identify a suggested
-            // `done`. Current native proof, not rejected prose, admits the
-            // report-only fallback after the one repair is also malformed.
-            if (malformed || (r.repairing_done && wire.status == "output_limited"))
-                && super::report_closeout::ready(app, Reason::Verified)
-            {
+            // The one repair was rejected as well: malformed, semantically invalid
+            // (a parsed action the native gates refused), or a truncated `done`.
+            // When every native obligation is already current, only the authored
+            // report remains. Current native proof, not rejected prose, admits
+            // the report-only fallback.
+            let answered =
+                wire.status == "completed" || (r.repairing_done && wire.status == "output_limited");
+            if answered && super::report_closeout::ready(app, Reason::Verified) {
                 return Some(Reason::Verified);
             }
             (malformed && super::report_closeout::ready(app, Reason::LastCoderRequest))
@@ -286,6 +296,9 @@ pub(super) fn finalize_observer_next_action_suggestion(app: &mut App) {
         app.observer.messages[idx].raw_content = Some(raw);
         app.observer.messages[idx].content =
             suggestion::format_observer_suggestion_envelope(parsed);
+        if test_recipe_retained {
+            app.observer.push_tool("(next-action) The test edit supplied a path alone. Its explanation was retained as advice without a tool call.".into());
+        }
         let terminal = app
             .observer_assist_request
             .as_ref()
@@ -373,7 +386,8 @@ pub(super) async fn send_next_action_assist(
         .get("failure_kind")
         .and_then(|v| v.as_str())
         .unwrap_or("unclear");
-    let mut prompt = build_tui_next_action_prompt(&packet, app.lang.as_str(), reason_hint);
+    let (mut prompt, output) =
+        super::observer_assist::next_action_request(&packet, app.lang.as_str(), reason_hint);
     if reason_hint == "blocked_terminal_diagnosis" {
         prompt.push_str("\n[Blocked terminal diagnosis] This episode is stopping incomplete. Diagnose why the Coder is blocked using native evidence, identify the exact missing fact or next action, and preserve every pending obligation. Return a no-tool clarify suggestion with empty suggested_args. Do not claim completion, request execution, or raise confidence to obtain forwarding. This is one diagnostic round trip, not another work loop.");
     }
@@ -384,7 +398,7 @@ pub(super) async fn send_next_action_assist(
     }
 
     let mut request = ObserverAssistRequest::new(app, prompt.clone()).for_reason(reason_hint);
-    request.output = crate::observer_action::diagnostic::Output::for_packet(&packet, reason_hint);
+    request.output = output;
     app.observer_assist_request = Some(request);
     let budget = app.work_budget.clone();
     start_request(app, tx, prompt, label, budget).await;

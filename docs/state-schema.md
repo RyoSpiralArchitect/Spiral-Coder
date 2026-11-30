@@ -33,9 +33,19 @@ into a `diagnose` phase with an exact-path `read_file` schema and runtime
 refusal for other proposed actions. `done` stays available for a blocked report;
 the final shared report slot wins over diagnosis. Actual failed reads release
 the narrow schema for ordinary access/path diagnosis without resolving the
-failure. `task_requirements.pending_artifact_paths` is a deduplicated projection
+failure. A read that fails only because a declared artifact without native edit
+receipts does not exist yet is not a failure to diagnose. The recovery stage,
+reflection requirement and agent state stay as they are, and the hint says to
+create the file. When a later slice restores a pending edit diagnosis from
+history, it skips such a read as well. In S31, three writes creating the test file were held after
+such a read. `task_requirements.pending_artifact_paths` is a deduplicated projection
 of declared artifacts without native edit receipts, shared with both roles and
 the next-action contract. These fields add no persisted state or proof authority.
+For a pending Markdown artifact, a current partial read can also yield
+`task_requirements.document_ending`. It cites that read and gives native
+`read_file` arguments for the final twelve lines so an append can use an
+observed anchor. Both roles receive the same suggested window. Editing a
+declared file through the shell leaves its native file-edit obligation open.
 While a correlated recovery failure remains pending, module-discovery guesses
 from older reads cannot supply a replacement repair target or rewrite an
 observation into a different source read. Fix-stage guidance and observation
@@ -441,6 +451,11 @@ Localized verification failures:
   bounded diagnostic hints are intentionally visible to the model.
   New human task boundaries discard the previous task's recovery focus.
 - Tool messages carry `recovery_focus: {version: 2, state: {pending: ..., deferred: [...]}}`.
+  A successful read that exactly matches the accepted Observer action can also
+  carry `recovery_focus.accepted_observer_read: true`. Source diagnosis can use
+  this receipt to return once after a read of new lines in the same file. A
+  possible write ends that diagnostic cycle. The receipt grants no edit or
+  verification authority.
   `recovery_snapshot.rs` validates and restores this state, accepting version 1
   single-failure snapshots as well. Empty `deferred` is omitted. Duplicate check
   identities and a deferred list without an active failure are invalid.
@@ -728,6 +743,8 @@ Important rule:
 - this layer may bias the live runtime with overlay prompts
 - it must not directly rewrite `shared/governor_contract.json` during a normal run
 - promotion into a source contract should stay gated by replay/eval health
+
+The live exact-repeat check compares the last successful observation using the tool, full path or search pattern, and effective arguments. Different line ranges remain available to the Coder. The queue keeps a compact diagnostic signature for display and promotion history.
 
 ### 5d. Project-local promoted governor overlay
 
@@ -1049,6 +1066,10 @@ confidence or native proof is stored.
 `TuiReplayCheck` also supports `suggestion_not_parsed` and `hint_not_queued`
 assertions so malformed-response fixtures verify refusal, rather than merely
 matching text. Existing positive checks retain their meaning.
+`coder_work_returned` and `coder_work_not_returned` assert the headless coupled
+driver's next work return. The optional case field `chain_round_start` marks
+where the current chain round begins in `session_messages`. Both are replay
+inputs only; no runtime state stores them.
 
 `src/runtime_storage.rs` owns an ephemeral, task-local mapping from a canonical
 workspace to a fresh external `coupled-run --out-dir`. The existing owners and
@@ -1184,6 +1205,9 @@ share this projection; display-packet fields cannot replace native requirements.
 unresolved edit's diagnostic/repair requirement. It derives from the existing
 correlated recovery snapshots and edit history, and is shared by both roles.
 Reading the target advances diagnosis but does not remove the repair obligation.
+For a nonunique edit anchor, the native failure and subsequent target read
+derive guidance for one uniquely anchored edit from current content. This
+guidance survives session restoration through the same correlated history.
 On continuation, completed localized diagnosis may advance a generic restored
 `Diagnose` phase only when the latest actual failure belongs to that same check
 or target and is followed by the corresponding read/repair. A different newer
@@ -1255,6 +1279,151 @@ persistent state is added. See [file-read ranges](file-read-ranges.md).
 the original human task, native edit/command counts, repeated observations and
 authored done claims distinct from completion proof. It adds no persistent
 store; see [Observer work progress](observer-work-progress.md).
+
+When the original task says `<path> is append-only` for an existing workspace
+document, the first budget binding stores its byte length and SHA-256 in
+`append_only_documents`. Native edits check the proposed prefix before writing.
+Completion and iteration handoff also check the file on disk, including edits
+made by commands. The original fingerprint carries across restarts and later
+iterations. A run that already started on an older runtime keeps its original
+protections. New text after the protected prefix remains editable.
+
+For a task with declared test artifacts, `task_requirements.authored_tests`
+links each path to its original requirement IDs and latest recorded native
+edit. It retains complete descriptions of test-only requirements first, then
+requirements shared with other artifacts, within one 4 KiB description budget.
+Both roles can use the shared rules to compare source decisions with public
+test assertions after the structural obligations pass. The view adds no
+persisted state or coverage receipt.
+When a linked requirement explicitly names record or array order, the view
+includes its ID in `ordered_record_requirement`. Both roles can use it to
+exercise the public output with two distinguishable records.
+
+While a named test is still unwritten, `authored_tests.fixture_input` can
+link it to a Python fixture helper explicitly referenced by its test-only
+requirement. Both roles receive the native read ID and the line of a single
+literal sibling JSON load. A complete read of that JSON adds its own receipt
+ID. The fixture contents stay in the original tool result. The hint becomes
+available once any required failing baselines have been reproduced. A
+successful test edit retires it, and edits to the producer or an executable
+workspace action invalidate the recorded observation.
+
+When a declared test file is linked to two or more requirements, the first
+completion claim of a task that passes every other gate receives one
+`[Authored-test closeout]` review instead of acceptance. It lists each linked
+requirement ID with its whole description (up to 1,200 characters) beside the
+test functions recognized in the current file (Rust `#[test]`/`#[tokio::test]`,
+Python `def test…`, JavaScript `test(`/`it(`). S28's review clipped each
+description at 160 characters, which cut the sentence naming the fault families
+the tests had to cover. The review asks the Coder to map every case each
+requirement names to a test function or `none`, add focused tests for the
+`none` cases (first those a requirement explicitly asks tests to cover), rerun
+every declared check, and report the final map in
+`done.summary` under a `Test coverage:` line, one `- <id>: ...` line per linked
+requirement with test functions in backticks. The review requires Coder
+allowance for one edit, every declared check and the report; otherwise `done`
+proceeds unreviewed. A report-only closeout counts as no further allowance: it
+offers only `done` within one wire attempt, so its report is never traded for a
+review. It is a governor block without a recovery stage, and its marker in the
+current task's tool results is the only state.
+
+The same request can come earlier. Once a linked test file has a successful
+native change in the current task, the first successful file change whose
+automatic test did not fail (the test write itself, or a later change after a
+failing one) carries one `[Test coverage plan]`. It is appended to that change's
+tool result after the history digest, so failure parsing never reads it as test
+output. The plan lists the linked requirements in full beside the current test
+functions, asks for the same case-to-test map and focused tests, and asks for
+the final map in `done.summary`. It needs the same allowance as the review and
+is skipped once the review has been shown. S30 wrote its test file with 11 Coder
+requests left in the iteration, but its first completion claim came with 5 left,
+below the review's floor of 8, so its tests were never compared with the fault
+families the task names. The plan is advisory: it blocks nothing, and the
+completion review still follows when there is room.
+
+A funded plan records its review intent in the native tool result's
+`recovery_focus.test_review`. The Coder still receives the plan on the edit.
+A required diagnosis, recheck, failing authored test, baseline or report repair
+keeps the optional review pending across slices. On the first eligible work
+turn, the runtime checks the remaining edit, verification and report budget,
+records the triggering tool call in `dispatched_on`, and yields once. Earlier
+sessions without this local field keep their original scheduling.
+
+When the plan yields to the Observer with a single authored test file, the
+Observer can review the current source alongside all of its linked requirements
+and the requested cases. The handoff asks for a fixture, an assertion and its
+expected public result. A read can supply a specific fact that changes that
+assertion. The focused view needs a recorded edit, a current source snapshot
+and room for an edit, the exact checks and a report. Pending diagnosis,
+rechecks, baselines and report repairs keep their usual priority. A request
+about record order brings a two-record control to both roles. A requested
+symbolic link case also compares a regular component with a link to the same
+valid contents. The existing Observer response and native verification rules
+apply to these suggestions.
+
+If the full review no longer fits but an ordinary Coder reply remains, a
+previous coverage plan with explicitly enumerated cases can ask once for just
+those case-to-test mappings. The report uses the current verification receipts.
+An uncovered mandatory case belongs in an incomplete report and can carry into
+the next iteration.
+
+After the review, the first completion claim whose map is absent, lacks a line
+for a linked requirement, has a line that names no test and does not say `none`,
+or names a function that is not a current test receives one
+`[Test coverage map]` return listing those problems and the current test
+functions. It is skipped when the Coder has no allowance left to answer,
+including a report-only closeout. The map records the Coder's claim and the
+names of existing tests. Independent verification measures their sensitivity.
+A cited name may be qualified (`tests::name`, `Class.name`, `file.py::name`) and
+matches by its last segment. Test functions are listed for Rust, Python and
+JavaScript/TypeScript files. A name cited for a linked file of another type is
+not checked. The same holds for the tests that a later claim cites for a case
+reported missing (see [the coupled work loop](coupled-work-loop.md)).
+For a test-only requirement with an explicit list such as “Cover A, B and C”,
+both roles also receive the individual case names. The same one-time map
+reminder includes a line for each case, keyed by `requirement ID / case`.
+One parameterized test may exercise several cases. A successful report that
+explicitly labels a requested case `none` returns to the Coder. An incomplete
+report can record that case and the next repair in the same iteration.
+
+For one declared test file, `authored_tests.review_source` carries up to
+8 KiB of quoted source from a correlated complete native read or successful
+full write. A successful native patch or diff can carry a reconstructed revision
+when the full prior revision is known and the replay matches both edit
+fingerprints. The origin is `reconstructed_edit`. These existing fingerprints
+exclude trailing whitespace and serve as review context. An unconfirmed edit, an
+incomplete read of that file, or an executed workspace action clears the
+view. Recognized verification runs retain the recorded revision. The
+projection opens no files and supplies no test coverage or edit authority.
+The local Coder and TUI Observer can also refresh this view when history lacks
+a complete revision. They read at most 8 KiB from the latest successfully
+edited declared test path, resolved inside the workspace. The
+`workspace_readback` origin identifies this source, and `call_id` points to
+the edit that selected its path. The readback creates no native read or check
+receipt. Browser advisory packets continue to derive source from history.
+Test design guidance asks both roles to preserve declared path names when
+exercising filesystem type validation, so a naming rule cannot mask the fault.
+An Observer reply with a path-only edit for a declared test can be projected
+to `clarify` when the Coder has an eligible work turn. The response marks
+`test_recipe_retained` and the TUI keeps the raw envelope. The delivered
+advice carries the original reason and confidence with empty tool arguments.
+
+A native Observer observation is scoped to the first Coder response after
+delivery. It binds the accepted tool and exact arguments in memory. A plan
+revision can preserve the admitted goal only with matching acceptance
+criteria and ordinary plan validation. The accepted plan is retained in the
+existing `accepted_plan` history. The raw Coder text and the
+`observer_plan_goal_retained` event preserve the disposition separately from
+the subsequent native tool result.
+
+An unguided plan revision rejected only as drift resumes the admitted goal and
+criteria when its acceptance equals the admitted acceptance: verbatim, or the
+same items enumerated on one line in sequence (`1) …` or `1. …`) when every
+item matches in order. Its own steps, risks and assumptions are kept, and the
+restored plan must pass ordinary plan validation. A changed, reordered or
+missing criterion is still rejected. The `plan_goal_retained` event records the
+disposition; nothing new is persisted beyond the existing `accepted_plan`.
+
 `agent/observation_stall.rs` derives bounded duplicate-read pressure from the
 current task's native exchanges. Its counters are reconstructed across runtime
 handoffs and reset at a new human task or an actual command/edit attempt. They
@@ -1340,6 +1509,27 @@ and `interrupted`; provider errors from either pane reach `report.error` and a
 nonzero driver exit. A body interrupted after HTTP 200 is recorded as
 `stream_interrupted`, not a completed response. Unused budgets remain unused.
 
+For an unfinished declared task, the headless driver can give Coder one
+ordinary work slice per iteration after a completed Observer repair is
+rejected, whether its envelope is malformed or parses with an action that fails
+the native action contract (for example `suggested_tool: exec` with
+`kind: edit`). Only malformed envelopes are charged as transport; no rejected
+action is adopted. The current request and wire receipt must match, Coder must have a
+work allowance, and native work must be outstanding. Preservation, approval
+and terminal barriers still apply. `observer_repair_returned_work` links the
+return to the rejected Observer request. The raw reply remains in the Observer
+transcript, and the Coder slice uses the ordinary request ledger and gates.
+
+A valid current Observer answer whose primary action is below the 0.75
+forwarding threshold gets the same kind of return while native work remains on a
+Coder work turn. Its advice is still not delivered, and a high-confidence
+secondary action does not change that. `observer_low_confidence_returned_work`
+links the return to that Observer request. Each such slice spends the Coder's own
+allowance and ends at the next Observer opportunity, so the ordinary caps bound
+it. The low-confidence report-only request is kept for the report turn or for a
+task with no native work left; before this rule it closed the iteration with
+unused allowance (S28 round 3 ended after 9 of 32 task requests).
+
 `self_dogfood/measurement.py` derives development-only milestones from sealed
 native receipts and independent test summaries. Missing measurements are
 `not_evaluated`, unsuccessful ones `not_observed`. Reproduction requires the exact pre-edit command plus the frozen failing-test identity
@@ -1418,9 +1608,14 @@ and the declared task assigns it a report-only turn. A completed, structurally
 rejected Observer repair may then hand that request back for an authored
 blocked report, even with outstanding proof. An unresolved approval or user
 refusal blocks this route. Each mode is rechecked at consumption.
-The current repair must have exactly one matching Observer receipt. A normal
-semantic rejection, an unclassified response, stale context, blocked terminal
-diagnosis, missing evidence or a provider error ends this path.
+The current repair must have exactly one matching Observer receipt. A completed
+repair that is rejected semantically (a parsed action the native gates refuse,
+such as a `done` whose report fails the standalone outcome lines) admits the
+same verified report-only attempt: when every native obligation is current,
+only the authored report remains, and the rejected text supplies no advice or
+proof. The last-request blocked handoff still requires a structurally rejected
+repair. An unclassified response, stale context, blocked terminal diagnosis,
+missing evidence or a provider error ends this path.
 
 `ObserverAssistRequest` owns the transient pending handoff. Consumption rechecks
 native obligations and clears the request. `App.report_closeout_attempted`
@@ -1436,8 +1631,11 @@ Observer raw responses and rejections stay intact. This does not manufacture
 valid advice, evidence rows or a final answer. Only a fresh model-authored `done`
 passing every existing gate completes the task. A rejected/empty report records
 `termination: "report_incomplete"` and a provider failure remains interrupted; no automatic second
-closeout is started. Resume requires explicit continuation and does not restore
-an in-flight closeout or grant new budget.
+closeout is started within the iteration. In a predeclared chain, that iteration
+can advance under the same progress rule as an accepted blocked report: the
+closeout was its final Coder turn, although the rejected attempt is charged as
+transport and the ledger can still show Coder allowance. Resume requires explicit
+continuation and does not restore an in-flight closeout or grant new budget.
 
 OpenAI-compatible streams (including Mistral and Gemini) retain provider output
 termination in the existing request `status`: `output_limited` for `length`,
@@ -1651,10 +1849,17 @@ does not earn another iteration.
 A run with positive progress can still fail its acceptance checks.
 An accepted `blocked` termination with this fresh progress can advance even
 with unused Coder requests. It does not increase the declared number of
-iterations or transfer unused credit. Approval barriers/refusals, provider
-interruptions and no-progress rounds still stop; the prior blocked receipt
-remains incomplete. Other incomplete terminations still require exhausted
-Coder allowance to advance.
+iterations or transfer unused credit. When the last task request is an
+ordinary Coder delivery and its stream ends early, a chain with fresh progress,
+a saved session, and another declared iteration can carry that work forward.
+The interrupted row keeps its error in the child report and names the charged
+request in `continued_after_coder_stream_request`. The next child gets its
+own ledger. Approval barriers, refusals, other provider failures and rounds
+without progress still stop the chain. Before that stop, the first accepted
+blocked report of a round without progress can be returned once as work. The
+child trace then records `blocked_report_returned_work`, and the session keeps
+the accepted report followed by a runtime-origin `[Blocked report returned]`
+message.
 
 A version-1 `iteration_handoff` on the original human message stores the
 source task ID, up to 600 characters of an accepted terminal Observer
@@ -1724,6 +1929,33 @@ No new persisted state, budget, progress credit or completion exception is added
 
 ## Observer intervention decision brief
 
+`observer_action/work_route.rs` derives the version-1 whole-task route from
+native `task_obligations` and the projected request allowance before prompt
+compaction. General, diagnostic and terminal handoff prompts receive it. The
+route lists up to 16 deduplicated artifact paths with their kinds, requirement
+IDs and native edit-receipt status. A written artifact is not marked as
+semantically complete. Dedicated test cases and shared behavioral rules stay
+visible after checks pass, with up to 12 entries per list and descriptions
+bounded to 1,200 Unicode characters. Lists report totals and excerpts identify
+truncation.
+
+The verification view deduplicates pending and required exact commands. It
+shows checks due now, checks due after another edit, and how many current
+receipts that edit would invalidate. The edit-then-finish lower bound reserves
+at least one edit, every missing artifact edit when known, outstanding baseline
+reproductions, the full exact-check set and one report. Capacity subtracts that check/report reserve from the next
+Coder allowance. It excludes unknown reads, diagnosis and repairs; unavailable
+accounting remains null. These are planning facts, not new gates or allowances.
+
+The Observer's existing `why_this_first` and `fallback` strings are forwarded
+in the validated soft hint as quoted advisory data, capped at 700 characters
+each with explicit truncation. They share the primary suggestion's confidence,
+validation and stale-context checks. No new envelope field or persistence
+owner is introduced: the current system message carries the advice through
+session saves and context compression, and the next continuation refreshes it.
+Native evidence, approval and
+completion gates never consume these strings as proof.
+
 The Observer prompt derives a bounded brief from native execution receipts before
 compaction: the last six proposed actions retain executed/succeeded/freshness
 separately, with an explicit omission count. Only the latest unexecuted native
@@ -1742,24 +1974,31 @@ unknown. The current task owns the work ledger. The same receipt format covers
 consumed soft advice and advice that asks for an explicit response.
 
 The optional `task_obligations.diagnostic_followup` view derives from
-correlated version 2 recovery snapshots and their native results. It identifies
-the latest two comparable failures of the exact check at the workspace root
-and the completed diagnostic read. Comparison retains the check output and
-read result, apart from the elapsed time in a recognized unittest footer.
-An intervening executed process or edit, different output, unresolved read or
-missing receipt ends the comparison. The value is prompt context. Existing
-recovery snapshots and the exact-check ledger retain their separate ownership.
+correlated version 2 recovery snapshots and their native results. It links an
+exact check at the workspace root to a completed read of the diagnosed file.
+Location selection ignores the compiler location immediately attached to a
+Rust warning. A clipped unittest assertion can supply a focused comparison on
+the first failure after that read. Other cases need two matching failures and
+reads. In that case the view also names the earlier failure. Matching normalizes
+unittest timing and padding before the clipped assertion operator. Executed
+processes, edits, changed output and unresolved reads delimit these sequences.
 
 The view can include `unittest_comparison.case` and
 `unittest_comparison.arguments` for a single localized method in clipped
 unittest output. The arguments use the existing `exec` schema and workspace
-root. Live and restored recovery require the same preceding failure/read
-cycles and matching command. For an observed difference, the native
+root. When up to eight named subtests of that method fail, the view includes
+`subtest_failures`. The runner samples the first observed failure and binds
+the reported count to the receipt. Both live dispatch and resume require the
+correlated failure, diagnostic read and exact comparison arguments. For an
+observed difference, the native
 `recovery_focus.comparison.frame` receipt retains the final output frame
 from dispatch for resume. The optional
 `checks_to_refresh` list describes current exact checks that the existing
 ledger would reopen after this execution. The comparison remains an
-observation of the unresolved check.
+observation of the unresolved check. The assumption ledger treats a command
+as this observation when its exact arguments match the current native
+failure and read projection. Dispatch applies the usual tool admission and
+records the actual outcome.
 
 General, diagnostic and handoff prompts all ask for a concise decision rationale
 using existing fields: missing fact, consequence of the next observation, a
@@ -1768,3 +2007,82 @@ be offered as executable patch bytes. This is advisory guidance, not a semantic
 validator or permission expansion. Existing diagnosis, recheck, approval,
 confidence and completion gates remain unchanged. No new persisted state or
 provider request is introduced.
+
+When a check stops inside a declared Rust test, the advisory
+`task_obligations.authored_test_failure` view carries the current check,
+diagnostic and reported source locations. Each site records the line and the
+kind of diagnostic (a Rust diagnostic arrow or a test panic). An available
+test revision supplies the corresponding source line, bounded to 300
+characters plus an omission marker. Coder and Observer use the operation on
+that line to identify what the test reached and which fixture precondition or
+public behavior still needs checking. A repair attempt or a historical location
+suppresses the view. This projection creates no persistent state or proof.
+
+For a localized panic in a declared Rust test, native prompt assembly can attach
+`authored_test_failure.fixture_context`. It quotes the setup through the panic
+line, the local fixture helper and the matching branch of the Python generator
+called with a literal argument. Each excerpt cites its workspace path and
+one-based source lines. Projection requires a matching current test name and
+location. Reads use bounded UTF-8 workspace files. Ambiguous helpers, dynamic
+arguments and generators outside the workspace yield no context. The browser's
+advisory projection derives from receipts alone.
+
+The Observer's primary reason can cite the inherited input and the test's
+changes, then propose a coherent control and a single-change negative case.
+The Coder sees the same setup in the task view. The existing diagnostic read,
+edit admission, request accounting and verification rules continue to apply.
+
+The first native read that resolves diagnosis for a recognized fixture case
+can yield the Coder slice to Observer with `observer_diagnostic_followup.kind`
+set to `authored_fixture_read`. Both the failed check and the read must be
+bound to current recovery snapshots. The handoff names the test and read call.
+Another read of that case in the current task does not schedule the same
+fixture handoff. Existing comparison handoffs keep precedence. The return
+uses the current work ledger and requires at least three Observer requests
+and two Coder requests available. The subsequent edit still needs its
+structured evidence and usual admission.
+
+### Observed fixture inputs
+
+A task can opt into one sampled fixture with a standalone
+`<fixture_observation>` JSON block in its original request. Version 1 names
+the exact `check`, authored `test_path`, and test `case` as reported by the
+test runner. Use the complete name for a nested Rust test, such as
+`module::case`. The check and test artifact must belong to the same declared
+task requirement.
+
+The native executor can retain a final `Fixture observation v1: ` JSON line
+from that check's stdout after an actual failed execution in the workspace
+root. The frame names the case and contains bounded scalar snapshots at
+`generated` or `validator_input` stages, and field comparisons with observed
+and expected values. The check itself owns the sampling. The runtime runs it
+through the normal explicit tool call, scope and approval. It performs no
+implicit fixture execution.
+
+The bounded JSON is local tool-result metadata under
+`recovery_focus.fixture_observation`. While the same authored failure is
+current, Coder and Observer see the sampled values, the native call ID and
+the fields whose operands differ. A subsequent mutation or newer execution
+of the check retires the sample. Fixture snapshots are diagnostic data.
+Failed checks, evidence, approvals and completion keep their ordinary rules.
+
+When the current sample has mismatches, both prompts lead with the approved
+check's expected inputs for the authored test. The repair guidance uses those
+inputs as the destination and cites the sampled values separately. It keeps
+the mandatory diagnostic read and exact recheck in force. When the task
+leaves check order open, declared formatting checks can run early in the
+final sweep to preserve freshness across the later checks.
+The first Observer handoff after diagnosis uses a native read that includes
+the panic line. A possible mutation retires the quoted source context until
+a fresh native failure locates it again.
+
+
+### Interrupted Coder delivery
+
+A budgeted Coder turn can retry one interrupted stream when its own slice has
+another request. The failed delivery stays in the ledger. The retry's wire
+receipt carries `purpose: "coder_reconnect"` and `retry_of` points to the
+interrupted request. The retry receives the original messages and a recovery
+instruction. Only a complete response can issue tool calls. An exhausted slice,
+a final-report turn, an HTTP or protocol error, and a second failed delivery
+keep their terminal outcomes. Canceling the Coder task cancels its provider call.

@@ -7,6 +7,25 @@ const AUTO_TEST_DIAGNOSTIC_LINES: usize = 4;
 const AUTO_TEST_DIAGNOSTIC_CHARS: usize = 220;
 const AUTO_TEST_TAIL_CHARS: usize = 1200;
 
+/// Return the complete, length-delimited native digest before captured output.
+pub(super) fn retained_digest_lines(output: &str) -> Option<Vec<&str>> {
+    let mut lines = output
+        .lines()
+        .take_while(|line| !matches!(*line, "stdout:" | "stderr:"));
+    let count: usize = lines
+        .find_map(|line| {
+            line.strip_prefix("[ERROR DIGEST — ")?
+                .strip_suffix(" line(s)]")
+        })?
+        .parse()
+        .ok()?;
+    if !(1..=MAX_DIGEST_LINES).contains(&count) {
+        return None;
+    }
+    let digest: Vec<_> = lines.take(count).collect();
+    (digest.len() == count).then_some(digest)
+}
+
 /// Preserve opening diagnostics and the final explanation across both display
 /// limits. The omission marker separates partial lines and counts toward the cap.
 pub(super) fn failure_excerpt(text: &str, limit: usize) -> String {
@@ -95,7 +114,7 @@ fn unittest_case(line: &str) -> Option<&str> {
     (case.contains(" (") && case.ends_with(')')).then_some(line)
 }
 
-fn rust_warning_header(line: &str) -> bool {
+pub(super) fn rust_warning_header(line: &str) -> bool {
     let header = if line.starts_with("test_") {
         line.split_once(") ... ").map_or(line, |(_, rest)| rest)
     } else {
@@ -154,14 +173,62 @@ pub(super) fn failing_test_names(body: &str) -> Vec<String> {
     names
 }
 
+/// Keep one rustc suggestion beside the error that owns it. The original
+/// headline and span retain their places in the four-line edit history.
+fn include_rustc_help(diagnostics: &mut [String], stderr: &str) {
+    let mut header = None;
+    let mut has_span = false;
+    for line in stderr.lines().map(str::trim) {
+        if let Some((code, _)) = line
+            .strip_prefix("error[E")
+            .and_then(|s| s.split_once("]: "))
+        {
+            header = (code.len() == 4 && code.bytes().all(|c| c.is_ascii_digit()))
+                .then(|| diagnostics.iter().position(|row| row == line))
+                .flatten();
+            has_span = false;
+            continue;
+        }
+        let Some(index) = header else { continue };
+        if line.is_empty()
+            || line.starts_with("error")
+            || rust_warning_header(line)
+            || line.starts_with("thread '")
+            || matches!(line, "stdout:" | "stderr:")
+        {
+            header = None;
+        } else if let Some(span) = line.strip_prefix("--> ") {
+            has_span = span.rsplit_once(':').and_then(|(p, column)| {
+                let (path, row) = p.rsplit_once(':')?;
+                Some(
+                    path.ends_with(".rs")
+                        && row.parse::<u32>().is_ok_and(|n| n > 0)
+                        && column.parse::<u32>().is_ok_and(|n| n > 0),
+                )
+            }) == Some(true);
+        } else if has_span {
+            let hint = line.strip_prefix("= ").unwrap_or(line);
+            if hint.strip_prefix("help: ").is_some_and(|s| !s.is_empty())
+                && diagnostics[index].chars().count() + 3 + hint.chars().count()
+                    <= AUTO_TEST_DIAGNOSTIC_CHARS
+            {
+                diagnostics[index].push_str(" | ");
+                diagnostics[index].push_str(hint);
+                return;
+            }
+        }
+    }
+}
+
 pub(super) fn error_digest(stdout: &str, stderr: &str) -> Option<String> {
     let mut lines = Vec::new();
-    for source in [stderr, stdout] {
+    for (stream, source) in [stderr, stdout].into_iter().enumerate() {
         let source = bounded_source(source);
         let mut last_python_frame = None;
         let mut named_test = false;
         let mut rust_warning = false;
         let mut pending_panic_cause = false;
+        let mut rust_type_mismatch = false;
         for line in source.lines().map(str::trim) {
             if pending_panic_cause && !line.is_empty() {
                 // Rust panic messages need not contain "error" or "assertion".
@@ -169,6 +236,27 @@ pub(super) fn error_digest(stdout: &str, stderr: &str) -> Option<String> {
                 push_line(&mut lines, line);
                 pending_panic_cause = false;
                 continue;
+            }
+            if rust_type_mismatch {
+                // Rustc places expected/found beside its caret or in following notes.
+                // Keep just its type annotation, within the existing digest limits.
+                let annotation = line
+                    .trim_start_matches('|')
+                    .trim_start_matches('=')
+                    .trim()
+                    .trim_start_matches(['^', '-', ' '])
+                    .trim();
+                if annotation.starts_with("expected ") || annotation.starts_with("found ") {
+                    push_line(&mut lines, annotation);
+                    continue;
+                }
+            }
+            if line.starts_with("error")
+                || rust_warning_header(line)
+                || line.starts_with("thread '")
+                || line.is_empty()
+            {
+                rust_type_mismatch = line.starts_with("error[E0308]:");
             }
             if rust_warning_header(line) {
                 rust_warning = true;
@@ -245,6 +333,9 @@ pub(super) fn error_digest(stdout: &str, stderr: &str) -> Option<String> {
         // A shortened historical digest can contain just the location.
         if let Some(frame) = last_python_frame {
             push_line(&mut lines, frame);
+        }
+        if stream == 0 && source.contains("help: ") {
+            include_rustc_help(&mut lines, &source);
         }
         if lines.len() >= MAX_DIGEST_LINES {
             break;
@@ -533,6 +624,38 @@ mod tests {
     }
 
     #[test]
+    fn rustc_type_annotation_survives_failed_auto_test_and_history() {
+        let stderr = format!(
+            "warning: unrelated
+  --> src/other.rs:4:1
+   | ^ expected a warning to be ignored
+
+error[E0308]: mismatched types
+  --> tests/io.rs:105:40
+   |
+105 | assert!(out.contains(key));
+   |              -------- ^^^ expected `&u8`, found `&str`
+   |
+   = note: expected reference `&u8`
+{}
+error: could not compile",
+            "noise\n".repeat(700)
+        );
+        // rustc may prefix the caret with a relationship marker. The caret
+        // itself, rather than the displayed source, carries the annotation.
+        let rendered = compact_and_prune(&automatic_test_output("", &stderr, 101, "/work"));
+        let summary = recovery_summary(&rendered, None);
+        for text in [&rendered, &summary] {
+            assert!(
+                text.contains("--> tests/io.rs:105:40")
+                    && text.contains("expected `&u8`, found `&str`"),
+                "{text}"
+            );
+            assert!(!text.contains("expected a warning to be ignored"), "{text}");
+        }
+    }
+
+    #[test]
     fn pending_recovery_keeps_failed_assertion_evidence_after_output_pruning() {
         let stderr = "Error: tui replay failed: 1/1 case(s) failed\nError: tui-replay {\"case\":\"replay\",\"check\":\"target_message_contains:coder-1\",\"detail\":\"selected_message_id=coder-2 matched=false\"}\nError: tui-replay inspect selector and coder_messages against the intended assertion";
         let output = automatic_test_output("", stderr, 1, "/work");
@@ -580,6 +703,38 @@ mod tests {
         }
         super::super::prune_old_tool_results(&mut messages);
         messages[0]["content"].as_str().unwrap().to_string()
+    }
+
+    #[test]
+    fn first_compiler_help_stays_with_its_primary_error_through_history() {
+        let cause = "error[E0255]: the name `Item` is defined multiple times";
+        let span = "--> src/catalog.rs:7:1";
+        let help = "help: you can use `as` to change the binding name of the import";
+        let second = "error[E0574]: expected struct, found trait";
+        let noise = "progress\n".repeat(400);
+        let raw = format!("{cause}\n  {span}\n  |\n 1 | use catalog::Item;\n  = note: twice\n{help}\n\n{second}\n  --> src/catalog.rs:7:9\n{noise}");
+        let annotated = format!("{cause} | {help}");
+        let retained = compact_and_prune(&automatic_test_output("", &raw, 101, "/work"));
+        assert!(
+            retained.contains(&annotated) && retained.contains(span) && retained.contains(second)
+        );
+        for unrelated in [
+            format!("warning: unused import\n{span}\n{help}"),
+            format!("{cause}\n{span}\n\n{help}"),
+            format!("{cause}\n--> readme.txt:3:4\n{help}"),
+            format!("{cause}\n{help}"),
+            format!("{cause}\n{span}\nwarning: unused import\n{help}"),
+            format!("{cause}\n{span}\n{help}{}", "x".repeat(250)),
+        ] {
+            assert!(!error_digest("", &unrelated)
+                .unwrap_or_default()
+                .contains(" | help:"));
+        }
+        assert!(!error_digest(&raw, "").unwrap().contains(" | help:"));
+        assert_eq!(
+            auto_test_outcome("patch_file", &retained),
+            AutoTestOutcome::Failed
+        );
     }
 
     #[test]

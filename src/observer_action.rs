@@ -4,8 +4,13 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
 pub(crate) mod diagnostic;
+pub(crate) mod identity_scope;
 pub(crate) mod intervention;
+mod source_edit;
 pub(crate) mod strategy;
+mod test_recipe;
+pub(crate) mod test_review;
+pub(crate) mod work_route;
 
 #[cfg(test)]
 #[path = "observer_action/report_repair_tests.rs"]
@@ -38,6 +43,7 @@ pub(crate) struct Response {
     pub issue: Option<String>,
     pub envelope: Option<suggestion::ObserverSuggestionEnvelope>,
     pub format_recovery: Option<suggestion::FramingRecovery>,
+    pub test_recipe_retained: bool,
     pub hint: Option<String>,
     pub response_contract: Option<String>,
     pub repair_prompt: Option<String>,
@@ -69,6 +75,49 @@ pub(crate) fn validation_issue(
 }
 
 pub(crate) fn validation_issue_with_capacity(
+    raw: &str,
+    messages: &[Value],
+    test_command: Option<&str>,
+    tool_root: Option<&str>,
+    remaining: Option<usize>,
+) -> Option<String> {
+    resolve_advice(raw, messages, test_command, tool_root, remaining).issue
+}
+
+pub(crate) struct ResolvedAdvice {
+    pub envelope: Option<suggestion::ObserverSuggestionEnvelope>,
+    pub issue: Option<String>,
+    pub test_recipe_retained: bool,
+}
+
+pub(crate) fn resolve_advice(
+    raw: &str,
+    messages: &[Value],
+    test_command: Option<&str>,
+    tool_root: Option<&str>,
+    remaining: Option<usize>,
+) -> ResolvedAdvice {
+    let mut envelope = suggestion::parse_observer_suggestion_envelope(raw);
+    let test_recipe_retained = envelope.as_mut().is_some_and(|env| {
+        test_recipe::keep_as_advice(env, messages, test_command, tool_root, remaining)
+    });
+    let advisory = test_recipe_retained
+        .then(|| serde_json::to_string(&envelope).expect("test advisory serializes"));
+    let issue = validate_advice(
+        advisory.as_deref().unwrap_or(raw),
+        messages,
+        test_command,
+        tool_root,
+        remaining,
+    );
+    ResolvedAdvice {
+        envelope,
+        issue,
+        test_recipe_retained,
+    }
+}
+
+fn validate_advice(
     raw: &str,
     messages: &[Value],
     test_command: Option<&str>,
@@ -124,7 +173,7 @@ pub(crate) fn validation_issue_with_capacity(
     }) {
         return Some(problem);
     }
-    if let Some(required) = obligations.required_diagnostic_read {
+    if let Some(required) = &obligations.required_diagnostic_read {
         let supplied = action.suggested_args["path"]
             .as_str()
             .unwrap_or("")
@@ -134,10 +183,33 @@ pub(crate) fn validation_issue_with_capacity(
         }
         return Some(format!("Pending diagnosis requires read_file(path={}). Read the failure location before suggesting an edit, verification or another file; it is not necessarily the repair target.", required.path));
     }
-    if let Some(report) = obligations.report_repair {
+    if let Some(report) = &obligations.report_repair {
         if action.suggested_tool.as_deref() != Some("done") {
             return Some(format!("The latest native done was rejected only for its authored report; current checks and acceptance citations remain valid. Suggest done with corrected summary, or no-tool clarify when uncertain. Do not restart inspection, edits or passed checks. Authored report feedback:\n{}", report.feedback));
         }
+    }
+    if action.suggested_tool.as_deref() == Some("read_file") {
+        if let Some(issue) = obligations
+            .diagnostic_followup
+            .as_ref()
+            .and_then(|followup| followup.covered_source_read(&action.suggested_args, tool_root?))
+        {
+            return Some(issue);
+        }
+        // R: four Observer suggestions in one iteration re-read the same
+        // unchanged protected check while its failure stayed the same.
+        if let Some((path, repeats)) = agent::unchanged_reread(
+            messages,
+            "read_file",
+            &action.suggested_args,
+            tool_root,
+            test_command,
+        ) {
+            return Some(format!("This read_file of {path} would return the same native result the Coder already received {repeats} times in this task, and the Coder's context still shows it in full; the file has not changed since. Suggest an action that uses that content, such as an edit tied to the latest failure or a read of another range or file, or give a no-tool clarify."));
+        }
+    }
+    if let Some(issue) = source_edit::issue(action, &obligations, tool_root) {
+        return Some(issue);
     }
     if action.suggested_tool.as_deref() == Some("done") {
         return agent::evidence_packet::acceptance_issue(
@@ -174,6 +246,12 @@ pub(crate) fn evaluate(mut request: Request) -> Response {
     if !request.packet.is_object() {
         request.packet = json!({});
     }
+    // Only the native Observer can attach workspace readbacks.
+    request
+        .packet
+        .as_object_mut()
+        .unwrap()
+        .remove("identity_scope_review");
     request.packet["artifact_preservation_issue"] =
         json!(crate::work_budget::current().and_then(|c| c.budget.preservation_issue()));
     request.packet["artifact_guidance"] =
@@ -225,19 +303,26 @@ pub(crate) fn evaluate(mut request: Request) -> Response {
         &request.lang,
         &request.reason,
     );
-    let envelope = request
-        .response
-        .as_deref()
-        .and_then(suggestion::parse_observer_suggestion_envelope);
-    let issue = request.response.as_deref().and_then(|raw| {
-        validation_issue_with_capacity(
-            raw,
-            &request.messages,
-            request.test_command.as_deref(),
-            tool_root.as_deref(),
-            next_coder,
-        )
-    });
+    let ResolvedAdvice {
+        envelope,
+        issue,
+        test_recipe_retained,
+    } = request.response.as_deref().map_or(
+        ResolvedAdvice {
+            envelope: None,
+            issue: None,
+            test_recipe_retained: false,
+        },
+        |raw| {
+            resolve_advice(
+                raw,
+                &request.messages,
+                request.test_command.as_deref(),
+                tool_root.as_deref(),
+                next_coder,
+            )
+        },
+    );
     let hint = if issue.is_none() && next_coder != Some(0) {
         envelope
             .as_ref()
@@ -266,6 +351,7 @@ pub(crate) fn evaluate(mut request: Request) -> Response {
             .response
             .as_deref()
             .and_then(suggestion::framing_recovery),
+        test_recipe_retained,
         hint,
         response_contract,
         repair_prompt,

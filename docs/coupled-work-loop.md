@@ -257,8 +257,24 @@ a declared pre-edit failing baseline at the task root. This route requires an
 observed failing test count and grants a single continuation for that
 command. Final verification and reporting still require a successful check
 after the edits. An accepted blocked report need not consume the last unused
-Coder requests just to reach the next predeclared iteration. A user refusal,
+Coder requests just to reach the next predeclared iteration. Neither does a
+rejected report-only closeout (`report_incomplete`): that attempt is the
+iteration's final Coder turn, even though a rejected attempt is charged as
+transport and the ledger can still show Coder allowance. A user refusal,
 pending approval, provider failure or a round without this progress ends the run.
+Before an accepted blocked report ends the run this way, the chain returns the
+first such report of a round as work. This applies when the report names its
+`next_steps`, no approval barrier or user refusal is recorded, and the Coder can
+still afford one edit, every required check after it and a report. The
+returned turn must also be a work turn: with complete proof, a declared task's
+next Coder turn is report-only at three or fewer requests, and such a turn
+could not act on the returned step. The Observer's terminal diagnosis is still
+recorded. A runtime-origin
+`[Blocked report returned]` message quotes those next steps and the remaining
+Coder requests. It creates no allowance or progress. A second blocked report in
+the same round ends it as before. In trial U, the Coder reported blocked with
+the sixth request of its fifth round and 18 Coder requests left, although its
+own next step was a test edit.
 An accepted incomplete report remains incomplete in its original record.
 An explicit `--seed-session FILE` still starts a newly budgeted invocation
 from an operator-selected native session. Supply the corresponding workspace
@@ -278,15 +294,33 @@ been served. If the Observer's one repair of a rejected `done` is truncated
 or receives a recorded envelope transport rejection, the Coder can also use
 one report-only attempt when all native proof is current. A structurally rejected
 repair can take this route even when the first malformed envelope could not
-identify an intended `done`. Native proof and the absence of approval barriers
+identify an intended `done`; so can a parsed repair that the native gates reject
+semantically, because with every obligation current only the authored report
+remains. Native proof and the absence of approval barriers
 admit the attempt; rejected Observer text supplies neither advice nor completion.
 After a structurally
 rejected Observer repair, the last request still available to Coder can also
-carry an honest blocked handoff. Requests reserved for Observer stay reserved.
+carry an honest blocked handoff. A valid Observer answer whose primary action is
+below the 0.75 forwarding threshold is not delivered. While native work remains on
+a work turn, the Coder keeps its own slice; the report-only request waits for the
+report turn. Requests reserved for Observer stay reserved.
 A blocked report
 must still retain the unfinished criteria. The [fresh two-iteration pilot](evals/2026-11-04-fresh-iterations/README.md)
 includes the actual first-round handoff, second-round verification and
 independent check on the completed change.
+
+Passing every declared command can leave an explicitly requested test case
+uncovered. For an incomplete report, list that original case in the
+`Test coverage:` section as `- <requirement / case>: none`. Keep its
+acceptance criterion in `remaining_acceptance` and describe the next test
+edit in `next_steps`. The recorded case travels with the blocked handoff.
+On resume, a completion claim must name a current test in a linked artifact
+for each case previously reported missing. Independent checks still decide
+whether those tests exercise the promised behavior. A claim that does not is
+returned with `[Declared test cases]`, which lists the open cases, any cited
+names it could not find, and the current test functions. A qualified name
+(`tests::name`, `Class.name`) counts by its last segment. A name cited for a
+file type whose tests cannot be listed is taken as given.
 
 ## Receipts and budget
 
@@ -345,6 +379,12 @@ An ephemeral allowance on the Coder budget handle
 enforces this boundary without modifying or refunding the durable task limit.
 The option does not force an Observer call after successful early completion,
 nor guarantee that advice, verification or repair fits the remaining budget.
+
+After a completed schema repair is rejected, `coupled-run` can return one
+ordinary Coder slice per iteration to continue a declared task with outstanding
+native work. Required diagnosis and rechecks still take precedence. The next
+Coder yield returns to the ordinary Observer rhythm and each request uses its
+original role allowance.
 
 The interactive TUI selects the next Observer intervention from the typed
 `CoderYieldReason::VerificationFailure` outcome, even with auto-observe disabled
@@ -515,6 +555,18 @@ separates failure sequences. Changed failure names do not prove an earlier case
 was fixed. Compact Python diagnostics retain the failing case, innermost frame
 and exception through history pruning and resume.
 
+When a declared check fails and a subsequent source edit also fails its
+automatic test, `prior_controls` can recall up to eight other required checks
+that had passed in the same workspace before the failure. Long commands use
+their catalog IDs. Coder and Observer can use these historical results to
+preserve the corresponding behavior while narrowing the repair. A new declared
+check supersedes this view. Completion still requires fresh receipts after edits.
+
+Successful commands that print one JSON object or array retain the complete
+output in tool history when the whole receipt fits the 1,200-byte budget.
+Pretty-printed examples can therefore be reused with their original values
+and ordering when the line-based digest would omit part of the document.
+
 The `done.summary` field description includes the same current report clauses
 and before/after rows as the shared task projection, formatted as plain text
 instructions. A command cited in an
@@ -600,6 +652,20 @@ benchmark's strict scope inventory. Normal interactive TUI storage is unchanged.
 
 ## Shared progress and action-level assistance
 
+On the first Coder response after a current Observer handoff, a bounded read,
+pending exact check or native focused comparison can carry the admitted plan
+forward. Coder explicitly accepts the suggestion and makes the exact native
+call. If revised goal wording caused task drift and the acceptance criteria
+match, the runtime restores the admitted goal and validates the authored
+steps, risks and assumptions. For an exact accepted exec, `think.next` may
+reference `@observer`. Native diagnosis, approval and verification continue
+to govern the call.
+
+When a repeated unittest failure comes from several named subtests of one
+localized method, Observer can pass a focused comparison of the first
+observed failure. The comparison records how many subtests failed and leaves
+the original exact check due after repair.
+
 When a native Coder write creates a Rust source, the next Cargo checks can
 report whether a particular target's compiler inputs listed it. Both roles
 receive the same per-file observation, including after a role handoff or session
@@ -613,6 +679,16 @@ repeated observations and authored acceptance claims to both roles. A docs/check
 requirement does not stand in for the source behavior requested by the human.
 [Observation pressure](observation-progress.md) bounds identical repeated reads
 without forcing an edit or overriding required diagnosis.
+
+For declared test artifacts, both roles can match shared behavior requirements
+to a source decision and its public test before the final checks. Case recipes
+retain their fixture, control, changed condition and expected assertion.
+The latest bounded test-source observation lets both roles see whether another
+validation rule could cause the same rejection. For a uniqueness test, replace
+one existing value and preserve the record count. For a path-type test,
+change only the chosen component of a valid temporary fixture.
+When a patch anchor matches several places, the next action can use unique
+context from a current target read to make one small edit.
 
 Assist receipts retain their legacy continuation-wide execution fields and add
 `suggestion_execution`: the proposed tool/arguments, exact matching native call

@@ -64,6 +64,7 @@ pub(super) struct PlanThinkCtx<'a> {
     pub assistant_text_clean: &'a String,
     pub parsed_plan: &'a Option<PlanBlock>,
     pub parsed_think: &'a Option<ThinkBlock>,
+    pub observer_observation: Option<&'a observer_continuation::Observation>,
     pub compat_last_think: &'a Option<ThinkBlock>,
     pub root_user_text: &'a str,
     pub test_cmd: &'a Option<String>,
@@ -107,6 +108,9 @@ pub(super) async fn validate_plan_think(ctx: &mut PlanThinkCtx<'_>) -> Result<Pl
     let assistant_text_clean = ctx.assistant_text_clean;
     let parsed_plan = ctx.parsed_plan;
     let parsed_think = ctx.parsed_think;
+    let observer_observation = ctx
+        .observer_observation
+        .filter(|observation| observation.matches_accepted_call(tc, assistant_text));
     let compat_last_think = ctx.compat_last_think;
     let root_user_text = ctx.root_user_text;
     let test_cmd = ctx.test_cmd;
@@ -151,7 +155,70 @@ pub(super) async fn validate_plan_think(ctx: &mut PlanThinkCtx<'_>) -> Result<Pl
                 &instruction_resolver,
                 &*messages,
             ) {
-                if matches!(cfg.provider, ProviderKind::Mistral) {
+                let retained = observer_observation
+                    .filter(|_| {
+                        e.to_string() == governor_contract::task_contract_plan_drift_message()
+                    })
+                    .and_then(|_| active_plan.work())
+                    .and_then(|active| {
+                        plan_revision::preserve_goal_for_observation(
+                            plan,
+                            active,
+                            messages,
+                            task_contract,
+                        )
+                    })
+                    .filter(|plan| {
+                        validate_plan_for_task_contract(
+                            plan,
+                            root_read_only,
+                            task_contract,
+                            instruction_resolver,
+                            messages,
+                        )
+                        .is_ok()
+                    });
+                // Unguided turns: the admitted acceptance survived and only the
+                // objective was reworded, so resume the admitted obligations.
+                let restored = (retained.is_none()
+                    && e.to_string() == governor_contract::task_contract_plan_drift_message())
+                .then(|| active_plan.work())
+                .flatten()
+                .and_then(|active| {
+                    plan_revision::preserve_admitted_obligations(
+                        plan,
+                        active,
+                        messages,
+                        task_contract,
+                    )
+                })
+                .filter(|plan| {
+                    validate_plan_for_task_contract(
+                        plan,
+                        root_read_only,
+                        task_contract,
+                        instruction_resolver,
+                        messages,
+                    )
+                    .is_ok()
+                });
+                if let Some(retained) = retained {
+                    emit_telemetry_event(
+                        tx,
+                        "observer_plan_goal_retained",
+                        json!({"call_id":tc.id,"tool":tc.name}),
+                    )
+                    .await;
+                    retained
+                } else if let Some(restored) = restored {
+                    emit_telemetry_event(
+                        tx,
+                        "plan_goal_retained",
+                        json!({"call_id":tc.id,"tool":tc.name}),
+                    )
+                    .await;
+                    restored
+                } else if matches!(cfg.provider, ProviderKind::Mistral) {
                     if let Some(repaired) = repair_mistral_plan_for_tool_turn(
                         Some(plan),
                         active_plan.work(),
@@ -808,6 +875,14 @@ pub(super) async fn validate_plan_think(ctx: &mut PlanThinkCtx<'_>) -> Result<Pl
             .await;
     }
 
+    let resolved_think = observer_observation
+        .and_then(observer_continuation::Observation::command)
+        .filter(|_| think.next == "@observer")
+        .map(|command| ThinkBlock {
+            next: command.into(),
+            ..think.clone()
+        });
+    let think = resolved_think.as_ref().unwrap_or(think);
     if let Err(e) = validate_think(think, &candidate_plan, tc) {
         *state = AgentState::Recovery;
         recovery.stage = Some(RecoveryStage::Diagnose);
@@ -842,8 +917,15 @@ pub(super) async fn validate_plan_think(ctx: &mut PlanThinkCtx<'_>) -> Result<Pl
         });
     }
 
+    // Like other diagnostic probes, the current focused comparison gathers
+    // evidence about the premise that the assumption ledger recorded.
     if let Some(conflict) =
         refuted_assumption_conflict(&*assumption_ledger, think, tc, &exec_verification_context)
+            .filter(|_| {
+                !recovery
+                    .focus
+                    .matches_current_focused_exec(tc, messages, tool_root_abs.as_deref())
+            })
     {
         *state = AgentState::Recovery;
         recovery.stage = Some(RecoveryStage::Diagnose);
@@ -922,7 +1004,15 @@ pub(super) async fn validate_plan_think(ctx: &mut PlanThinkCtx<'_>) -> Result<Pl
         test_cmd.as_deref(),
         last_mutation_step,
         file_tool_consec_failures,
-    ) {
+    )
+    .or_else(|| {
+        super::observation_stall::unchanged_read_block(
+            &*messages,
+            tc,
+            tool_root_abs.as_deref(),
+            test_cmd.as_deref(),
+        )
+    }) {
         *state = AgentState::Recovery;
         emit_governor_block(
             governor_emit(
@@ -1008,8 +1098,13 @@ pub(super) async fn validate_plan_think(ctx: &mut PlanThinkCtx<'_>) -> Result<Pl
                     block
                 } else {
                     *state = AgentState::Recovery;
-                    recovery.stage = Some(RecoveryStage::Diagnose);
-                    let block = build_evidence_gate_prompt(tc, &observations, &*assumption_ledger);
+                    let mut block =
+                        build_evidence_gate_prompt(tc, &observations, &*assumption_ledger);
+                    block.push_str(&recovery.on_evidence_rejection(
+                        tc,
+                        messages,
+                        tool_root_abs.as_deref(),
+                    ));
                     emit_governor_block(
                         governor_emit(
                             &tx,
@@ -1042,12 +1137,12 @@ pub(super) async fn validate_plan_think(ctx: &mut PlanThinkCtx<'_>) -> Result<Pl
         };
         if let Err(e) = validate_evidence_block(&evidence_block, tc, &observations) {
             *state = AgentState::Recovery;
-            recovery.stage = Some(RecoveryStage::Diagnose);
             let mut block = format!(
                 "{}\n\n{}",
                 governor_contract::evidence_invalid_message(&e.to_string()),
                 build_evidence_gate_prompt(tc, &observations, &*assumption_ledger)
             );
+            block.push_str(&recovery.on_evidence_rejection(tc, messages, tool_root_abs.as_deref()));
             if !evidence_block.target_symbols.is_empty() {
                 block.push_str("\n\nCurrent target_symbols:\n");
                 for symbol in &evidence_block.target_symbols {

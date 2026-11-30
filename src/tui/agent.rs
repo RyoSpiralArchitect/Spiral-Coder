@@ -42,6 +42,8 @@ use crate::streaming::{
 use crate::types::ChatMessage;
 use std::path::Path;
 
+#[cfg(test)]
+mod absent_artifact_runtime_tests;
 mod acceptance_report;
 mod acceptance_schema;
 pub mod agent_loop;
@@ -99,7 +101,9 @@ mod next_action_tests;
 #[cfg(test)]
 mod no_change_runtime_tests;
 mod no_tool_call;
+mod observation_key;
 mod observation_stall;
+pub(crate) use observation_stall::unchanged_reread;
 mod outcome;
 mod output_compaction;
 mod plan_governor;
@@ -151,7 +155,9 @@ use automatic_test::run as run_test_cmd;
 mod done_dispatch;
 mod exec_dispatch;
 mod file_tool_dispatch;
+mod fixture_observation;
 pub(crate) mod iteration_handoff;
+pub(crate) mod observer_continuation;
 mod observer_handoff;
 mod report_surface;
 mod requirement_proof;
@@ -164,6 +170,8 @@ mod success_output;
 mod task_harness;
 pub(crate) mod task_obligations;
 mod telemetry;
+#[cfg(test)]
+mod test_plan_runtime_tests;
 mod tool_coercion;
 mod tool_dispatch;
 mod tool_result_history;
@@ -222,6 +230,7 @@ use self::meta_harness::MetaHarness;
 use self::output_compaction::*;
 use self::plan_governor::*;
 use self::progress_bridge::ProgressBridgeView;
+pub(crate) use self::prompt_setup::require_explicit_exec_command;
 use self::prompt_setup::*;
 pub use self::prompt_setup::{
     apply_diff_tool_def, coder_system, done_tool_def, exec_tool_def, glob_tool_def,

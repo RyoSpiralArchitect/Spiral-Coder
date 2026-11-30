@@ -116,7 +116,7 @@ pub(super) fn build_tui_meta_failure_packet_for_selector(
     });
     let mut budget = crate::observer_action::strategy::native_budget(&work);
     crate::observer_action::strategy::project_budget(&mut budget, obligations.as_ref(), true);
-    Ok(json!({
+    let mut packet = json!({
         "thread_id": app.tool_root.clone().unwrap_or_else(|| "tui-session".to_string()),
         "target_message_id": format!("coder-{}", target_idx),
         "task_summary": task_summary,
@@ -161,7 +161,17 @@ pub(super) fn build_tui_meta_failure_packet_for_selector(
             "native tool calls and correlated results are authoritative; null means unknown".to_string(),
             "intent_anchor and recent tool results are included when available".to_string(),
         ],
-    }))
+    });
+    if let (Some(session), Some(root)) = (&app.coder_session, tool_root.as_deref()) {
+        if let Some(review) = crate::observer_action::identity_scope::project(
+            &packet,
+            crate::task_origin::root_user_text(&session.messages),
+            root,
+        ) {
+            packet["identity_scope_review"] = json!(review);
+        }
+    }
+    Ok(packet)
 }
 
 // A structured incomplete outcome is authoritative even when the last branch
@@ -222,24 +232,49 @@ pub(crate) fn build_tui_next_action_prompt(
     lang: &str,
     reason_hint: &str,
 ) -> String {
-    format!(
-        "{}\n{}",
-        crate::observer_action::intervention::prompt(packet),
-        build_next_action_body(packet, lang, reason_hint)
-    )
+    next_action_request(packet, lang, reason_hint).0
 }
 
-fn build_next_action_body(packet: &serde_json::Value, lang: &str, reason_hint: &str) -> String {
-    let lang_name = match lang {
+pub(crate) fn next_action_request(
+    packet: &serde_json::Value,
+    lang: &str,
+    reason_hint: &str,
+) -> (String, crate::observer_action::diagnostic::Output) {
+    use crate::observer_action::diagnostic::Output;
+    let language = match lang {
         "fr" => "French",
         "en" => "English",
         _ => "Japanese",
     };
+    let case_review = if reason_hint == "authored_test_review" {
+        if let Some(review) = crate::observer_action::test_review::prompt(packet, language) {
+            return (review, Output::TestReview);
+        }
+        "The Coder just received its first test coverage plan. Read the actual test source against the originally requested cases. Pick one uncovered assertion that would distinguish a broken implementation from a valid control. Give the Coder an actionable fixture, single change and expected public result while edit and recheck budget remains. If the tests already distinguish the stated cases, name the evidence and advance the remaining work.\n"
+    } else {
+        ""
+    };
+    let output = Output::for_packet(packet, reason_hint);
+    let prompt = format!(
+        "{case_review}{}\n{}\n{}",
+        crate::observer_action::intervention::prompt(packet),
+        crate::observer_action::work_route::prompt(packet),
+        build_next_action_body(packet, language, reason_hint, output)
+    );
+    (prompt, output)
+}
+
+fn build_next_action_body(
+    packet: &serde_json::Value,
+    lang_name: &str,
+    reason_hint: &str,
+    output: crate::observer_action::diagnostic::Output,
+) -> String {
     use crate::observer_action::diagnostic::{self, Output};
     if let Some(handoff) = crate::observer_action::strategy::handoff_prompt(packet, lang_name) {
         return handoff;
     }
-    if Output::for_packet(packet, reason_hint) == Output::Diagnostic {
+    if output == Output::Diagnostic {
         return diagnostic::prompt(packet, lang_name);
     }
     let reason = if packet["task_obligations"]["report_repair"].is_object() {
@@ -281,6 +316,23 @@ fn build_next_action_body(packet: &serde_json::Value, lang: &str, reason_hint: &
     }
     if let Some(obligations) = view["task_obligations"].as_object_mut() {
         obligations.remove("diagnostic_followup");
+        if let Some(failure) = obligations
+            .get_mut("authored_test_failure")
+            .and_then(serde_json::Value::as_object_mut)
+        {
+            // The decision brief carries the full fixture excerpts.
+            failure.remove("fixture_context");
+            failure.remove("fixture_observation");
+        }
+        if let Some(source) = obligations
+            .get_mut("task_requirements")
+            .and_then(|requirements| requirements.get_mut("authored_tests"))
+            .and_then(|tests| tests.get_mut("review_source"))
+            .and_then(serde_json::Value::as_object_mut)
+        {
+            // Keep the receipt identity while the decision brief carries its bytes.
+            source.remove("source");
+        }
     }
     view["task_horizon"] = crate::observer_action::strategy::general_horizon(packet);
     format!(

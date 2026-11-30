@@ -214,8 +214,19 @@ Fix-existing focus inference prefers a module file that was actually read (e.g.
 The separate new-repo scaffold
 policy retains the recovery gate's existing missing-artifact creation allowance.
 
+The failed-command classifier (`verification::classify_error`) picks the
+environment, syntax, path, dependency, network or logic hint shown before the
+diagnosis protocol. A failed assertion's message quotes the program under test,
+so keywords inside it (for example its `No such file or directory` stderr or a
+`parse error` it reported) do not select a runner path or syntax class:
+`assertion_message.rs` removes Python/Node/pytest `AssertionError` and Rust
+assertion messages up to the next blank line or report structure, and a failure
+with no other evidence becomes a logic failure. Genuine `FileNotFoundError`,
+`SyntaxError` or missing-command output outside an assertion keeps its class.
+
 Current code:
-- `src/tui/agent.rs` (AgentState + error classifier)
+- `src/tui/agent.rs` (AgentState)
+- `src/tui/agent/verification.rs`, `src/tui/agent/assertion_message.rs` (error classifier)
 - `src/tui/agent/failure_memory.rs` (shared live/resume repetition state + stuck hints)
 - `src/tui/agent/reflection_action.rs` (execution-relevant action identity for reflection alignment)
 - `src/tui/agent/progress_gate.rs` (evidence-aware observation and baseline-check pressure)
@@ -268,6 +279,12 @@ Repetition and progress evidence:
   root-approved required checks; unknown or extended mutation commands retain
   their assumption checks. This exemption does not bypass independent progress,
   recovery, repetition, or completion gates.
+  The exact write-mode formatter that recovery focus prescribes for a failed
+  formatter check (`cargo fmt` or `cargo fmt --all`, from `formatter_for_check`)
+  is not reuse of a refuted formatting assumption either: it applies the reported
+  diff and depends on no premise. Chained, extended, or other mutation commands
+  keep the keyword check, and the recovery gate still requires the diagnostic read
+  and the exact recheck.
   A subsequent successful read or write of that exact path confirms its existence
   through an event-local result hook; replay applies the same update in transcript
   order using correlated tool-call IDs. Earlier successes, unpaired results, cached
@@ -432,15 +449,24 @@ Current code:
 The [coupled work-loop contract](coupled-work-loop.md) documents native same-task continuation, generation isolation, joint request budgets, artifact preservation, and browser approval feedback. Its integrated pilot is versioned separately from the historical runtime suite.
 
 A valid current Observer primary action below the unchanged 0.75 hint threshold
-is not forwarded or upgraded by choosing a secondary action. For a declared task
-with an admitted plan, native control may instead return one report-only Coder
-request from its remaining allowance. The request exposes only `done`; the
-Observer's tool, arguments and response contract are not delivered. Missing
-checks and artifacts remain pending, and unsupported completion still fails.
-Stale replies, malformed envelopes, approval barriers, exhausted budgets,
-already-blocked tasks and repeated closeout attempts cannot use this path.
-An accepted blocked report can reach the next predeclared iteration only through
-the existing progress/no-refusal rule. No progress still stops; caps never grow.
+is not forwarded or upgraded by choosing a secondary action. While native work
+remains on a Coder work turn (an outstanding artifact, exact check, diagnostic
+read, or a failed edit or check still awaiting repair), the headless driver
+returns the Coder an ordinary work slice without the advice, so the iteration
+keeps its remaining allowance. In trial T, a pending edit failure did not count:
+the iteration closed with 27 of its 32 task requests unused, 20 of them the
+Coder's, and without a new edit the run stopped. At the report turn, or
+when no native work is left, a declared task with an admitted plan may instead
+receive one report-only Coder request from its remaining allowance. The request
+exposes only `done`; the Observer's tool, arguments and response contract are not
+delivered. Missing checks and artifacts remain pending, and unsupported
+completion still fails. Stale replies, malformed envelopes, approval barriers,
+exhausted budgets, already-blocked tasks and repeated closeout attempts cannot use
+this path. An accepted blocked report can reach the next predeclared iteration
+only through the existing progress/no-refusal rule. No progress still stops; caps
+never grow. The first such report of a round is returned once as work when it
+names a next step and the Coder can still afford one edit, the required checks
+and a report.
 
 
 Pending native recovery owns repair guidance as well as the initial diagnostic
@@ -451,6 +477,12 @@ test; the original scope and preservation gates still decide what can be edited.
 A read never grants completion proof, and unrelated successful checks do not
 clear the pending failure. This avoids sending an authored fixture failure back
 to an unrelated production module merely because that module was read earlier.
+Symmetrically, an unrelated successful check does not revoke a diagnosis already
+made for the pending failure. An `unlocalized` or `unavailable` focus has no
+exact location left to read and never becomes `observed`; once a diagnostic
+result has moved it to the fix stage, a different check passing keeps that
+stage instead of returning to diagnose. A failure still re-opens diagnosis, and
+an `awaiting_read` focus still requires its exact read.
 
 ### Follow up after a repeated diagnosis
 
@@ -471,11 +503,33 @@ For a clipped Python unittest assertion, a simple module, class or method
 check can supply a ready `exec` comparison when the retained failure names one
 method in the diagnosed file. Observer can forward the exact arguments to
 Coder. The command runs that method and keeps the assertion's changed lines
-and the test exit status. The runner bounds each operand around the first
+and the test exit status. When an ordinary failing assertion supplies a
+message beginning with a short scalar label such as `case=empty`, its
+comparison includes that label from the assertion's message argument. This
+lets both roles distinguish loop inputs that fail at the same assertion.
+The runner bounds each operand around the first
 differing span and marks incomplete output. Live execution and resume use
 the same history predicate and a native observation receipt before
 preserving the completed diagnosis. The execution ledger expires current exact checks
 when this command runs. The advice includes those checks as follow-up work.
+The current diagnostic also has a short `check_id` for Coder and Observer.
+The ID binds the command to the workspace and failed call. The native check
+catalog expands it before approval and execution. The full command remains
+available to providers that require signed arguments. A comparison can expose
+the failing input and both operands while the original check remains pending.
+
+### Author tests from declared requirements
+
+Coder and Observer receive links from declared test artifacts to the
+requirements they exercise. They can check each requested input, control
+and assertion against the actual test code before beginning the final
+verification sweep. Observer can hand over a concrete scenario or a bounded
+read when a complete edit is unavailable. The existing exact checks still
+supply native proof, and an independent evaluation can measure test sensitivity.
+If an Observer edit supplies only a declared test path and an explanation,
+the native delivery layer can keep that explanation as no-tool advice during
+an eligible work turn. It preserves confidence and clears the tool and
+mandatory response contract. The raw response remains available for audit.
 
 ## Resuming after an incomplete closeout
 
@@ -519,3 +573,17 @@ be offered as executable patch bytes. This is advisory guidance, not a semantic
 validator or permission expansion. Existing diagnosis, recheck, approval,
 confidence and completion gates remain unchanged. No new persisted state or
 provider request is introduced.
+
+When the Coder yields its first funded test coverage plan, the focused Observer
+review asks for one clarification or bounded source read. The hosted OpenAI
+request uses the same typed response shape as diagnostic reads. The original
+request and its single format repair use the same schema. If both answers are
+unusable, the interactive and headless loops can return once to the already
+delivered test plan. This requires a current completed repair and actionable
+native work on an ordinary Coder turn. The raw answers and their charges stay
+in the ledger and transcript. The Coder chooses its own edit and verification.
+
+A retained assertion comparison is checked against the diagnosis recorded when
+it ran. After the Coder edits the implementation, a resumed slice can rerun
+that exact failed check. The comparison keeps its failing exit status. A new
+independent failure still requires its own diagnosis.
