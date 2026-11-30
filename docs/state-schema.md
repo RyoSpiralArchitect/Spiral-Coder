@@ -316,6 +316,17 @@ Request context compression:
   its rationale from the correlated stdout and assertion operands, labels
   an older capture as historical, and preserves the requested tool and
   arguments. The raw Observer reply remains available for inspection.
+  Before forwarding a high-confidence file search, the runtime previews the
+  Coder's recovery and progress checks. If a blocked search names a file
+  inside the tool root, it can instead offer a bounded first read of that
+  file after validating the replacement. The read identifies its intended
+  symbol and does not claim to have found it. Blocked directory searches
+  receive feedback through the existing action-repair path.
+  A blocked report records an optional `measured_output` with the comparison
+  call ID, numeric fields and `current_at_report`. In the displayed report
+  and the next iteration's summary, the native measurement supplies the
+  numbers and labels earlier output after a subsequent edit as historical.
+  The original authored summary and next steps remain in the `done` call.
 - The target is soft: mandatory context can exceed it. `context_compaction`
   telemetry records version, role, before/after serialized message bytes,
   target bytes, compacted exchanges/messages, omitted historical entries and

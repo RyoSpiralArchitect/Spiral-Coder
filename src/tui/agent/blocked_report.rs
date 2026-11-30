@@ -33,6 +33,8 @@ pub(super) fn is_accepted_closeout(messages: &[Value], index: usize) -> bool {
 #[derive(Debug, serde::Serialize)]
 pub(super) struct BlockedReport {
     pub summary: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub measured_output: Option<super::report_observation::ReportObservation>,
     pub remaining_acceptance: Vec<String>,
     pub next_steps: String,
     pub pending_exact_checks: Vec<String>,
@@ -99,10 +101,18 @@ pub(super) fn prepare(
         } else {
             Vec::new()
         };
+        let measured_output =
+            super::report_observation::ReportObservation::from_messages(messages, tool_root);
+        let ground = |text: &str| {
+            measured_output
+                .as_ref()
+                .map_or_else(|| text.to_owned(), |o| o.prose(text))
+        };
         Ok(BlockedReport {
-            summary: summary.into(),
+            summary: ground(summary),
             remaining_acceptance,
-            next_steps: next_steps.into(),
+            next_steps: ground(next_steps),
+            measured_output,
             pending_exact_checks: obligations.pending_exact_checks,
             pending_recovery: obligations.pending_recovery,
             remaining_test_cases,
@@ -112,7 +122,12 @@ pub(super) fn prepare(
 
 impl BlockedReport {
     pub(super) fn render(&self) -> String {
-        format!("[BLOCKED — incomplete]\n{}\n\nRemaining acceptance: {}\nPending exact checks: {}\nNative recovery: {}\n\nNext: {}\nNo completion or qualification is claimed.",
+        let measured = self
+            .measured_output
+            .as_ref()
+            .map(|m| format!("\n{}", m.render()))
+            .unwrap_or_default();
+        format!("[BLOCKED — incomplete]\n{}{measured}\n\nRemaining acceptance: {}\nPending exact checks: {}\nNative recovery: {}\n\nNext: {}\nNo completion or qualification is claimed.",
             self.summary, self.remaining_acceptance.join("; "),
             self.pending_exact_checks.join("; "), self.pending_recovery.join("; "), if self.next_steps.is_empty() { "Not supplied; Observer diagnosis must identify the missing fact or next action." } else { &self.next_steps })
     }

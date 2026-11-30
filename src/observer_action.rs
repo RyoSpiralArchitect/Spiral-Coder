@@ -8,6 +8,7 @@ pub(crate) mod identity_scope;
 pub(crate) mod intervention;
 mod output_effect;
 mod read_rationale;
+mod search_read;
 mod source_edit;
 pub(crate) mod strategy;
 mod test_recipe;
@@ -105,7 +106,7 @@ pub(crate) fn resolve_advice(
     });
     let advisory = test_recipe_retained
         .then(|| serde_json::to_string(&envelope).expect("test advisory serializes"));
-    let issue = validate_advice(
+    let mut issue = validate_advice(
         advisory.as_deref().unwrap_or(raw),
         messages,
         test_command,
@@ -114,7 +115,9 @@ pub(crate) fn resolve_advice(
     );
     if issue.is_none() {
         if let Some(env) = envelope.as_mut() {
-            read_rationale::ground(env, messages, tool_root);
+            let grounded = read_rationale::ground(env, messages, tool_root);
+            issue =
+                search_read::resolve(env, messages, test_command, tool_root, remaining, grounded);
         }
     }
     ResolvedAdvice {

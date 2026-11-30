@@ -41,15 +41,19 @@ fn cites_output(text: &str, comparison: &OutputComparison) -> bool {
                     .any(|f| numbers.contains(&f.observed) && numbers.contains(&f.target)))
 }
 
-pub(super) fn ground(env: &mut ObserverSuggestionEnvelope, messages: &[Value], root: Option<&str>) {
+pub(super) fn ground(
+    env: &mut ObserverSuggestionEnvelope,
+    messages: &[Value],
+    root: Option<&str>,
+) -> bool {
     let Some(primary) = suggestion::primary_suggestion(env) else {
-        return;
+        return false;
     };
     if !matches!(
         primary.suggested_tool.as_deref(),
         Some("read_file" | "search_files" | "glob" | "list_dir")
     ) {
-        return;
+        return false;
     }
     let prose = [
         primary.reason.as_str(),
@@ -61,20 +65,15 @@ pub(super) fn ground(env: &mut ObserverSuggestionEnvelope, messages: &[Value], r
         &env.response_contract.note,
     ];
     if !prose.iter().any(|s| s.bytes().any(|b| b.is_ascii_digit())) {
-        return;
+        return false;
     }
     let Some((comparison, current)) = role_memory::measured_read_output(messages, root) else {
-        return;
+        return false;
     };
     if !prose.iter().any(|text| cites_output(text, &comparison)) {
-        return;
+        return false;
     }
-    let fields = comparison
-        .fields
-        .iter()
-        .map(|(name, f)| format!("{name} observed={} expected={}", f.observed, f.target))
-        .collect::<Vec<_>>()
-        .join(", ");
+    let fields = comparison.field_values();
     let timing = if current {
         "Trace the failing input through the selected code before choosing an edit."
     } else {
@@ -93,4 +92,5 @@ pub(super) fn ground(env: &mut ObserverSuggestionEnvelope, messages: &[Value], r
     env.fallback.clear();
     env.quickest_check.clear();
     env.response_contract.note.clear();
+    true
 }

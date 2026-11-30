@@ -300,12 +300,22 @@ fn coder_report(task: &[Value], results: &[Receipt<'_>]) -> Option<Value> {
     }
     let args: Value = serde_json::from_str(&receipt.call.arguments).ok()?;
     let quote = args["summary"].as_str()?.trim();
-    if quote.is_empty() || receipt.row["blocked_report"]["summary"].as_str()? != quote {
+    let observation = super::super::report_observation::ReportObservation::from_messages(
+        &task[..receipt.index - 1],
+        None,
+    );
+    let prose = observation
+        .as_ref()
+        .map_or_else(|| quote.to_owned(), |o| o.prose(quote));
+    let saved = receipt.row["blocked_report"]["summary"].as_str()?;
+    // Old reports stored the authored prose verbatim. Check both representations
+    // against the native call before carrying either across a role boundary.
+    if quote.is_empty() || (saved != quote && saved != prose) {
         return None;
     }
     Some(
         json!({"author":"Coder","outcome":"blocked","call_id":receipt.call.id,
-        "summary_excerpt":super::super::truncate_output(quote,400)}),
+        "summary_excerpt":super::super::truncate_output(&prose,400)}),
     )
 }
 
@@ -347,7 +357,7 @@ pub(super) fn view(role: &str, facts: &Value) -> Value {
     } else {
         "I am continuing the Observer role. I supplied the recorded Observer proposals. The Coder made the edits, replies and reports."
     };
-    json!({"perspective":perspective,"use":"Runtime-assembled role history. First person identifies a task role across calls. Compare prior claims with the tool observation and its source before choosing the next action. Agreement between roles can repeat an error. An edit records a change. Verify its correctness with a check.","receipts":facts})
+    json!({"perspective":perspective,"use":"Runtime-assembled role history. First person identifies a task role across calls. Compare prior claims with the tool observation and its source before choosing the next action. Agreement between roles can repeat an error. An edit records a change. Verify its correctness with a check. When reporting numbers, stdout is the observed operand and the other assertion operand supplies the expected value. If the comparison predates a change, report it as historical and give the latest check outcome separately.","receipts":facts})
 }
 
 pub(crate) fn attach_observer(packet: &mut Value, messages: &[Value]) {

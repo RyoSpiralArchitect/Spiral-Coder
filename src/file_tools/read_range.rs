@@ -3,7 +3,7 @@ use serde::Deserialize;
 use serde_json::Value;
 use std::{io::Read, path::Path};
 
-const MAX_RANGE_LINES: usize = 200;
+pub(crate) const MAX_RANGE_LINES: usize = 200;
 
 /// Read one complete regular UTF-8 file under a canonical workspace directory.
 pub(crate) fn bounded_workspace_text(workspace: &Path, path: &str, limit: u64) -> Option<String> {

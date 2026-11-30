@@ -232,3 +232,79 @@ fn a_read_keeps_its_action_while_numeric_diagnosis_comes_from_the_tool() {
         stale.contains("predates subsequent work") && stale.contains("total observed=4 expected=7")
     );
 }
+
+#[test]
+fn blocked_search_offers_only_an_admissible_read_of_the_same_file() {
+    let mut trace = fresh_output_trace();
+    let path = "src/producer.py";
+    std::fs::write(trace.path.join(path), "active_field = 2\n").unwrap();
+    trace.read("another-observation");
+    let response = |dir: &str| {
+        crate::observer_action::evaluate(serde_json::from_value(json!({
+            "packet":{"tool_root":trace.root()}, "messages":trace.messages, "test_command":CHECK,
+            "response":json!({"summary":"expected total 4 versus 7", "suggestions":[{
+                "kind":"search", "confidence":0.93, "suggested_tool":"search_files",
+                "suggested_args":{"dir":dir,"pattern":"active_field"}
+            }], "response_contract":{"required":true}}).to_string()
+        })).unwrap())
+    };
+    let accepted = response(path);
+    assert!(accepted.issue.is_none());
+    let action = &accepted.envelope.as_ref().unwrap().suggestions[0];
+    assert_eq!(action.suggested_tool.as_deref(), Some("read_file"));
+    assert_eq!(
+        action.suggested_args,
+        json!({"path":path,"start_line":1,"end_line":200})
+    );
+    assert!(
+        action.reason.contains("total observed=4 expected=7")
+            && action.reason.contains("active_field")
+    );
+    assert!(accepted.hint.is_some() && accepted.response_contract.is_some());
+    assert!(agent::advisory_observation::block(
+        &trace.messages,
+        Some(CHECK),
+        trace.root(),
+        "read_file",
+        &action.suggested_args
+    )
+    .is_none());
+    for dir in [".", "../outside.py", "src/missing.py"] {
+        let rejected = response(dir);
+        assert!(rejected.issue.is_some() && rejected.hint.is_none(), "{dir}");
+    }
+}
+
+#[test]
+fn measured_report_keeps_unrelated_blockers_and_retires_after_a_passing_check() {
+    use agent::report_observation::ReportObservation;
+    let mut trace = fresh_output_trace();
+    let report = ReportObservation::from_messages(&trace.messages, trace.root()).unwrap();
+    let summary =
+        "Build src/value.py. Actual total=7 versus expected total=4. Add 2 missing tests.";
+    assert_eq!(
+        report.prose(summary),
+        "Build src/value.py. Add 2 missing tests."
+    );
+    assert_eq!(
+        report.prose("Check line 3 for total. Run 7 tests."),
+        "Check line 3 for total. Run 7 tests."
+    );
+    assert_eq!(
+        report.prose("Inspect the expected total in file.rs at line 93."),
+        "Inspect the expected total in file.rs at line 93."
+    );
+    assert!(report.render().contains("total observed=4 expected=7"));
+    assert_eq!(json!(report)["current_at_report"], true);
+    trace.append(
+        "changed",
+        "patch_file",
+        json!({"path":SOURCE}),
+        format!("OK: patched '{SOURCE}'"),
+    );
+    let stale = ReportObservation::from_messages(&trace.messages, trace.root()).unwrap();
+    assert!(stale.render().contains("Historical measurement"));
+    let output = format!("OK (exit_code: 0)\ncwd: {}\nOK", trace.path.display());
+    trace.append("passed", "exec", json!({"command":CHECK}), output);
+    assert!(ReportObservation::from_messages(&trace.messages, trace.root()).is_none());
+}
