@@ -171,6 +171,9 @@ pub(super) fn build_tui_meta_failure_packet_for_selector(
             packet["identity_scope_review"] = json!(review);
         }
     }
+    if let Some(session) = &app.coder_session {
+        agent::context_compaction::role_memory::attach_observer(&mut packet, &session.messages);
+    }
     Ok(packet)
 }
 
@@ -241,6 +244,7 @@ pub(crate) fn next_action_request(
     reason_hint: &str,
 ) -> (String, crate::observer_action::diagnostic::Output) {
     use crate::observer_action::diagnostic::Output;
+    let role_history = agent::context_compaction::role_memory::observer_prefix(packet);
     let language = match lang {
         "fr" => "French",
         "en" => "English",
@@ -248,7 +252,7 @@ pub(crate) fn next_action_request(
     };
     let case_review = if reason_hint == "authored_test_review" {
         if let Some(review) = crate::observer_action::test_review::prompt(packet, language) {
-            return (review, Output::TestReview);
+            return (format!("{role_history}{review}"), Output::TestReview);
         }
         "The Coder just received its first test coverage plan. Read the actual test source against the originally requested cases. Pick one uncovered assertion that would distinguish a broken implementation from a valid control. Give the Coder an actionable fixture, single change and expected public result while edit and recheck budget remains. If the tests already distinguish the stated cases, name the evidence and advance the remaining work.\n"
     } else {
@@ -256,7 +260,7 @@ pub(crate) fn next_action_request(
     };
     let output = Output::for_packet(packet, reason_hint);
     let prompt = format!(
-        "{case_review}{}\n{}\n{}",
+        "{role_history}{case_review}{}\n{}\n{}",
         crate::observer_action::intervention::prompt(packet),
         crate::observer_action::work_route::prompt(packet),
         build_next_action_body(packet, language, reason_hint, output)
@@ -282,7 +286,7 @@ fn build_next_action_body(
     } else {
         reason_hint.trim()
     };
-    let schema = json!({
+    let mut schema = json!({
         "type": "object",
         "required": ["summary", "suggestions"],
         "properties": {
@@ -310,9 +314,20 @@ fn build_next_action_body(
             "fallback":{"type":"string"}
         }
     });
+    if packet
+        .pointer("/role_history/receipts/tool_observation/output_comparison")
+        .is_some()
+    {
+        schema["properties"]["suggestions"]["items"]["properties"]["output_effect"] = json!({
+            "type":"object","required":["comparison_call_id","field","observed","predicted"],
+            "properties":{"comparison_call_id":{"type":"string"},"field":{"type":"string"},
+                          "observed":{"type":"integer"},"predicted":{"type":"integer"}}
+        });
+    }
     let mut view = agent::current_evidence::observer_prompt_packet(packet);
     if let Some(fields) = view.as_object_mut() {
         fields.remove("previous_assist_outcome");
+        fields.remove("role_history");
     }
     if let Some(obligations) = view["task_obligations"].as_object_mut() {
         obligations.remove("diagnostic_followup");

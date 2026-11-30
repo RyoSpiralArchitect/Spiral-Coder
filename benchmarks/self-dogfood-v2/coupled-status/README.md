@@ -20,7 +20,10 @@ protected. Existing tests retain their identities and results; existing state
 schema documentation must be preserved.
 
 Use `materialize.py OUT --baseline COMMIT` to expand the reference outside the
-repository, then the normal self-dogfood prepare procedure. The prepared task
+repository, then the normal self-dogfood prepare procedure. The candidate must
+start before the operator command shipped. For a new run, commit
+`2bc5508d3b88128b336f90347ec26cc38236229c` provides a pre-feature snapshot.
+To repeat an archived run, use its recorded baseline and input hashes. The prepared task
 uses six native iterations, 32 task requests per iteration, eight reserved for
 Observer, four transport repairs and a Coder slice of eight. Total caps are
 192 task requests, 216 wires and 3,600 seconds. Output limits remain Coder

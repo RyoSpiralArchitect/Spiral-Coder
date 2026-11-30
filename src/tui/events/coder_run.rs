@@ -95,6 +95,10 @@ pub(super) async fn send_coder_input_with_window(
     let intent_anchor =
         intent::apply_intent_update(app.coder_intent_anchor.as_ref(), intent_update, intent_text);
     let intent_anchor_message = intent::render_intent_anchor(&intent_anchor);
+    let focused_review = app
+        .observer_assist_request
+        .as_ref()
+        .is_some_and(|r| r.output == crate::observer_action::diagnostic::Output::TestReview);
     observer_request::prepare_coder_continuation(app, &intent_anchor);
     let observer_soft_hint = app.pending_observer_hint.take();
     let observer_advice = app.pending_observer_advice.take();
@@ -228,7 +232,21 @@ pub(super) async fn send_coder_input_with_window(
     let budget_path = tool_root
         .as_deref()
         .map(|r| crate::runtime_storage::state_path(r, "tui-work.json"));
-    let start = coder_session::start_state(app.coder_session.as_ref(), messages, continuing);
+    let mut start = coder_session::start_state(app.coder_session.as_ref(), messages, continuing);
+    if focused_review && continuing && input != CoderInput::ReportCloseout {
+        if let (Some(reply), Some(session), Some(message)) = (
+            observer_advice.as_ref(),
+            app.coder_session.as_ref(),
+            start.messages.last_mut(),
+        ) {
+            agent::task_obligations::record_test_review_offer(
+                &session.messages,
+                test_cmd.as_deref(),
+                message,
+                reply,
+            );
+        }
+    }
     // Clear the UI rollback handle before startup can fail or be interrupted.
     // A new task may only publish its newly captured checkpoint.
     app.last_git_checkpoint = start.checkpoint.clone();

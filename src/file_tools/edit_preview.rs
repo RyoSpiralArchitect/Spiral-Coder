@@ -32,6 +32,46 @@ pub(crate) fn patch(path: &str, content: &str, search: &str, replace: &str) -> R
     Ok(content.replacen(search, replace, 1))
 }
 
+/// Lines changed by a single hunk, located by its unique applied contents.
+pub(crate) fn changed_lines_after_diff(source: &str, diff: &str) -> Option<(usize, usize)> {
+    let hunks = parse_diff_hunks(
+        diff.trim_end_matches(['\r', '\n'])
+            .strip_suffix("*** End Patch")
+            .unwrap_or(diff),
+    );
+    let [hunk] = hunks.as_slice() else {
+        return None;
+    };
+    let mut after = Vec::new();
+    let mut first = None;
+    let mut last = 0;
+    for line in &hunk.lines {
+        if !matches!(line, DiffLine::Context(_)) {
+            first.get_or_insert(after.len());
+            last = after.len();
+        }
+        if let DiffLine::Context(s) | DiffLine::Add(s) = line {
+            after.push(s.as_str());
+        }
+    }
+    if after.is_empty() {
+        return None;
+    }
+    let lines: Vec<_> = source.lines().collect();
+    let mut matches = lines
+        .windows(after.len())
+        .enumerate()
+        .filter(|(_, w)| *w == after.as_slice());
+    let (start, _) = matches.next()?;
+    if matches.next().is_some() {
+        return None;
+    }
+    Some((
+        start + 1 + first?.min(after.len() - 1),
+        start + 1 + last.min(after.len() - 1),
+    ))
+}
+
 pub(crate) fn diff(path: &str, content: &str, diff: &str) -> Result<(String, String)> {
     anyhow::ensure!(!diff.trim().is_empty(), "diff cannot be empty");
     let repaired = without_patch_trailer(diff, content)?;

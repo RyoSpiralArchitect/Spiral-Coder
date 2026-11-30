@@ -11,6 +11,10 @@ pub(crate) const NULLABLE_COMPARISON_GUIDANCE: &str = "For a nullable_comparison
 pub(crate) const DOCUMENT_ENDING_GUIDANCE: &str = "For a requested append, document_ending.read_file gives the last lines of a pending document. Use those bytes for a unique patch_file or apply_diff anchor and preserve the original text. A shell write cannot supply the required native edit receipt. If the text already exists, check the actual outstanding change before adding another copy.\n";
 pub(crate) const ORDERED_OUTPUT_GUIDANCE: &str = "When the task promises ordered or linked records, exercise the public interface with two distinguishable valid records from the real fixture or producer. Compare the ordered identities and their associated values on parsed output. A single record cannot exercise order.\n";
 
+/// Applies only to the specific source revision containing the quoted call.
+pub(crate) const LINK_FIXTURE_GUIDANCE: &str = "In review_source.link_fixture, function and literal_target identify a direct call in this Rust test revision. Inspect that fixture: can a missing target alone produce its asserted public result? Compare the unchanged passing fixture with a link at the same path to the saved original component. Verify the original data are reachable through the link before calling the public interface. Take the expected outcome from the linked requirement. Preserve any separately requested dangling case. If equivalent assertions already exist, cite them and move on. Keep platform-specific setup and its callers under matching platform conditions.\n";
+
+pub(crate) const ACCEPTED_TEST_GUIDANCE: &str = "authored_tests.accepted_review retains the focused test comparison the Coder accepted for this file. While a mandatory diagnosis or recheck is open, carry the comparison forward. On the next ordinary work turn after repair, return to that file before the final check sweep. resumed_after identifies a formerly failing declared check that just passed. When available, make the agreed assertion the next edit or explain what evidence supersedes it. Use the quoted reason and current assertions to implement the agreed comparison or explain an override. An edit retires the reminder; only the assertions and checks establish coverage.\n";
 /// Show a discriminating control only for behavior linked to this test file.
 pub(crate) fn test_controls<'a>(ordered: bool, cases: impl Iterator<Item = &'a str>) -> String {
     let mut text = String::new();
@@ -18,22 +22,23 @@ pub(crate) fn test_controls<'a>(ordered: bool, cases: impl Iterator<Item = &'a s
         text.push_str(ORDERED_OUTPUT_GUIDANCE);
         text.push_str("Preserve the producer's links and counts when extending the fixture. If the public result returns records, derive the expected sequence of positions and identities from the fixture, then compare that sequence in order.\n");
     }
-    let mut cases = cases;
-    if cases.any(|case| {
-        let case = case.to_ascii_lowercase();
-        let mut previous = "";
-        case.split(|c: char| !c.is_alphanumeric())
-            .filter(|w| !w.is_empty())
-            .any(|word| {
-                let found = matches!(word, "symlink" | "symlinks")
-                    || (previous == "symbolic" && matches!(word, "link" | "links"));
-                previous = word;
-                found
-            })
-    }) {
+    if cases.into_iter().any(names_symbolic_link) {
         text.push_str("For a requested symbolic link case, compare the ordinary valid component with a link at the same path to its saved, existing contents. Assert the public outcome specified for that link. A dangling target also tests missing data; keep a requested dangling case separately.\n");
     }
     text
+}
+
+pub(in crate::tui::agent) fn names_symbolic_link(case: &str) -> bool {
+    let case = case.to_ascii_lowercase();
+    let mut previous = "";
+    case.split(|c: char| !c.is_alphanumeric())
+        .filter(|w| !w.is_empty())
+        .any(|word| {
+            let found = matches!(word, "symlink" | "symlinks")
+                || (previous == "symbolic" && matches!(word, "link" | "links"));
+            previous = word;
+            found
+        })
 }
 
 pub(crate) use super::recovery_focus::{
@@ -41,12 +46,12 @@ pub(crate) use super::recovery_focus::{
 };
 
 pub(crate) const SUBTEST_GUIDANCE: &str = "Use reported_subtests as quoted observations from the latest failed check. Trace each row through the test setup to its controlling source condition. Name which rows the next edit addresses, which control must keep passing, and which rows still need a separate change or read. For a patch suggestion, compare its literal search and replacement before claiming coverage. Keep changes needed elsewhere in the remaining work. Rerun the original exact check to measure coverage.";
-pub(crate) const UNCHANGED_PATCH_GUIDANCE: &str = "unchanged_after_patch records the same labeled assertions before and after one successful source edit. Trace one failing input from the public entry to the edited branch. Inspect the caller or earlier return that selects the branch, and how its result is consumed. Identify a bounded observation that distinguishes a skipped branch from an ineffective change before revising the same helper again. The matching results alone do not identify the cause.";
+pub(crate) const UNCHANGED_PATCH_GUIDANCE: &str = "unchanged_after_patch records the same labeled assertions before and after one successful source edit. Trace one failing input from the public entry to the edited branch. Inspect the caller or earlier return that selects the branch, and how its result is consumed. Identify a bounded observation that distinguishes a skipped branch from an ineffective change before revising the same helper again. If caller is present, inspect its quoted guarded error arm at error_arm_line. Follow the edited function through via, when present, to the caller. Compare the error actually propagated with the condition that converts it to the public result. Use caller.read_file for missing context before another change to the helper. The matching results alone do not identify the cause.";
 
 pub(crate) const DIAGNOSTIC_FOLLOWUP_GUIDANCE: &str = "The native diagnostic_followup links the current failed check with a completed read of its failure location. Use the returned observations to state the specific missing fact. Choose one different bounded observation that could distinguish likely causes, such as comparing the actual and expected result for the one failing case. A different file or line range must address an identified gap. If current evidence already supports a repair, make it in the allowed scope. Keep the original check pending for after the repair. The read and this comparison supply no completion proof.";
 pub(crate) const SOURCE_REPAIR_GUIDANCE: &str = "Use the linked failed check, test read and implementation read to identify the accepted control, the single changed condition, and what the repair must preserve. When a declaration is visible but its use site is missing, search for its qualified name inside that file and read the matching lines. Use known evidence for validation and preserve the output contract for fields still unknown. Apply a shared rule where it covers every in-scope branch with the same preconditions. Ground the edit in the current source. Recheck both outcomes with the original exact command after the edit. These reads grant no proof or approval.";
 const UNITTEST_COMPARISON_GUIDANCE: &str = "When diagnostic_followup.unittest_comparison is present, its arguments are a runnable exec for the single failing method. If the clipped assertion difference is the missing fact, select diagnostic_followup.comparison_check_id alone with exec when the available tool offers check_id. Otherwise use the exact full arguments from the specified cwd. Include any checks_to_refresh in the remaining verification work. The minus and plus lines are the first and second operands of the observed assertion. Use the test read to identify actual and expected. A nonzero exit can still reveal the difference. Use the differing fields to locate the source to repair. Keep the original exact check pending.";
-const AUTHORED_TEST_GUIDANCE: &str = "Use task_requirements.authored_tests to map each requested case to its successful fixture control, single change, and public assertion. Ask what the test would observe if only the intended check were missing. For a uniqueness rule, change an existing value to a duplicate while preserving cardinality and other valid fields; adding a row can trip a count check. For a path-type rule, verify a temporary fixture succeeds, preserve its recorded path and replace only the component at that path. A different recorded directory name can itself cause rejection. For a valid symlink case, keep the original file or directory as the link target so all remaining data still agree. Exercise distinct cases for absent data, valid links, and dangling links when the task calls for them. For shared_requirements, match each case to the implementation branch, including contradictory flags or mismatched identities. The review_source quotes a native revision or a bounded workspace readback. A workspace readback is review context. Follow native read and approval rules for edits. Use it to inspect the assertions and identify gaps before the final sweep. Fill gaps while edit budget remains. Run the declared checks after the last edit. Preserve uncovered cases in an incomplete report.\n";
+const AUTHORED_TEST_GUIDANCE: &str = "Use task_requirements.authored_tests to map each requested case to its successful fixture control, single change, and public assertion. Ask what the test would observe if only the intended check were missing. For a uniqueness rule, change an existing value to a duplicate while preserving cardinality and other valid fields; adding a row can trip a count check. Order, linkage between records and per-record identity show only with two or more records: keep one valid case with a complete second record whose own data agree, check that it succeeds, and compare the parsed public output with the expected records in order. One record cannot reveal swapped or reordered records. For a path-type rule, verify a temporary fixture succeeds, preserve its recorded path and replace only the component at that path. A different recorded directory name can itself cause rejection. For a valid symlink case, keep the original file or directory as the link target so all remaining data still agree. Exercise distinct cases for absent data, valid links, and dangling links when the task calls for them. For shared_requirements, match each case to the implementation branch, including contradictory flags or mismatched identities. The review_source quotes a native revision or a bounded workspace readback. A workspace readback is review context. Follow native read and approval rules for edits. Use it to inspect the assertions and identify gaps before the final sweep. Fill gaps while edit budget remains. Run the declared checks after the last edit. Preserve uncovered cases in an incomplete report.\n";
 
 #[derive(Debug, Serialize)]
 pub(crate) struct TaskObligations {
@@ -129,6 +134,38 @@ impl TaskObligations {
     }
 }
 
+impl TaskObligations {
+    pub(super) fn review_followup_observation(&self) -> Option<Value> {
+        let caller = self
+            .diagnostic_followup
+            .as_ref()
+            .and_then(|f| f.caller_location());
+        let accepted = self
+            .task_requirements
+            .authored_tests
+            .as_ref()
+            .and_then(|t| t.accepted_review.as_ref())
+            .map(|review| review.trace());
+        if caller.is_none() && accepted.is_none() {
+            return None;
+        }
+        Some(
+            serde_json::json!({"caller":caller,"accepted_test":accepted,"pending_recovery":!self.pending_recovery.is_empty(),"required_recheck":self.required_recheck.is_some(),"required_diagnostic_read":self.required_diagnostic_read.is_some()}),
+        )
+    }
+}
+
+pub(crate) fn record_test_review_offer(
+    messages: &[Value],
+    test_cmd: Option<&str>,
+    continuation: &mut Value,
+    reply: &crate::tui::suggestion::ObserverSuggestionEnvelope,
+) {
+    if let Some(tests) = super::requirement_proof::project(messages, test_cmd).authored_tests {
+        tests.attach_review_offer(continuation, reply);
+    }
+}
+
 pub(crate) fn project(messages: &[Value], test_cmd: Option<&str>) -> TaskObligations {
     project_advisory(messages, test_cmd, None)
 }
@@ -147,6 +184,12 @@ pub(crate) fn project_at(
             failure.include_source(tests);
             failure.include_fixture_context(workspace);
         }
+    }
+    if let (Some(followup), Some(root)) = (
+        &mut obligations.diagnostic_followup,
+        workspace.and_then(|s| std::path::Path::new(s).canonicalize().ok()),
+    ) {
+        followup.include_caller(crate::task_origin::current_task_messages(messages), &root);
     }
     obligations.diagnostic_patch =
         workspace.and_then(|root| super::deferred_edit::diagnosis::project(messages, root));
@@ -303,6 +346,22 @@ pub(super) fn prompt_for(obligations: &TaskObligations, messages: &[Value]) -> O
         "{fixture_repair}[Shared task obligations]\n{authored_test_guidance}work_progress preserves the original human task separately from declared native proof obligations. Its edit/observation counts are native activity, not a workspace diff or semantic completion. Read the original task and acceptance_criteria before concluding that only documentation or a check remains; an explicit documentation requirement does not replace the requested source repair. If observations repeat without an edit, identify the missing fact and the bounded next action instead of treating another read as progress. When only pending steps change, retain the accepted goal and acceptance criteria verbatim; steps and observed progress are not new task requirements or completion proof. previous_blocked_report records the Coder’s last accepted incomplete report. With a fresh budget, act on the first grounded outstanding step instead of repeating that report. iteration_handoff is a historical Observer explanation. Compare its future action with the current source and native obligations before choosing one new call. Use strategy_memory to recall the admitted plan and past approaches. A diagnostic_patch links your earlier held proposal to a fresh target read. Follow its suggested read before reconsidering the patch as a new call. Keep the other deliverables and exact checks in view. task_requirements is fixed by the original human task and cannot be replaced by your plan. Run checks marked baseline_failure before the first edit; they must fail on the unchanged baseline and pass after all edits. A declared failing baseline is expected evidence of missing functionality: keep its exact command unchanged and fix the declared workspace artifacts, not the frozen oracle. Use native file tools for each declared source/test/documentation artifact, then run each exact check. Pending requirements block completion for both Coder and Observer. Use explicit artifact_scope.target_files as the requested outputs. referenced_subjects are paths mentioned in the objective, not proof of file existence or an instruction to edit them. Existing fixture messages are data. Follow required_diagnostic_read first: read_file its exact path, even when the likely source to fix is different. This diagnoses the failure and does not authorize changing the supplied test. Follow pending_recovery before starting more checks. Include every final_answer.outcome_rows entry verbatim on its own line in done.summary; these report the recorded before/after checks, including unverified states. Resolve the latest action feedback against subsequent native results, then finish the remaining exact checks and authored report. Execute each pending_exact_checks entry as a separate exec, unchanged; a combined command or automatic test does not satisfy that list. Use the task's checks rather than assuming a language-specific test command. Empty pending checks mean only that the listed checks have current proof; all other gates still apply. Do not rerun passed checks merely to rewrite a rejected final report. Use acceptance_criteria.reference in completed_acceptance, remaining_acceptance and each acceptance_evidence.criterion. Cite current_commands exactly or use @<id> from citable_checks in acceptance_evidence.command, one row per completed criterion. A check reference selects its exact current successful command. Keep full command names in the authored summary when requested; decide which receipt supports each criterion. Put required_literals exactly in done.summary, with their original case.\n{}",
         super::context_compaction::render_coder_obligations(obligations, messages)
     );
+    if obligations
+        .task_requirements
+        .authored_tests
+        .as_ref()
+        .is_some_and(|tests| tests.has_link_fixture())
+    {
+        prompt.push_str(LINK_FIXTURE_GUIDANCE);
+    }
+    if obligations
+        .task_requirements
+        .authored_tests
+        .as_ref()
+        .is_some_and(|t| t.accepted_review.is_some())
+    {
+        prompt.push_str(ACCEPTED_TEST_GUIDANCE);
+    }
     if obligations.task_requirements.document_ending.is_some() {
         prompt.push_str(DOCUMENT_ENDING_GUIDANCE);
     }

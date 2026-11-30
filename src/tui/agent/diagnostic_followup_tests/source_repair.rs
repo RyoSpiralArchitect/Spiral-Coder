@@ -25,6 +25,58 @@ fn read_source(trace: &mut Trace, id: &str, args: Value) {
 }
 
 #[test]
+fn a_fresh_comparison_checks_the_observer_edit_before_handoff() {
+    let mut trace = Trace::new();
+    add_source_contract(&mut trace, CHECK);
+    std::fs::write(
+        trace.path.join(FILE),
+        "self.assertEqual(expected(case), json.loads(result.stdout), context)\n",
+    )
+    .unwrap();
+    trace.fail_with_clipping("failed", "0.01");
+    trace.read("test-read");
+    let followup = trace.view().unwrap();
+    let args = json!(followup)["unittest_comparison"]["arguments"].clone();
+    let root = trace.path.to_str().unwrap().to_owned();
+    let output = "Focused unittest: test_failure.Check.test_value tests: 1\nAssertion input label: sample=active\nAssertion difference (- first operand, + second operand):\n-   'total': 7,\n+   'total': 4,\n[end focused unittest comparison]";
+    let receipt = followup
+        .observed_comparison(args["command"].as_str().unwrap(), &root, output)
+        .unwrap();
+    let body = agent::inject_cwd(
+        &agent::build_failed_tool_output(output, "", 1),
+        &format!("cwd: {root}"),
+        None,
+    );
+    trace.append("cmp", "exec", args, body);
+    let row = trace.messages.pop().unwrap();
+    trace.messages.push(receipt.attach(row));
+    let evaluate = |trace: &Trace, suggestion: &Value| {
+        crate::observer_action::evaluate(serde_json::from_value(json!({
+            "packet":{"tool_root":root},"messages":trace.messages,"test_command":CHECK,
+            "response":json!({"suggestions":[suggestion],"response_contract":{"required":true}}).to_string()
+        })).unwrap())
+    };
+    let mut edit = json!({"kind":"edit","confidence":0.9,"reason":"Update public total.",
+        "suggested_tool":"patch_file","suggested_args":{"path":SOURCE,"search":"base","replace":"base + active"}});
+    let missing = evaluate(&trace, &edit);
+    assert!(missing.issue.as_deref().unwrap().contains("total 4 -> 7"));
+    assert!(missing.hint.is_none() && missing.response_contract.is_none());
+    edit["output_effect"] =
+        json!({"comparison_call_id":"cmp","field":"total","observed":4,"predicted":7});
+    let accepted = evaluate(&trace, &edit);
+    assert!(accepted.issue.is_none());
+    assert!(accepted.hint.unwrap().contains("total 4 -> 7"));
+    // A subsequent failed rerun could identify a different input even without an edit.
+    trace.fail("next-failure", 8, "0.02");
+    let stale = evaluate(&trace, &edit);
+    assert!(stale
+        .packet
+        .pointer("/role_history/receipts/tool_observation/output_comparison")
+        .is_none());
+    assert!(stale.hint.is_none());
+}
+
+#[test]
 fn baseline_source_read_yields_once_with_the_test_and_current_source() {
     let mut trace = Trace::new();
     add_source_contract(&mut trace, CHECK);

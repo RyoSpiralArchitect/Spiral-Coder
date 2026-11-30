@@ -546,3 +546,5 @@ fn status_validation_rules_and_required_test_survive_shared_projection() {
         serde_json::from_slice(&serde_json::to_vec(&native).unwrap()).unwrap();
     assert_eq!(json!(task_obligations::project(&restored, None)), full);
 }
+
+mod role_history;

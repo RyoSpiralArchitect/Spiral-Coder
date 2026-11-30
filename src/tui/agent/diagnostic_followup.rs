@@ -3,6 +3,8 @@ use super::*;
 use crate::execution_evidence::{exec_cwd, exec_may_have_run, exec_outcome, file_edit_succeeded};
 use crate::file_tools::read_range;
 
+#[path = "diagnostic_followup/caller.rs"]
+mod caller;
 #[path = "diagnostic_followup/reported_subtests.rs"]
 mod reported_subtests;
 #[path = "diagnostic_followup/unittest_comparison.rs"]
@@ -19,12 +21,12 @@ const MAX_COMPARABLE_BYTES: usize = 16 * 1024;
 
 #[derive(Debug, Serialize)]
 pub(crate) struct DiagnosticFollowup {
-    failed_check: String,
-    failure_path: String,
+    pub(in crate::tui::agent) failed_check: String,
+    pub(in crate::tui::agent) failure_path: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     earlier_failure_call_id: Option<String>,
-    latest_failure_call_id: String,
-    diagnostic_read_call_id: String,
+    pub(in crate::tui::agent) latest_failure_call_id: String,
+    pub(in crate::tui::agent) diagnostic_read_call_id: String,
     matching_failures: usize,
     diagnostic: String,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -58,6 +60,19 @@ impl ComparisonReceipt<'_> {
 impl DiagnosticFollowup {
     pub(in crate::tui::agent) fn has_reported_subtests(&self) -> bool {
         self.reported_subtests.is_some()
+    }
+
+    pub(in crate::tui::agent) fn include_caller(&mut self, messages: &[Value], root: &Path) {
+        if let Some(edit) = &mut self.unchanged_after_patch {
+            edit.include_caller(messages, root);
+        }
+    }
+
+    pub(in crate::tui::agent) fn caller_location(&self) -> Option<Value> {
+        let patch = self.unchanged_after_patch.as_ref()?;
+        Some(
+            json!({"patch_call_id":patch.patch_call_id,"path":patch.path,"caller":patch.caller.as_ref()?}),
+        )
     }
 
     pub(in crate::tui::agent) fn has_unchanged_after_patch(&self) -> bool {
@@ -217,39 +232,39 @@ impl RecoveryFocus {
         message: &Value,
         root: Option<&str>,
     ) -> bool {
-        let Some(command) = super::super::parse_exec_command_from_args(&call.arguments)
-            .filter(|command| command.contains("Focused unittest:"))
-        else {
-            return false;
-        };
+        self.comparison_source(messages, call, message, root)
+            .is_some()
+    }
+
+    pub(in crate::tui::agent) fn comparison_source(
+        &self,
+        messages: &[Value],
+        call: &ToolCallData,
+        message: &Value,
+        root: Option<&str>,
+    ) -> Option<DiagnosticFollowup> {
+        let command = super::super::parse_exec_command_from_args(&call.arguments)
+            .filter(|command| command.contains("Focused unittest:"))?;
         let result = message["content"].as_str().unwrap_or_default();
-        let Some(cwd) = exec_cwd(result).filter(|cwd| Some(*cwd) == root) else {
-            return false;
-        };
+        let cwd = exec_cwd(result).filter(|cwd| Some(*cwd) == root)?;
         if super::super::parse_exit_code_from_tool_text(result) != Some(1) {
-            return false;
+            return None;
         }
-        let Some(frame) = message[METADATA_KEY]["comparison"]["frame"]
+        let frame = message[METADATA_KEY]["comparison"]["frame"]
             .as_str()
-            .filter(|frame| result.contains(frame))
-        else {
-            return false;
-        };
+            .filter(|frame| result.contains(frame))?;
         // Rebuild the diagnostic as it was when this comparison ran. The
         // active focus can already be waiting for verification after an edit.
-        let Some(observed) = self
+        let observed = self
             .pending
             .as_ref()
-            .and_then(|pending| matching_snapshot(message, pending, Observation::Observed))
-        else {
-            return false;
-        };
-        messages
+            .and_then(|pending| matching_snapshot(message, pending, Observation::Observed))?;
+        let followup = messages
             .iter()
             .position(|candidate| std::ptr::eq(candidate, message))
-            .and_then(|index| observed.diagnostic_followup(&messages[..index], root))
-            .and_then(|followup| followup.observed_comparison(&command, cwd, frame))
-            .is_some()
+            .and_then(|index| observed.diagnostic_followup(&messages[..index], root))?;
+        followup.observed_comparison(&command, cwd, frame)?;
+        Some(followup)
     }
 
     pub(in crate::tui::agent) fn diagnostic_followup(

@@ -5,7 +5,9 @@ use crate::tui::agent::evidence_packet::ActionEvidence;
 use serde::Serialize;
 use std::collections::{BTreeMap, BTreeSet};
 
+mod accepted_review;
 mod fixture_input;
+mod link_fixture;
 mod review_source;
 
 const MAX_DESCRIPTION_BYTES: usize = 4096;
@@ -13,6 +15,8 @@ const MAX_DESCRIPTION_BYTES: usize = 4096;
 #[derive(Debug, Serialize)]
 pub(crate) struct AuthoredTests {
     targets: Vec<Target>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(in crate::tui::agent) accepted_review: Option<accepted_review::AcceptedReview>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(in crate::tui::agent) ordered_record_requirement: Option<String>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
@@ -43,6 +47,26 @@ impl AuthoredTests {
         self.review_source.as_ref()?.line(path, line)
     }
 
+    pub(in crate::tui::agent) fn has_link_fixture(&self) -> bool {
+        self.review_source
+            .as_ref()
+            .is_some_and(|source| source.link_fixture.is_some())
+    }
+
+    fn requests_link_case(&self, path: &str) -> bool {
+        self.targets
+            .iter()
+            .filter(|t| t.path == path && t.latest_changed_call_id.is_some())
+            .any(|t| {
+                self.test_only_requirements.iter().any(|r| {
+                    t.requirement_ids.contains(&r.id)
+                        && r.explicit_cases.iter().any(|case| {
+                            crate::tui::agent::task_obligations::names_symbolic_link(case)
+                        })
+                })
+            })
+    }
+
     pub(in crate::tui::agent) fn contains(&self, path: &str) -> bool {
         let path = path.trim_start_matches("./");
         self.targets.iter().any(|target| target.path == path)
@@ -55,6 +79,7 @@ impl AuthoredTests {
         tool_root: Option<&str>,
         baselines_ready: bool,
     ) {
+        self.include_accepted_review(messages, tool_root);
         self.review_source = review_source::project(self, messages, context, tool_root);
         if baselines_ready && self.has_explicit_cases() {
             self.fixture_input = fixture_input::project(self, messages, context, tool_root);
@@ -171,6 +196,7 @@ pub(super) fn project(contract: &Contract, actions: &[ActionEvidence]) -> Option
         .collect();
     Some(AuthoredTests {
         targets,
+        accepted_review: None,
         ordered_record_requirement,
         test_only_requirements,
         shared_requirements,
@@ -221,6 +247,60 @@ pub(super) fn names_record_order(description: &str) -> bool {
 mod tests {
     use crate::tui::agent::task_obligations;
     use serde_json::{json, Value};
+
+    #[test]
+    fn both_roles_review_the_current_literal_target_without_changing_proof() {
+        let path = "tests/files.rs";
+        let task = format!(
+            "Verify public files.\n<task_requirements>\n{}\n</task_requirements>",
+            json!({"version":1,"requirements":[{"id":"cases","description":
+            "Cover missing files, symbolic links and invalid names.","artifacts":[{"kind":"test","path":path}],
+            "checks":[{"command":"cargo test"}]}]})
+        );
+        let mut history = vec![json!({"role":"user","content":task})];
+        let mut observe = |id: &str, source: &str, expect: bool| {
+            result(
+                &mut history,
+                id,
+                "write_file",
+                json!({"path":path,"content":source}),
+                &format!(
+                    "OK: wrote '{path}' ({} lines, {} bytes)",
+                    source.lines().count(),
+                    source.len()
+                ),
+            );
+            let facts = task_obligations::project_advisory(&history, None, None);
+            let coder = task_obligations::prompt_for(&facts, &history).unwrap();
+            let packet = json!({"task_obligations":facts, "work_budget":{"next_coder_turn":"work",
+                "next_coder_requests":8}});
+            let review = crate::observer_action::test_review::prompt(&packet, "English").unwrap();
+            let ordinary = crate::observer_action::intervention::prompt(&packet);
+            let view =
+                &packet["task_obligations"]["task_requirements"]["authored_tests"]["review_source"];
+            assert_eq!(view["call_id"], id);
+            assert_eq!(view["link_fixture"].is_object(), expect);
+            for prompt in [coder, review, ordinary] {
+                assert_eq!(prompt.contains("can a missing target alone"), expect);
+            }
+            assert_eq!(
+                packet["task_obligations"]["pending_exact_checks"],
+                json!(["cargo test"])
+            );
+            if expect {
+                assert_eq!(
+                    view["link_fixture"],
+                    json!({"function":"reject","literal_target":"sample"})
+                );
+            }
+        };
+        observe("first", "fn reject() { symlink(\"sample\", path); }", true);
+        observe(
+            "second",
+            "fn reject() { symlink(\"sample\", path); } fn control() { symlink(saved, path); }",
+            false,
+        );
+    }
 
     #[test]
     fn distinguish_ordered_records_from_incidental_order_language() {

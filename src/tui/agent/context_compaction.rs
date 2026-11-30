@@ -5,6 +5,9 @@ use serde_json::Value;
 
 mod history;
 mod obligations;
+mod operand_binding;
+pub(crate) mod output_comparison;
+pub(crate) mod role_memory;
 #[cfg(test)]
 mod tests;
 mod text_pool;
@@ -76,7 +79,7 @@ pub(crate) fn verbatim_tool_results(
         omitted_history_entries: 0,
         protected_overflow: false,
     };
-    history::project(messages, test_cmd, &mut metrics)
+    history::project(messages, test_cmd, &mut metrics, false)
         .iter()
         .filter(|message| message["role"] == "tool")
         .filter_map(|message| message["tool_call_id"].as_str().map(str::to_owned))
@@ -99,7 +102,7 @@ pub(crate) fn coder(messages: &[Value], test_cmd: Option<&str>) -> (Vec<Value>, 
     if before_bytes <= TARGET_BYTES {
         return (messages.to_vec(), metrics);
     }
-    let projected = history::project(messages, test_cmd, &mut metrics);
+    let projected = history::project(messages, test_cmd, &mut metrics, true);
     let after_bytes = wire_bytes(&projected);
     if after_bytes >= before_bytes {
         metrics.compacted_exchanges = 0;

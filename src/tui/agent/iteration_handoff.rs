@@ -12,6 +12,10 @@ pub(crate) struct Note {
 }
 
 impl Note {
+    pub(super) fn author_and_proposal(&self) -> (&str, &str) {
+        (&self.source_task_id, &self.future_action)
+    }
+
     pub(crate) fn record(
         messages: &mut [Value],
         task_id: &str,

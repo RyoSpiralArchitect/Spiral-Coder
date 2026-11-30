@@ -21,6 +21,8 @@ crossterm = { version = "0.28", features = ["event-stream"] }
 tui-textarea = { version = "0.7", features = ["crossterm"] }
 futures-util = "0.3"
 tempfile = "3"
+proc-macro2 = { version = "1", features = ["span-locations"] }
+syn = { version = "2", default-features = false, features = ["full", "parsing", "visit"] }
 
 [target.'cfg(windows)'.dependencies]
 clipboard-win = "5"

@@ -1,5 +1,5 @@
 //! Preserve one bounded test revision from correlated native results.
-use super::AuthoredTests;
+use super::{link_fixture, AuthoredTests};
 use crate::execution_evidence::{exec_may_have_run, file_edit_succeeded};
 use crate::file_tools::read_range::{bounded_workspace_text, fresh_full_body};
 use crate::tui::agent::{
@@ -42,6 +42,7 @@ pub(super) fn readback(
     let root = Path::new(workspace).canonicalize().ok()?;
     let source = bounded_workspace_text(&root, &path, MAX_SOURCE_BYTES as u64)?;
     Some(ReviewSource {
+        link_fixture: link_fixture::inspect(tests, &path, &source),
         path,
         call_id,
         origin: Origin::WorkspaceReadback,
@@ -56,6 +57,8 @@ pub(super) struct ReviewSource {
     call_id: String,
     origin: Origin,
     source: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(super) link_fixture: Option<link_fixture::LiteralTarget>,
     #[serde(skip)]
     rendered_read_hash: Option<u64>,
 }
@@ -131,6 +134,7 @@ pub(super) fn project(
             source.filter(|(_, source, _)| source.len() <= MAX_SOURCE_BYTES)
         {
             observation = Some(ReviewSource {
+                link_fixture: None,
                 path,
                 call_id: call.id,
                 origin,
@@ -147,6 +151,9 @@ pub(super) fn project(
         {
             observation = None;
         }
+    }
+    if let Some(view) = &mut observation {
+        view.link_fixture = link_fixture::inspect(tests, &view.path, &view.source);
     }
     observation
 }

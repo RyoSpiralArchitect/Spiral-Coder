@@ -279,6 +279,34 @@ Request context compression:
   outdated read in the current task contributes its file and range header.
   Native actions from the current task establish its execution and completion
   proof.
+- On a compacted current task, the Coder digest can include `role_history`.
+  Observer requests use the same receipts with the Observer perspective on long
+  tasks and when a review, handoff or comparison is available. First person
+  identifies the role continuing the task across invocations. A Coder edit
+  requires a changed file-tool receipt with a unique call ID and matching path.
+  A focused review records the Observer's proposal, the Coder's explicit reply
+  and any later confirmed edit to that path as separate events. Terminal
+  Observer advice is quoted as a proposal with its source task ID. A Coder's
+  accepted incomplete report can be quoted separately when its summary matches
+  the recorded `done` call. Each role can repeat the same error. A new human
+  task starts a new scope.
+- A captured unittest comparison carries its original check and read IDs.
+  Where a full native read shows the failing single-line positional
+  `self.assertEqual` and exactly one supported expression reads stdout, the
+  display pairs each operand's changed lines with its source expression.
+  Other forms retain the signed frame. A later successful run of the same
+  check in the same directory retires that comparison. The native transcript
+  and completion checks keep their original inputs.
+- When the comparison of decoded JSON stdout contains unambiguous paired
+  integer fields, both roles see the public values and the comparison targets.
+  A fresh comparison can ground an Observer source edit addressing one of
+  these fields. Its primary suggestion carries an optional `output_effect`
+  with `comparison_call_id`, `field`, `observed` and `predicted`. The
+  validator checks the observed value and that the prediction moves toward
+  the target. Identical search and replacement text cannot effect a change.
+  A changed file, a potentially mutating command or another run of the
+  original check retires the prediction basis. The Coder receives the
+  prediction with the advice and the original check measures the outcome.
 - The target is soft: mandatory context can exceed it. `context_compaction`
   telemetry records version, role, before/after serialized message bytes,
   target bytes, compacted exchanges/messages, omitted historical entries and
@@ -286,9 +314,10 @@ Request context compression:
   tokens. Compaction adds no provider calls or task-budget allowance.
 - Coder shared obligations and all three next-action Observer modes (general,
   diagnosis and continuation handoff) use the same `shared_text_v1` encoding
-  when it is smaller. Repeated strings of at least 256 bytes are stored once in
-  `texts`; single-key `{"$context_text":"t1"}` objects in `value` refer to the
-  exact string. A source tag collision disables encoding. No string is shortened
+  when it is smaller. Adding shorter entries preserves the IDs assigned to long
+  strings. Repeated strings of 64–255 bytes may share an entry when that saves
+  space. A single-key `{"$context_text":"t1"}` object in `value` identifies the
+  exact string in `texts`. A source tag collision disables encoding. No string is shortened
   by this encoding. The prompt instructs the model to expand references before
   copying literal commands or report requirements. These references are distinct
   from executable/citable check IDs and are never resolved in native arguments.
@@ -1401,6 +1430,32 @@ edited declared test path, resolved inside the workspace. The
 `workspace_readback` origin identifies this source, and `call_id` points to
 the edit that selected its path. The readback creates no native read or check
 receipt. Browser advisory packets continue to derive source from history.
+For an edited Rust test linked to an explicit symbolic-link case, the revision
+may include `link_fixture.function` and `link_fixture.literal_target`. These
+locate a single direct call spelled `symlink`, `symlink_file`, or `symlink_dir`
+with a string-literal first argument. Both roles can use that location to
+check whether missing data could explain the same result. The test author
+can compare a passing original with the same reachable data behind a link.
+Multiple direct calls, dynamic targets, and unparseable revisions omit the
+hint. Aliases and macro-generated calls can escape this syntactic observation.
+Only a test's execution establishes how its target resolves. The observation
+follows the current revision and carries no coverage, budget, or edit authority.
+A focused Observer clarification that calls for an explicit decision and cites
+a linked requirement can attach a bounded `test_review_offer` to the native
+runtime continuation, under `recovery_focus`. The offer records the single
+test path, its edit receipt and the primary reason. After an explicit Coder
+acceptance in that continuation, both roles see `authored_tests.accepted_review`
+until another native change to that test path or a new human task. A matching
+failed and then successful declared check in the same workspace can supply
+`resumed_after` with both receipt IDs. Diagnostic and report-only obligations
+retain precedence. The reminder grants no edit permission or proof.
+On the native TUI/agent path, identical labeled assertions around a single
+landed Rust source patch or diff can add `unchanged_after_patch.caller`.
+The bounded workspace readback must match the edit receipt fingerprint. A
+unique guarded error arm in the same file can name a direct caller or one
+intervening free function that propagates the edited function's result with
+`?`. The quoted arm, line numbers and bounded read arguments locate a possible
+consumer. They establish neither name resolution nor runtime reachability.
 Test design guidance asks both roles to preserve declared path names when
 exercising filesystem type validation, so a naming rule cannot mask the fault.
 An Observer reply with a path-only edit for a declared test can be projected
