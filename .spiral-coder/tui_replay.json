@@ -2021,7 +2021,7 @@
         },
         {
           "role": "assistant",
-          "content": "The total still differs after the last check."
+          "content": "[error] The total still differs after the last check."
         }
       ],
       "observer_response": {
@@ -2048,7 +2048,7 @@
           "kind": "hint_not_queued"
         },
         {
-          "kind": "observer_contains",
+          "kind": "observer_tool_contains",
           "value": "identical search and replacement"
         }
       ]
