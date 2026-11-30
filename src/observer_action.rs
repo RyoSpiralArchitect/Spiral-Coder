@@ -6,6 +6,7 @@ use serde_json::{json, Value};
 pub(crate) mod diagnostic;
 pub(crate) mod identity_scope;
 pub(crate) mod intervention;
+mod output_effect;
 mod source_edit;
 pub(crate) mod strategy;
 mod test_recipe;
@@ -187,6 +188,9 @@ fn validate_advice(
         if action.suggested_tool.as_deref() != Some("done") {
             return Some(format!("The latest native done was rejected only for its authored report; current checks and acceptance citations remain valid. Suggest done with corrected summary, or no-tool clarify when uncertain. Do not restart inspection, edits or passed checks. Authored report feedback:\n{}", report.feedback));
         }
+    }
+    if let Some(issue) = output_effect::issue(action, messages, tool_root, &obligations) {
+        return Some(issue);
     }
     if action.suggested_tool.as_deref() == Some("read_file") {
         if let Some(issue) = obligations

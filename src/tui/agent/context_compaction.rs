@@ -6,6 +6,7 @@ use serde_json::Value;
 mod history;
 mod obligations;
 mod operand_binding;
+pub(crate) mod output_comparison;
 pub(crate) mod role_memory;
 #[cfg(test)]
 mod tests;

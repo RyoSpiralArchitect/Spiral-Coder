@@ -79,6 +79,7 @@ mod tests {
             confidence: 0.9,
             suggested_tool: tool.map(str::to_owned),
             suggested_args: arguments,
+            output_effect: None,
             based_on: vec!["native evidence".into()],
         }
     }

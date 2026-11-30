@@ -128,6 +128,14 @@ pub struct ObserverResponseContract {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct OutputPrediction {
+    pub comparison_call_id: String,
+    pub field: String,
+    pub observed: i64,
+    pub predicted: i64,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ObserverSuggestion {
     pub kind: ObserverSuggestionKind,
     #[serde(default)]
@@ -140,6 +148,8 @@ pub struct ObserverSuggestion {
     pub suggested_args: Value,
     #[serde(default)]
     pub based_on: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub output_effect: Option<OutputPrediction>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -539,6 +549,7 @@ observer note
                 confidence: 0.88,
                 suggested_tool: Some("read_file".to_string()),
                 suggested_args: serde_json::json!({"path": "src/tui/prefs.rs"}),
+                output_effect: None,
                 based_on: vec!["recent_tool_results".to_string()],
             }],
             quickest_check: "read_file(path=src/tui/prefs.rs)".to_string(),

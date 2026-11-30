@@ -297,6 +297,16 @@ Request context compression:
   Other forms retain the signed frame. A later successful run of the same
   check in the same directory retires that comparison. The native transcript
   and completion checks keep their original inputs.
+- When the comparison of decoded JSON stdout contains unambiguous paired
+  integer fields, both roles see the public values and the comparison targets.
+  A fresh comparison can ground an Observer source edit addressing one of
+  these fields. Its primary suggestion carries an optional `output_effect`
+  with `comparison_call_id`, `field`, `observed` and `predicted`. The
+  validator checks the observed value and that the prediction moves toward
+  the target. Identical search and replacement text cannot effect a change.
+  A changed file, a potentially mutating command or another run of the
+  original check retires the prediction basis. The Coder receives the
+  prediction with the advice and the original check measures the outcome.
 - The target is soft: mandatory context can exceed it. `context_compaction`
   telemetry records version, role, before/after serialized message bytes,
   target bytes, compacted exchanges/messages, omitted historical entries and

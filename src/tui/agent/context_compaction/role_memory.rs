@@ -1,6 +1,7 @@
 //! A request-only account of what each role contributed to the current task.
 //! Only native offers, explicit replies and correlated tool receipts supply facts.
 use super::super::{failure_diagnostics, iteration_handoff, recovery_focus, requirement_proof};
+use super::output_comparison::OutputComparison;
 use crate::execution_evidence::{exec_cwd, exec_outcome, file_edit_succeeded};
 use crate::streaming::ToolCallData;
 use serde_json::{json, Value};
@@ -97,7 +98,12 @@ fn assertion_at_failure<'a>(output: &str, path: &str, cwd: &str, body: &'a str) 
     sites.all(|other| other == first).then_some(first)
 }
 
-fn comparison(task: &[Value], results: &[Receipt<'_>]) -> Option<Value> {
+struct Comparison {
+    observation: Value,
+    current: Option<OutputComparison>,
+}
+
+fn comparison(task: &[Value], results: &[Receipt<'_>], root: Option<&str>) -> Option<Comparison> {
     // Never revive an older comparison when the latest captured one cannot be attributed.
     let latest = task.iter().rposition(|row| {
         row["role"] == "tool" && row.pointer("/recovery_focus/comparison").is_some()
@@ -112,6 +118,9 @@ fn comparison(task: &[Value], results: &[Receipt<'_>]) -> Option<Value> {
         .as_str()
         .filter(|s| s.len() <= 2048)?;
     let cwd = row["content"].as_str().and_then(exec_cwd)?;
+    if root.is_some_and(|root| std::path::Path::new(root) != std::path::Path::new(cwd)) {
+        return None;
+    }
     let focus = recovery_focus::native_snapshot(row)?;
     let source = focus.comparison_source(task, call, row, Some(cwd))?;
     let earlier = &results[..index];
@@ -160,6 +169,7 @@ fn comparison(task: &[Value], results: &[Receipt<'_>]) -> Option<Value> {
                 .as_deref()
                 == Some(source.failure_path.as_str())
         });
+    let mut current = None;
     if let Some(assertion) = read.row["content"]
         .as_str()
         .filter(|_| read.index > original.index && !source_changed)
@@ -176,10 +186,62 @@ fn comparison(task: &[Value], results: &[Receipt<'_>]) -> Option<Value> {
         observation["assertion_from_source"] = json!(assertion);
         if let Some(binding) = super::operand_binding::bind(assertion, frame) {
             observation.as_object_mut()?.remove("frame");
+            // An earlier capture remains history after an edit or another run
+            // of the check. Only a fresh one can support an edit prediction.
+            let superseded = later.iter().any(|r| {
+                let output = r.row["content"].as_str().unwrap_or_default();
+                file_edit_succeeded(&r.call.name, output)
+                    || (r.call.name == "exec"
+                        && crate::execution_evidence::exec_may_have_run(output)
+                        && super::super::parse_exec_command_from_args(&r.call.arguments)
+                            .is_none_or(|cmd| {
+                                (cmd == source.failed_check && exec_cwd(output) == Some(cwd))
+                                    || super::super::exec_may_mutate_for_evaluation(
+                                        &cmd,
+                                        Some(&source.failed_check),
+                                    )
+                            }))
+            });
+            if !superseded {
+                current = OutputComparison::from_binding(&call.id, &binding);
+            }
             observation["source_bound_operands"] = binding;
         }
     }
-    Some(observation)
+    Some(Comparison {
+        observation,
+        current,
+    })
+}
+
+/// Independently resolve the same native observation at forwarding time.
+pub(crate) fn edit_comparison(
+    messages: &[Value],
+    root: Option<&str>,
+    path: &str,
+) -> Option<(OutputComparison, bool)> {
+    let task = crate::task_origin::current_task_messages(messages);
+    if !task
+        .first()
+        .is_some_and(crate::task_origin::is_human_request)
+        || !task
+            .iter()
+            .any(|r| r.pointer("/recovery_focus/comparison").is_some())
+    {
+        return None;
+    }
+    let comparison = comparison(task, &receipts(task), root)?;
+    let changes = comparison.current?;
+    let declared_source = requirement_proof::parse(crate::task_origin::root_user_text(task))
+        .ok()
+        .flatten()
+        .is_some_and(|contract| {
+            contract.has_source_for_baseline(
+                path,
+                comparison.observation["check"].as_str().unwrap_or_default(),
+            )
+        });
+    Some((changes, declared_source))
 }
 
 fn review_exchange(task: &[Value], results: &[Receipt<'_>]) -> Option<Value> {
@@ -244,8 +306,11 @@ pub(super) fn facts(messages: &[Value]) -> Option<Value> {
     if let Some(review) = review_exchange(task, &results) {
         facts.insert("review_exchange".into(), review);
     }
-    if let Some(frame) = comparison(task, &results) {
-        facts.insert("tool_observation".into(), frame);
+    if let Some(mut frame) = comparison(task, &results, None) {
+        if let Some(changes) = frame.current {
+            frame.observation["output_comparison"] = json!(changes);
+        }
+        facts.insert("tool_observation".into(), frame.observation);
     }
     (!facts.is_empty()).then_some(Value::Object(facts))
 }
@@ -281,8 +346,15 @@ pub(crate) fn attach_observer(packet: &mut Value, messages: &[Value]) {
 }
 
 pub(crate) fn observer_prefix(packet: &Value) -> String {
-    packet
-        .get("role_history")
-        .map(|v| format!("[Task role history]\n{}\n", super::render(v)))
-        .unwrap_or_default()
+    let Some(history) = packet.get("role_history") else {
+        return String::new();
+    };
+    let mut prefix = format!("[Task role history]\n{}\n", super::render(history));
+    if history
+        .pointer("/receipts/tool_observation/output_comparison")
+        .is_some()
+    {
+        prefix.push_str("For a source edit addressing a named output_comparison field, trace the failing input through the proposed change. Distinguish values stored in the input from values returned on stdout. In the primary suggestion include output_effect with comparison_call_id, field, observed and predicted integer. Predict the public value this edit would produce, using the observed branch. If it would stay the same or the branch is unknown, choose a discriminating observation. The original check measures the result after the edit.\n");
+    }
+    prefix
 }

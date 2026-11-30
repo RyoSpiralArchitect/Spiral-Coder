@@ -2474,6 +2474,8 @@ pub(crate) fn build_observer_suggestion_soft_hint(
         primary.reason.as_str()
     };
     let route = crate::observer_action::work_route::coder_context(env);
+    let prediction = primary.output_effect.as_ref().filter(|_| primary.kind == suggestion::ObserverSuggestionKind::Edit).map(|e|
+        format!("Observer prediction for {}: stdout {} {} -> {} after this edit. Re-run the original check to measure it.\n", e.comparison_call_id, e.field, e.observed, e.predicted)).unwrap_or_default();
     Some(format!(
         "<observer_advisory priority=\"soft\" source=\"external_observer\">\n\
 [Observer advisory — soft hint only]\n\
@@ -2482,7 +2484,7 @@ If you are still stuck, prefer this next step before widening search:\n\
 {action}\n\
 {edit_scope}\
 Why: {reason}\n\
-{route}\
+{prediction}{route}\
 </observer_advisory>"
     ))
 }
@@ -3059,6 +3061,7 @@ mod tests {
                 confidence: 0.60,
                 suggested_tool: Some("read_file".to_string()),
                 suggested_args: serde_json::json!({"path": "src/tui/prefs.rs"}),
+                output_effect: None,
                 based_on: vec!["recent_tool_results".to_string()],
             }],
             quickest_check: String::new(),
@@ -3087,6 +3090,7 @@ mod tests {
                 confidence: 0.92,
                 suggested_tool: Some("read_file".to_string()),
                 suggested_args: serde_json::json!({"path": "src/tui/prefs.rs"}),
+                output_effect: None,
                 based_on: vec!["recent_tool_results".to_string()],
             }],
             quickest_check: String::new(),
@@ -3167,6 +3171,7 @@ mod tests {
                 confidence: 0.92,
                 suggested_tool: Some("read_file".to_string()),
                 suggested_args: serde_json::json!({"path": "src/tui/prefs.rs"}),
+                output_effect: None,
                 based_on: vec!["recent_tool_results".to_string()],
             }],
             quickest_check: "read_file(path=src/tui/prefs.rs)".to_string(),

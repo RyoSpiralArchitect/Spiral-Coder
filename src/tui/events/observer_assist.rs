@@ -286,7 +286,7 @@ fn build_next_action_body(
     } else {
         reason_hint.trim()
     };
-    let schema = json!({
+    let mut schema = json!({
         "type": "object",
         "required": ["summary", "suggestions"],
         "properties": {
@@ -314,6 +314,16 @@ fn build_next_action_body(
             "fallback":{"type":"string"}
         }
     });
+    if packet
+        .pointer("/role_history/receipts/tool_observation/output_comparison")
+        .is_some()
+    {
+        schema["properties"]["suggestions"]["items"]["properties"]["output_effect"] = json!({
+            "type":"object","required":["comparison_call_id","field","observed","predicted"],
+            "properties":{"comparison_call_id":{"type":"string"},"field":{"type":"string"},
+                          "observed":{"type":"integer"},"predicted":{"type":"integer"}}
+        });
+    }
     let mut view = agent::current_evidence::observer_prompt_packet(packet);
     if let Some(fields) = view.as_object_mut() {
         fields.remove("previous_assist_outcome");

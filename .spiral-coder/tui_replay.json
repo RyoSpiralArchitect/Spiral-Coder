@@ -2009,6 +2009,49 @@
           "kind": "coder_work_not_returned"
         }
       ]
+    },
+    {
+      "id": "observer-identical-output-patch",
+      "prompt": "Fix the incorrect total in src/count.rs and verify the public output.",
+      "reason_hint": "stalled",
+      "coder_messages": [
+        {
+          "role": "user",
+          "content": "Fix the incorrect total in src/count.rs and verify the public output."
+        },
+        {
+          "role": "assistant",
+          "content": "The total still differs after the last check."
+        }
+      ],
+      "observer_response": {
+        "summary": "Change the value returned for total.",
+        "suggestions": [
+          {
+            "kind": "edit",
+            "reason": "Repair the incorrect public total.",
+            "confidence": 0.95,
+            "suggested_tool": "patch_file",
+            "suggested_args": {
+              "path": "src/count.rs",
+              "search": "finalized_total",
+              "replace": "finalized_total"
+            },
+            "based_on": [
+              "execution_evidence"
+            ]
+          }
+        ]
+      },
+      "checks": [
+        {
+          "kind": "hint_not_queued"
+        },
+        {
+          "kind": "observer_contains",
+          "value": "identical search and replacement"
+        }
+      ]
     }
   ]
 }
