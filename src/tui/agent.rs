@@ -104,6 +104,7 @@ mod no_change_runtime_tests;
 mod no_tool_call;
 mod observation_key;
 mod observation_stall;
+mod observed_symbol;
 mod report_observation;
 pub(crate) use observation_stall::unchanged_reread;
 mod outcome;

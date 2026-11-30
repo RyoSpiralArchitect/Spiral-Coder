@@ -156,6 +156,11 @@ pub(in super::super) fn build_progress_gate_block(
             // implementation. Focus inference is a hint, not proof it was read.
             return None;
         }
+        if harness.lane == TaskLane::FixExisting
+            && super::super::observed_symbol::can_locate(task, tc, &history)
+        {
+            return None;
+        }
         if same_successes == 0 && history.total_successes_since_mutation < 2 {
             return None;
         }

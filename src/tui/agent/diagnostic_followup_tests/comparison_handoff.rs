@@ -308,3 +308,51 @@ fn measured_report_keeps_unrelated_blockers_and_retires_after_a_passing_check() 
     trace.append("passed", "exec", json!({"command":CHECK}), output);
     assert!(ReportObservation::from_messages(&trace.messages, trace.root()).is_none());
 }
+
+#[test]
+fn partial_read_allows_one_lookup_of_a_visible_symbol_in_that_file() {
+    let mut trace = fresh_output_trace();
+    let file = "src/producer.py";
+    let mut lines = vec!["pass"; 260];
+    lines[6] = "class DeclaredHere: pass";
+    lines[7] = "OtherSymbol = 1";
+    lines[229] = "value = DeclaredHere()";
+    std::fs::write(trace.path.join(file), lines.join("\n")).unwrap();
+    trace.read("another-observation");
+    let page = json!({"path":file,"start_line":1,"end_line":20});
+    let read = |trace: &mut Trace, id| {
+        let (body, failed) = crate::file_tools::read_range::execute_args(&page, trace.root());
+        assert!(!failed);
+        trace.append(id, "read_file", page.clone(), body);
+    };
+    let blocked = |trace: &Trace, file: &str, pattern: &str| {
+        agent::advisory_observation::block(
+            &trace.messages,
+            Some(CHECK),
+            trace.root(),
+            "search_files",
+            &json!({"dir":file,"pattern":pattern}),
+        )
+        .is_some()
+    };
+    read(&mut trace, "page");
+    assert!(!blocked(&trace, file, "DeclaredHere"));
+    for (dir, symbol) in [
+        (file, "Declared"),
+        (file, "Missing"),
+        ("src", "DeclaredHere"),
+    ] {
+        assert!(blocked(&trace, dir, symbol), "{dir} {symbol}");
+    }
+    let (hits, failed) =
+        crate::file_tools::tool_search_files("DeclaredHere", file, false, trace.root());
+    assert!(!failed && hits.contains(":230:"), "{hits}");
+    trace.append(
+        "uses",
+        "search_files",
+        json!({"dir":file,"pattern":"DeclaredHere"}),
+        hits,
+    );
+    read(&mut trace, "second-page");
+    assert!(blocked(&trace, file, "OtherSymbol"));
+}

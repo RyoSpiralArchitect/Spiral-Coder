@@ -322,6 +322,12 @@ Request context compression:
   file after validating the replacement. The read identifies its intended
   symbol and does not claim to have found it. Blocked directory searches
   receive feedback through the existing action-repair path.
+  During a fix, a partial native read can justify one literal symbol lookup
+  in that same file. The requested identifier must appear in the returned
+  lines. A completed search of that file in the current observation window
+  consumes the opportunity even when the next query uses another spelling.
+  The ordinary tool returns the matching line numbers; the read and search
+  do not count as an edit or a successful verification.
   A blocked report records an optional `measured_output` with the comparison
   call ID, numeric fields and `current_at_report`. In the displayed report
   and the next iteration's summary, the native measurement supplies the
@@ -1102,9 +1108,10 @@ retry preserves reflection on another continuation without repeatedly yielding
 the old failure.
 
 `tui/suggestion/framing.rs` owns the optional `opening_brace`,
-`opening_brace_and_quote`, or `repeated_identical_summary` recovery classification.
-The last records exactly one redundant top-level display string; both original
-occurrences remain in the raw answer. `observer_action::Response`
+`opening_brace_and_quote`, `repeated_identical_summary`, or
+`repeated_identical_primary_blocker` recovery classification. Each repeated-field
+classification requires exactly one redundant top-level display string with a
+byte-identical JSON literal. Both occurrences remain in the raw answer. `observer_action::Response`
 exposes it as `format_recovery` for the shared Web evaluator; TUI records a
 diagnostic even if the action is subsequently rejected. Accepted envelopes keep
 the unmodified original in `Message.raw_content`; rejected ones retain their

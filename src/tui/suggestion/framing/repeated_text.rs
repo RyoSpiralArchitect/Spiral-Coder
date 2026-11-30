@@ -1,4 +1,4 @@
-//! The only exception to unique keys is one duplicate top-level `summary`
+//! The only exception to unique keys is one duplicate top-level display field
 //! with the same JSON string literal (including escapes) as the first.
 use crate::structured_output::UniqueValue;
 use serde::de::{self, MapAccess, Visitor};
@@ -6,38 +6,38 @@ use serde::Deserializer;
 use serde_json::{value::RawValue, Map, Value};
 use std::fmt;
 
-pub(super) fn object(raw: &str) -> serde_json::Result<Value> {
+pub(super) fn object(raw: &str, field: &'static str) -> serde_json::Result<Value> {
     let mut de = serde_json::Deserializer::from_str(raw);
-    let object = de.deserialize_map(RepeatedSummary)?;
+    let object = de.deserialize_map(RepeatedText(field))?;
     de.end()?; // Never choose between a repeated field and another answer.
     Ok(object)
 }
 
-struct RepeatedSummary;
-impl<'de> Visitor<'de> for RepeatedSummary {
+struct RepeatedText(&'static str);
+impl<'de> Visitor<'de> for RepeatedText {
     type Value = Value;
     fn expecting(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str("a single Observer object repeating one identical summary string")
+        f.write_str("a single Observer object repeating one identical display string")
     }
 
     fn visit_map<M: MapAccess<'de>>(self, mut map: M) -> Result<Value, M::Error> {
         let mut fields = Map::new();
-        let mut first_summary = None;
+        let mut first_literal = None;
         let mut repeated = false;
         // Borrow the literal key. Escaped top-level keys are outside this fallback.
         while let Some(key) = map.next_key::<&'de str>()? {
-            if key == "summary" {
+            if key == self.0 {
                 let literal = map.next_value::<&'de RawValue>()?.get();
-                if let Some(first) = first_summary {
+                if let Some(first) = first_literal {
                     if repeated || literal != first {
-                        return Err(de::Error::custom("ambiguous repeated summary"));
+                        return Err(de::Error::custom("ambiguous repeated display field"));
                     }
                     repeated = true;
                 } else {
                     let text =
                         serde_json::from_str::<String>(literal).map_err(de::Error::custom)?;
                     fields.insert(key.into(), Value::String(text));
-                    first_summary = Some(literal);
+                    first_literal = Some(literal);
                 }
             } else {
                 if fields.contains_key(key) {
@@ -47,7 +47,7 @@ impl<'de> Visitor<'de> for RepeatedSummary {
             }
         }
         if !repeated {
-            return Err(de::Error::custom("no repeated summary"));
+            return Err(de::Error::custom("no repeated display field"));
         }
         Ok(Value::Object(fields))
     }
@@ -78,7 +78,7 @@ mod tests {
     }
 
     #[test]
-    fn rejects_conflicts_framing_combinations_and_duplicates_outside_summary() {
+    fn rejects_conflicts_framing_combinations_and_other_duplicates() {
         let pair = r#""summary":"x","summary":"x""#;
         for raw in [
             r#"{"summary":"x","summary":"X"}"#.into(),
@@ -103,6 +103,35 @@ mod tests {
             format!("{{{pair}}}{}", " ".repeat(64 * 1024)),
         ] {
             assert!(object(&raw).is_err(), "unexpected recovery: {:.90}", raw);
+        }
+    }
+
+    #[test]
+    fn identical_primary_blocker_preserves_the_action_and_all_other_keys_must_be_unique() {
+        let pair = r#""primary_blocker":"x","primary_blocker":"x""#;
+        let action = json!([{"kind":"search", "suggested_tool":"search_files",
+            "suggested_args":{"dir":"src/main.rs","pattern":"CoupledStatus"}}]);
+        let raw = format!(r#"{{{pair},"suggestions":{action}}}"#);
+        assert_eq!(
+            object(&raw).unwrap(),
+            (
+                json!({"primary_blocker":"x","suggestions":action}),
+                Some(Recovery::RepeatedIdenticalPrimaryBlocker)
+            )
+        );
+        for raw in [
+            r#"{"primary_blocker":"x","primary_blocker":"X"}"#.into(),
+            r#"{"primary_blocker":"x","primary_blocker":"\u0078"}"#.into(),
+            r#"{"primary_blocker":2,"primary_blocker":2}"#.into(),
+            format!(r#"{{{pair},"primary_blocker":"x"}}"#),
+            format!(r#"{{{pair},"summary":"s","summary":"s"}}"#),
+            format!(
+                r#"{{{pair},"suggestions":[{{"suggested_args":{{"dir":"src","dir":"src"}}}}]}}"#
+            ),
+            format!(r#"{{"nested":{{{pair}}}}}"#),
+            format!("{pair}}}"),
+        ] {
+            assert!(object(&raw).is_err(), "{raw}");
         }
     }
 
