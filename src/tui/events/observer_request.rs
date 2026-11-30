@@ -1,5 +1,6 @@
 //! Request-scoped Observer repair. Advice is never executable tool input.
 use super::*;
+use agent::context_compaction::role_memory::reread::RereadHandoff;
 use std::hash::{Hash, Hasher};
 
 mod delivery;
@@ -51,7 +52,7 @@ impl ObserverAssistRequest {
         self
     }
 
-    fn schedule_repair(&mut self, raw: &str, issue: &str) -> bool {
+    fn schedule_repair(&mut self, raw: &str, issue: &str, handoff: Option<&RereadHandoff>) -> bool {
         if self.repair_used {
             return false;
         }
@@ -69,6 +70,7 @@ impl ObserverAssistRequest {
             &self.original_prompt,
             raw,
             issue,
+            handoff,
         ));
         true
     }
@@ -203,6 +205,7 @@ pub(super) fn finalize_observer_next_action_suggestion(app: &mut App) {
     let crate::observer_action::ResolvedAdvice {
         envelope: parsed,
         issue,
+        reread_handoff,
         test_recipe_retained,
     } = crate::observer_action::resolve_advice(
         &raw,
@@ -248,7 +251,7 @@ pub(super) fn finalize_observer_next_action_suggestion(app: &mut App) {
         let scheduled = app
             .observer_assist_request
             .as_mut()
-            .is_some_and(|r| r.schedule_repair(&raw, &issue));
+            .is_some_and(|r| r.schedule_repair(&raw, &issue, reread_handoff.as_ref()));
         app.observer.push_tool(
             if scheduled {
                 "(next-action) requesting one explicit action-contract repair."
@@ -257,6 +260,11 @@ pub(super) fn finalize_observer_next_action_suggestion(app: &mut App) {
             }
             .to_string(),
         );
+        if !scheduled {
+            if let Some(handoff) = &reread_handoff {
+                app.observer.push_tool(handoff.guidance());
+            }
+        }
         let fallback = app.observer_assist_request.as_ref().and_then(|r| {
             use super::report_closeout::Reason;
             if scheduled || !r.repair_started || r.terminal_diagnosis {

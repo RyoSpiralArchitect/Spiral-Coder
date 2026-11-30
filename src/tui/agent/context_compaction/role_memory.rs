@@ -7,6 +7,8 @@ use crate::streaming::ToolCallData;
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
 
+pub(crate) mod reread;
+
 struct Receipt<'a> {
     call: ToolCallData,
     row: &'a Value,
@@ -257,17 +259,22 @@ pub(crate) fn edit_comparison(
     path: &str,
 ) -> Option<(OutputComparison, bool)> {
     let comparison = task_comparison(messages, root)?;
-    let changes = comparison.current?;
-    let declared_source = requirement_proof::parse(crate::task_origin::root_user_text(messages))
-        .ok()
-        .flatten()
-        .is_some_and(|contract| {
-            contract.has_source_for_baseline(
-                path,
-                comparison.observation["check"].as_str().unwrap_or_default(),
-            )
-        });
-    Some((changes, declared_source))
+    let declared_source = comparison.declares_source(messages, path);
+    Some((comparison.current?, declared_source))
+}
+
+impl Comparison {
+    fn declares_source(&self, messages: &[Value], path: &str) -> bool {
+        requirement_proof::parse(crate::task_origin::root_user_text(messages))
+            .ok()
+            .flatten()
+            .is_some_and(|contract| {
+                contract.has_source_for_baseline(
+                    path,
+                    self.observation["check"].as_str().unwrap_or_default(),
+                )
+            })
+    }
 }
 
 fn review_exchange(task: &[Value], results: &[Receipt<'_>]) -> Option<Value> {

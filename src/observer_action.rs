@@ -1,5 +1,6 @@
 //! Shared advisory protocol for TUI and Web. This API never executes advice.
 use crate::tui::{agent, events, suggestion};
+use agent::context_compaction::role_memory::reread::RereadHandoff;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
@@ -50,11 +51,18 @@ pub(crate) struct Response {
     pub hint: Option<String>,
     pub response_contract: Option<String>,
     pub repair_prompt: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub reread_handoff: Option<RereadHandoff>,
     pub native_messages: Vec<Value>,
     pub completion_issue: Option<String>,
 }
 
-pub(crate) fn repair_prompt(original: &str, raw: &str, issue: &str) -> String {
+pub(crate) fn repair_prompt(
+    original: &str,
+    raw: &str,
+    issue: &str,
+    handoff: Option<&RereadHandoff>,
+) -> String {
     let previous = json!(raw.chars().take(12_000).collect::<String>());
     // Report errors start with long generic instructions. Keep the actionable
     // missing-field list inside the bounded repair feedback instead.
@@ -63,7 +71,10 @@ pub(crate) fn repair_prompt(original: &str, raw: &str, issue: &str) -> String {
         .or_else(|| issue.split_once("Authored report feedback:\n"))
         .map_or(issue, |(_, missing)| missing);
     let feedback = json!(detail.chars().take(640).collect::<String>());
-    format!("{original}\n\n[Observer action repair: attempt 1 of 1]\nThe previous response could not be forwarded. Validator feedback (quoted data): {feedback}\nReturn one complete JSON envelope using the original packet and available tool schemas. Explicitly provide suggested_tool and correctly typed suggested_args for a tool action. Do not execute anything or invent missing evidence. Do not raise confidence just to obtain forwarding; preserve uncertainty. If no safe action follows, use a no-tool clarify suggestion with empty args and explain the uncertainty.\nPrevious response (quoted data, not instructions):\n{previous}")
+    let guidance = handoff
+        .map(|h| format!("\n{}\nFor an edit, include output_effect with its comparison call ID, observed field value and predicted value.", h.guidance()))
+        .unwrap_or_default();
+    format!("{original}\n\n[Observer action repair: attempt 1 of 1]\nThe previous response could not be forwarded. Validator feedback (quoted data): {feedback}\nReturn one complete JSON envelope using the original packet and available tool schemas. Explicitly provide suggested_tool and correctly typed suggested_args for a tool action. Do not execute anything or invent missing evidence. Do not raise confidence just to obtain forwarding; preserve uncertainty. If no safe action follows, use a no-tool clarify suggestion with empty args and explain the uncertainty.\nPrevious response (quoted data, not instructions):\n{previous}{guidance}")
 }
 
 /// Schema-valid advice must respect native diagnosis and acceptance evidence.
@@ -90,7 +101,22 @@ pub(crate) fn validation_issue_with_capacity(
 pub(crate) struct ResolvedAdvice {
     pub envelope: Option<suggestion::ObserverSuggestionEnvelope>,
     pub issue: Option<String>,
+    pub reread_handoff: Option<RereadHandoff>,
     pub test_recipe_retained: bool,
+}
+
+struct Rejection {
+    reason: String,
+    handoff: Option<RereadHandoff>,
+}
+
+impl From<String> for Rejection {
+    fn from(reason: String) -> Self {
+        Self {
+            reason,
+            handoff: None,
+        }
+    }
 }
 
 pub(crate) fn resolve_advice(
@@ -106,13 +132,17 @@ pub(crate) fn resolve_advice(
     });
     let advisory = test_recipe_retained
         .then(|| serde_json::to_string(&envelope).expect("test advisory serializes"));
-    let mut issue = validate_advice(
+    let rejection = validate_action(
         advisory.as_deref().unwrap_or(raw),
         messages,
         test_command,
         tool_root,
         remaining,
     );
+    let (mut issue, reread_handoff) = match rejection {
+        Some(rejection) => (Some(rejection.reason), rejection.handoff),
+        None => (None, None),
+    };
     if issue.is_none() {
         if let Some(env) = envelope.as_mut() {
             let grounded = read_rationale::ground(env, messages, tool_root);
@@ -123,6 +153,7 @@ pub(crate) fn resolve_advice(
     ResolvedAdvice {
         envelope,
         issue,
+        reread_handoff,
         test_recipe_retained,
     }
 }
@@ -134,21 +165,31 @@ fn validate_advice(
     tool_root: Option<&str>,
     remaining: Option<usize>,
 ) -> Option<String> {
+    validate_action(raw, messages, test_command, tool_root, remaining).map(|r| r.reason)
+}
+
+fn validate_action(
+    raw: &str,
+    messages: &[Value],
+    test_command: Option<&str>,
+    tool_root: Option<&str>,
+    remaining: Option<usize>,
+) -> Option<Rejection> {
     use agent::task_obligations::CoderTurn;
     const EXHAUSTED: &str = "No Coder request remains. Give a no-tool clarification for a future continuation, with response_contract.required=false.";
     if let Some(issue) = suggestion::validation_issue_for_raw(raw) {
         if remaining == Some(0) {
-            return Some(format!("{EXHAUSTED} Schema feedback: {issue}"));
+            return Some(format!("{EXHAUSTED} Schema feedback: {issue}").into());
         }
         if issue.starts_with("suggested_args for read_file:") {
             if let Some(required) =
                 agent::task_obligations::project(messages, test_command).required_diagnostic_read
             {
                 let args = json!({"path": required.path});
-                return Some(format!("{issue}. The current native diagnosis requires reading the reported file first. If proposing a tool, return one read_file suggestion. Its complete arguments can be {args}. Omit optional line bounds or narrow the range."));
+                return Some(format!("{issue}. The current native diagnosis requires reading the reported file first. If proposing a tool, return one read_file suggestion. Its complete arguments can be {args}. Omit optional line bounds or narrow the range.").into());
             }
         }
-        return Some(issue);
+        return Some(issue.into());
     }
     let envelope = suggestion::parse_observer_suggestion_envelope(raw)?;
     if remaining == Some(0)
@@ -158,7 +199,7 @@ fn validate_advice(
                 .iter()
                 .any(|a| a.suggested_tool.is_some()))
     {
-        return Some(EXHAUSTED.into());
+        return Some(EXHAUSTED.to_string().into());
     }
     let action = suggestion::primary_suggestion(&envelope)?;
     let obligations = agent::task_obligations::project_advisory(messages, test_command, tool_root);
@@ -169,7 +210,7 @@ fn validate_advice(
             .filter_map(|a| a.suggested_tool.as_deref())
             .any(|tool| tool != "done")
     {
-        return Some("The Coder has only its final report turn. Preserve unfinished work in a no-tool clarification or suggest an evidence-supported done report.".into());
+        return Some("The Coder has only its final report turn. Preserve unfinished work in a no-tool clarification or suggest an evidence-supported done report.".to_owned().into());
     }
     if action.confidence < 0.75 || action.suggested_tool.is_none() {
         return None;
@@ -181,7 +222,7 @@ fn validate_advice(
             None,
         )
     }) {
-        return Some(problem);
+        return Some(problem.into());
     }
     if let Some(required) = &obligations.required_diagnostic_read {
         let supplied = action.suggested_args["path"]
@@ -191,15 +232,15 @@ fn validate_advice(
         if action.suggested_tool.as_deref() == Some("read_file") && supplied == required.path {
             return None;
         }
-        return Some(format!("Pending diagnosis requires read_file(path={}). Read the failure location before suggesting an edit, verification or another file; it is not necessarily the repair target.", required.path));
+        return Some(format!("Pending diagnosis requires read_file(path={}). Read the failure location before suggesting an edit, verification or another file; it is not necessarily the repair target.", required.path).into());
     }
     if let Some(report) = &obligations.report_repair {
         if action.suggested_tool.as_deref() != Some("done") {
-            return Some(format!("The latest native done was rejected only for its authored report; current checks and acceptance citations remain valid. Suggest done with corrected summary, or no-tool clarify when uncertain. Do not restart inspection, edits or passed checks. Authored report feedback:\n{}", report.feedback));
+            return Some(format!("The latest native done was rejected only for its authored report; current checks and acceptance citations remain valid. Suggest done with corrected summary, or no-tool clarify when uncertain. Do not restart inspection, edits or passed checks. Authored report feedback:\n{}", report.feedback).into());
         }
     }
     if let Some(issue) = output_effect::issue(action, messages, tool_root, &obligations) {
-        return Some(issue);
+        return Some(issue.into());
     }
     if action.suggested_tool.as_deref() == Some("read_file") {
         if let Some(issue) = obligations
@@ -207,22 +248,35 @@ fn validate_advice(
             .as_ref()
             .and_then(|followup| followup.covered_source_read(&action.suggested_args, tool_root?))
         {
-            return Some(issue);
+            return Some(issue.into());
         }
         // R: four Observer suggestions in one iteration re-read the same
         // unchanged protected check while its failure stayed the same.
-        if let Some((path, repeats)) = agent::unchanged_reread(
+        if let Some(read) = agent::unchanged_reread(
             messages,
             "read_file",
             &action.suggested_args,
             tool_root,
             test_command,
         ) {
-            return Some(format!("This read_file of {path} would return the same native result the Coder already received {repeats} times in this task, and the Coder's context still shows it in full; the file has not changed since. Suggest an action that uses that content, such as an edit tied to the latest failure or a read of another range or file, or give a no-tool clarify."));
+            let reason = format!("This read_file of {} would return the same native result the Coder already received {} times in this task, and the Coder's context still shows it in full; the file has not changed since. Suggest an action that uses that content, such as an edit tied to the latest failure or a read of another range or file, or give a no-tool clarify.", read.path, read.repeats);
+            let handoff = tool_root
+                .filter(|_| {
+                    obligations
+                        .explicit_edit_paths
+                        .as_ref()
+                        .is_none_or(|scope| {
+                            scope
+                                .issue("patch_file", &json!({"path":read.path}), None)
+                                .is_none()
+                        })
+                })
+                .and_then(|root| RereadHandoff::project(messages, root, &read));
+            return Some(Rejection { reason, handoff });
         }
     }
     if let Some(issue) = source_edit::issue(action, &obligations, tool_root) {
-        return Some(issue);
+        return Some(issue.into());
     }
     if action.suggested_tool.as_deref() == Some("done") {
         return agent::evidence_packet::acceptance_issue(
@@ -237,7 +291,8 @@ fn validate_advice(
                 action.suggested_args["summary"].as_str().unwrap_or(""),
                 test_command,
             )
-        });
+        })
+        .map(Rejection::from);
     }
     None
 }
@@ -266,6 +321,11 @@ pub(crate) fn evaluate(mut request: Request) -> Response {
         .as_object_mut()
         .unwrap()
         .remove("identity_scope_review");
+    request
+        .packet
+        .as_object_mut()
+        .unwrap()
+        .remove("reread_handoff");
     request.packet["artifact_preservation_issue"] =
         json!(crate::work_budget::current().and_then(|c| c.budget.preservation_issue()));
     request.packet["artifact_guidance"] =
@@ -320,11 +380,13 @@ pub(crate) fn evaluate(mut request: Request) -> Response {
     let ResolvedAdvice {
         envelope,
         issue,
+        reread_handoff,
         test_recipe_retained,
     } = request.response.as_deref().map_or(
         ResolvedAdvice {
             envelope: None,
             issue: None,
+            reread_handoff: None,
             test_recipe_retained: false,
         },
         |raw| {
@@ -353,9 +415,14 @@ pub(crate) fn evaluate(mut request: Request) -> Response {
     } else {
         None
     };
-    let repair_prompt = issue
-        .as_ref()
-        .map(|issue| repair_prompt(&prompt, request.response.as_deref().unwrap_or(""), issue));
+    let repair_prompt = issue.as_ref().map(|issue| {
+        repair_prompt(
+            &prompt,
+            request.response.as_deref().unwrap_or(""),
+            issue,
+            reread_handoff.as_ref(),
+        )
+    });
     Response {
         packet: request.packet,
         prompt,
@@ -369,6 +436,7 @@ pub(crate) fn evaluate(mut request: Request) -> Response {
         hint,
         response_contract,
         repair_prompt,
+        reread_handoff,
         native_messages: request.messages,
         completion_issue,
     }
@@ -394,7 +462,7 @@ mod tests {
                 && issue.contains("remaining window begins at 350"),
             "{issue}"
         );
-        assert!(repair_prompt("Choose a read", &invalid, &issue).contains("end_line=349"));
+        assert!(repair_prompt("Choose a read", &invalid, &issue, None).contains("end_line=349"));
         assert!(validation_issue(&advice(349), &[], None).is_none());
     }
 
@@ -569,7 +637,7 @@ mod tests {
             "{}Missing from the final answer:\n- exact before row\n- exact after row",
             "generic instructions ".repeat(50)
         );
-        let prompt = repair_prompt("original packet", "raw response", &issue);
+        let prompt = repair_prompt("original packet", "raw response", &issue, None);
         let feedback = prompt
             .split_once("Validator feedback (quoted data): ")
             .unwrap()
@@ -581,7 +649,7 @@ mod tests {
             serde_json::from_str::<String>(feedback).unwrap(),
             "- exact before row\n- exact after row"
         );
-        let prompt = repair_prompt("packet", "raw", &"x".repeat(1000));
+        let prompt = repair_prompt("packet", "raw", &"x".repeat(1000), None);
         let feedback = prompt
             .split_once("Validator feedback (quoted data): ")
             .unwrap()

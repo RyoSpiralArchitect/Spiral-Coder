@@ -2168,3 +2168,21 @@ interrupted request. The retry receives the original messages and a recovery
 instruction. Only a complete response can issue tool calls. An exhausted slice,
 a final-report turn, an HTTP or protocol error, and a second failed delivery
 keep their terminal outcomes. Canceling the Coder task cancels its provider call.
+
+A rejected Observer re-read of unchanged production source can carry an optional
+`reread_handoff` in the shared action response. The runtime joins a uniquely
+identified source read still visible to the Coder with the current comparison
+for a declared source and its failing baseline. It includes the input label
+when available, observed and expected numeric fields, the exact check, and
+bounded line-numbered excerpts around matching assignments. These matches
+locate code for inspection. A new execution measures the effect of an edit.
+Caller-supplied handoffs are discarded. A stale comparison, ambiguous receipt
+or absent source match yields ordinary re-read feedback.
+
+The Observer's existing repair prompt includes this evidence. When its repair
+again requests the same read, the coupled runner may return the native
+evidence to one Coder work slice per iteration, including after an earlier
+generic repair return. This consumes the existing Coder allowance. The trace
+records `observer_reread_returned_work` with the source-read, comparison and
+Observer request IDs. The rejected advice stays in the transcript. Coder
+edits, approvals, rechecks and the final report use their normal gates.
