@@ -156,6 +156,31 @@ pub(super) fn pending_exec_reflection(
     ))
 }
 
+/// Called only after an exec in this slice. A restored comparison or a
+/// different tool result cannot schedule a second review of the same capture.
+pub(super) fn after_output_comparison(
+    messages: &[Value],
+    root: Option<&str>,
+    executed_call: &str,
+) -> Option<super::context_compaction::output_comparison::OutputComparison> {
+    let last = messages.iter().rfind(|row| row["role"] == "tool")?;
+    if last["tool_call_id"].as_str() != Some(executed_call)
+        || last.pointer("/recovery_focus/comparison").is_none()
+    {
+        return None;
+    }
+    let context = crate::work_budget::current()?;
+    // One Observer request plus room for Coder work and its final report.
+    if context.role != "coder"
+        || !context.budget.can_return_to_observer()
+        || context.budget.remaining_for("coder") < 2
+        || context.budget.remaining_for("observer") < 3
+    {
+        return None;
+    }
+    super::context_compaction::role_memory::current_output(messages, root)
+}
+
 pub(super) fn newly_executed(
     messages: &[Value],
     configured: Option<&str>,

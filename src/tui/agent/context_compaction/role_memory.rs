@@ -214,12 +214,7 @@ fn comparison(task: &[Value], results: &[Receipt<'_>], root: Option<&str>) -> Op
     })
 }
 
-/// Independently resolve the same native observation at forwarding time.
-pub(crate) fn edit_comparison(
-    messages: &[Value],
-    root: Option<&str>,
-    path: &str,
-) -> Option<(OutputComparison, bool)> {
+fn task_comparison(messages: &[Value], root: Option<&str>) -> Option<Comparison> {
     let task = crate::task_origin::current_task_messages(messages);
     if !task
         .first()
@@ -230,9 +225,40 @@ pub(crate) fn edit_comparison(
     {
         return None;
     }
-    let comparison = comparison(task, &receipts(task), root)?;
+    comparison(task, &receipts(task), root)
+}
+
+pub(crate) fn current_output(messages: &[Value], root: Option<&str>) -> Option<OutputComparison> {
+    task_comparison(messages, root)?.current
+}
+
+/// A superseded capture may label what an earlier run printed, never what the
+/// current checkout prints. A passing original check retires both views.
+pub(crate) fn measured_read_output(
+    messages: &[Value],
+    root: Option<&str>,
+) -> Option<(OutputComparison, bool)> {
+    let comparison = task_comparison(messages, root)?;
+    if let Some(current) = comparison.current {
+        return Some((current, true));
+    }
+    let observation = comparison.observation;
+    let old = OutputComparison::from_binding(
+        observation["comparison_call_id"].as_str()?,
+        &observation["source_bound_operands"],
+    )?;
+    Some((old, false))
+}
+
+/// Independently resolve the same native observation at forwarding time.
+pub(crate) fn edit_comparison(
+    messages: &[Value],
+    root: Option<&str>,
+    path: &str,
+) -> Option<(OutputComparison, bool)> {
+    let comparison = task_comparison(messages, root)?;
     let changes = comparison.current?;
-    let declared_source = requirement_proof::parse(crate::task_origin::root_user_text(task))
+    let declared_source = requirement_proof::parse(crate::task_origin::root_user_text(messages))
         .ok()
         .flatten()
         .is_some_and(|contract| {
@@ -354,7 +380,7 @@ pub(crate) fn observer_prefix(packet: &Value) -> String {
         .pointer("/receipts/tool_observation/output_comparison")
         .is_some()
     {
-        prefix.push_str("For a source edit addressing a named output_comparison field, trace the failing input through the proposed change. Distinguish values stored in the input from values returned on stdout. In the primary suggestion include output_effect with comparison_call_id, field, observed and predicted integer. Predict the public value this edit would produce, using the observed branch. If it would stay the same or the branch is unknown, choose a discriminating observation. The original check measures the result after the edit.\n");
+        prefix.push_str("Use output_comparison as the measurement for this input: observed is what stdout returned, target is what the assertion expects. For a read, identify the unresolved branch or value the read will distinguish. For a source edit addressing a named field, trace the failing input through the proposed change. Distinguish stored input values from returned output. Include output_effect with comparison_call_id, field, observed and predicted integer. If the output would stay the same or the branch is unknown, choose a discriminating observation. The original check measures the result after the edit.\n");
     }
     prefix
 }

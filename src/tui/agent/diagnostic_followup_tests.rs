@@ -1,5 +1,7 @@
 use super::*;
 
+#[path = "diagnostic_followup_tests/comparison_handoff.rs"]
+mod comparison_handoff;
 #[path = "diagnostic_followup_tests/source_repair.rs"]
 mod source_repair;
 use crate::tui::agent::{self, AgenticStartState};

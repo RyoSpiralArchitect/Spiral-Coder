@@ -7,6 +7,7 @@ pub(crate) mod diagnostic;
 pub(crate) mod identity_scope;
 pub(crate) mod intervention;
 mod output_effect;
+mod read_rationale;
 mod source_edit;
 pub(crate) mod strategy;
 mod test_recipe;
@@ -111,6 +112,11 @@ pub(crate) fn resolve_advice(
         tool_root,
         remaining,
     );
+    if issue.is_none() {
+        if let Some(env) = envelope.as_mut() {
+            read_rationale::ground(env, messages, tool_root);
+        }
+    }
     ResolvedAdvice {
         envelope,
         issue,

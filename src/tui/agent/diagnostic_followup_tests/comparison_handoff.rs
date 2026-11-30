@@ -1,0 +1,234 @@
+use super::source_repair::{fresh_output_trace, SOURCE};
+use super::*;
+
+#[tokio::test]
+async fn native_capture_returns_before_the_providers_next_coder_request() {
+    use clap::Parser;
+    use httpmock::prelude::*;
+    let mut trace = Trace::new();
+    let source = r#"import json, unittest
+from types import SimpleNamespace
+class Check(unittest.TestCase):
+    def test_value(self):
+        result = SimpleNamespace(stdout='{"total":4}')
+        expected = {"total": 7}
+        self.assertEqual(json.loads(result.stdout), expected)
+"#;
+    std::fs::write(trace.path.join(FILE), source).unwrap();
+    let check = std::process::Command::new("python3")
+        .args(["-B", "-S", "-m", "unittest", "-v", "test_failure"])
+        .current_dir(&trace.path)
+        .output()
+        .unwrap();
+    assert_eq!(check.status.code(), Some(1));
+    let stderr = String::from_utf8(check.stderr).unwrap();
+    let failure = agent::inject_cwd(
+        &agent::build_failed_tool_output("", &stderr, 1),
+        &format!("cwd: {}", trace.path.display()),
+        None,
+    );
+    trace.append(
+        "failed",
+        "exec",
+        json!({"command": CHECK}),
+        format!("{failure}\n[... output omitted ...]"),
+    );
+    trace.read("read-check");
+    let args = json!(trace.view().unwrap())["unittest_comparison"]["arguments"].clone();
+    let server = MockServer::start();
+    let response = json!({"choices":[{"delta":{"content":"<think>\ngoal: diagnose the failing case\nstep: 1\ntool: exec\nrisk: read only\ndoubt: confirm measured values\nnext: capture the selected operands\nverify: rerun the exact check after repair\n</think>","tool_calls":[{"index":0,"id":"live-comparison","type":"function","function":{"name":"exec","arguments":args.to_string()}}]},"finish_reason":"tool_calls"}]});
+    let coder = server.mock(|when, then| {
+        when.method(POST).path("/chat/completions");
+        then.status(200)
+            .header("content-type", "text/event-stream")
+            .body(format!("data: {response}\n\ndata: [DONE]\n\n"));
+    });
+    let cfg = crate::Cli::try_parse_from([
+        "spiral-coder",
+        "--provider",
+        "openai",
+        "--base-url",
+        &server.base_url(),
+        "--api-key",
+        "offline",
+        "--timeout-seconds",
+        "3",
+    ])
+    .unwrap()
+    .common
+    .to_partial_config()
+    .resolve()
+    .unwrap();
+    let root = trace.path.to_str().unwrap();
+    let start = AgenticStartState {
+        messages: trace.messages,
+        checkpoint: None,
+        cur_cwd: None,
+        observation_cache: None,
+        session_bridge: None,
+        create_checkpoint: false,
+    };
+    let budget = crate::work_budget::WorkBudget::new(TASK, 8, None).with_observer_return(3);
+    let (tx, mut rx) = tokio::sync::mpsc::channel(512);
+    let result = crate::work_budget::scope(
+        Some(crate::work_budget::Context {
+            budget,
+            role: "coder",
+        }),
+        Box::pin(agent::run_agentic_json(
+            start,
+            &cfg,
+            Some(root),
+            3,
+            tx,
+            None,
+            None,
+            Some(CHECK.into()),
+            false,
+            Some(agent::RealizePreset::Off),
+            None,
+            &crate::approvals::AutoApprover,
+        )),
+    )
+    .await
+    .unwrap();
+    let mut yielded = false;
+    while let Some(token) = rx.recv().await {
+        if let crate::streaming::StreamToken::Telemetry(event) = token {
+            if event.event == "observer_output_comparison" {
+                assert_eq!(event.data["call_id"], "live-comparison");
+                assert_eq!(
+                    event.data["fields"]["total"],
+                    json!({"observed":4,"target":7})
+                );
+                yielded = true;
+            }
+        }
+    }
+    assert!(yielded, "{}", result.messages.last().unwrap());
+    coder.assert_hits(1);
+}
+
+#[tokio::test]
+async fn output_capture_yields_before_a_new_edit_once_within_the_shared_budget() {
+    let mut trace = fresh_output_trace();
+    let budget = crate::work_budget::WorkBudget::new(TASK, 5, None);
+    for (coupled, limit, expected) in [(false, 5, false), (true, 5, true), (true, 2, false)] {
+        let budget = if limit == 5 {
+            budget.clone()
+        } else {
+            crate::work_budget::WorkBudget::new(TASK, limit, None)
+        };
+        let budget = if coupled {
+            budget.with_observer_return(2)
+        } else {
+            budget
+        };
+        crate::work_budget::scope(
+            Some(crate::work_budget::Context {
+                budget,
+                role: "coder",
+            }),
+            async {
+                let ready = |call| {
+                    agent::observer_handoff::after_output_comparison(
+                        &trace.messages,
+                        trace.root(),
+                        call,
+                    )
+                };
+                assert_eq!(
+                    ready("cmp").map(|c| c.call_id),
+                    expected.then(|| "cmp".to_owned())
+                );
+                assert!(
+                    ready("other-call").is_none(),
+                    "a new exec cannot yield for an old capture"
+                );
+            },
+        )
+        .await;
+    }
+    trace.read("other-read");
+    crate::work_budget::scope(
+        Some(crate::work_budget::Context {
+            budget: budget.with_observer_return(2),
+            role: "coder",
+        }),
+        async {
+            assert!(agent::observer_handoff::after_output_comparison(
+                &trace.messages,
+                trace.root(),
+                "other-read"
+            )
+            .is_none());
+        },
+    )
+    .await;
+}
+
+#[test]
+fn a_read_keeps_its_action_while_numeric_diagnosis_comes_from_the_tool() {
+    let mut trace = fresh_output_trace();
+    let args = json!({"path":SOURCE,"start_line":1,"end_line":10});
+    let read = |trace: &Trace, summary: &str, reason: &str, arguments: &Value| {
+        crate::observer_action::evaluate(serde_json::from_value(json!({
+            "packet":{"tool_root":trace.root()}, "messages":trace.messages, "test_command":CHECK,
+            "response": json!({"summary":summary, "suggestions":[{"kind":"read","confidence":0.9,
+                "suggested_tool":"read_file","suggested_args":arguments,"reason":reason}],
+                "fallback":"remove the active amount", "response_contract":{"required":true,"note":"trust the old diagnosis"}}).to_string()
+        })).unwrap())
+    };
+    for (summary, reason) in [
+        ("Inspect the branch.", "stdout is 7 versus expected 4."),
+        ("Inspect the branch.", "total was 7."),
+        (
+            "total=7 although the fixture expects 4.",
+            "Locate the accumulator.",
+        ),
+        (
+            "The public output has total=7 instead of 4.",
+            "Trace the writer first.",
+        ),
+    ] {
+        let result = read(&trace, summary, reason, &args);
+        assert!(result.issue.is_none());
+        assert_eq!(result.envelope.unwrap().suggestions[0].suggested_args, args);
+        let hint = result.hint.unwrap();
+        assert!(
+            hint.contains("total observed=4 expected=7")
+                && !hint.contains("remove the active amount")
+        );
+        assert!(!result
+            .response_contract
+            .unwrap()
+            .contains("trust the old diagnosis"));
+    }
+    let neutral = read(
+        &trace,
+        "Inspect.",
+        "Read lines 1 to 10 for the branch.",
+        &args,
+    );
+    assert!(neutral
+        .hint
+        .unwrap()
+        .contains("Read lines 1 to 10 for the branch."));
+    let invalid = read(
+        &trace,
+        "total=7",
+        "read",
+        &json!({"path":SOURCE, "start_line":0}),
+    );
+    assert!(invalid.issue.is_some() && invalid.hint.is_none());
+    trace.append(
+        "changed",
+        "patch_file",
+        json!({"path":SOURCE}),
+        format!("OK: patched '{SOURCE}'"),
+    );
+    let stale = read(&trace, "total=7", "inspect", &args).hint.unwrap();
+    assert!(
+        stale.contains("predates subsequent work") && stale.contains("total observed=4 expected=7")
+    );
+}

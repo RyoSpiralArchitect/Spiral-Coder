@@ -1589,6 +1589,14 @@ Execute this minimal action instead: {}",
             tool_dispatch::ToolFlow::Break => break,
             tool_dispatch::ToolFlow::Continue => {}
         }
+        if let Some(comparison) =
+            observer_handoff::after_output_comparison(&messages, tool_root_abs.as_deref(), &tc.id)
+        {
+            emit_telemetry_event(&tx, "observer_output_comparison", json!(&comparison)).await;
+            let _ = tx.send(StreamToken::Delta("\n[agent] Captured actual and expected output. Returning to Observer before the next edit.\n".into())).await;
+            observer_handoff = Some(crate::tui::coder_yield::CoderYieldReason::OutputComparison);
+            break;
+        }
     }
 
     Ok(run_closeout(Closeout {

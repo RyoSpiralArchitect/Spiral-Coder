@@ -307,6 +307,15 @@ Request context compression:
   A changed file, a potentially mutating command or another run of the
   original check retires the prediction basis. The Coder receives the
   prediction with the advice and the original check measures the outcome.
+  A newly executed numeric capture yields the coupled Coder slice to the
+  Observer before the next edit, using the existing request budget when
+  an Observer turn, a Coder work turn and a report can still fit. Historical
+  receipts on resume do not trigger another yield. The trace records
+  `observer_output_comparison` with the native comparison call ID and fields.
+  When read or search advice cites the measured numbers, the runtime renders
+  its rationale from the correlated stdout and assertion operands, labels
+  an older capture as historical, and preserves the requested tool and
+  arguments. The raw Observer reply remains available for inspection.
 - The target is soft: mandatory context can exceed it. `context_compaction`
   telemetry records version, role, before/after serialized message bytes,
   target bytes, compacted exchanges/messages, omitted historical entries and

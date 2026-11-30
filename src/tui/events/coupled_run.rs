@@ -366,6 +366,8 @@ async fn run_iteration(
                 .context("no completed Coder response")?;
             let reason = if blocked {
                 "blocked_terminal_diagnosis"
+            } else if app.coder_yield_reason == Some(super::super::coder_yield::CoderYieldReason::OutputComparison) {
+                "output_comparison"
             } else if app.coder_yield_reason
                 == Some(super::super::coder_yield::CoderYieldReason::DiagnosticFollowup)
             {

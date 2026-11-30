@@ -1,6 +1,6 @@
 use super::*;
 
-const SOURCE: &str = "src/value.py";
+pub(super) const SOURCE: &str = "src/value.py";
 
 fn add_source_contract(trace: &mut Trace, baseline_command: &str) {
     trace.messages[0]["content"] = json!(format!(
@@ -24,8 +24,7 @@ fn read_source(trace: &mut Trace, id: &str, args: Value) {
     trace.append(id, "read_file", args, output);
 }
 
-#[test]
-fn a_fresh_comparison_checks_the_observer_edit_before_handoff() {
+pub(super) fn fresh_output_trace() -> Trace {
     let mut trace = Trace::new();
     add_source_contract(&mut trace, CHECK);
     std::fs::write(
@@ -50,6 +49,13 @@ fn a_fresh_comparison_checks_the_observer_edit_before_handoff() {
     trace.append("cmp", "exec", args, body);
     let row = trace.messages.pop().unwrap();
     trace.messages.push(receipt.attach(row));
+    trace
+}
+
+#[test]
+fn a_fresh_comparison_checks_the_observer_edit_before_handoff() {
+    let mut trace = fresh_output_trace();
+    let root = trace.path.to_str().unwrap().to_owned();
     let evaluate = |trace: &Trace, suggestion: &Value| {
         crate::observer_action::evaluate(serde_json::from_value(json!({
             "packet":{"tool_root":root},"messages":trace.messages,"test_command":CHECK,
