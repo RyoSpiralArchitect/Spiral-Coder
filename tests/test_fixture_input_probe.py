@@ -29,13 +29,13 @@ class FixtureInputProbe(unittest.TestCase):
             (root / 'check_input.py').write_text(source)
             binary = root / 'target' / 'app'
             binary.parent.mkdir()
-            binary.write_text('#!' + sys.executable + '\nimport sys,json\nfrom pathlib import Path\n' + implementation)
+            binary.write_text('#!' + sys.executable + ' -BS\nimport sys,json\nfrom pathlib import Path\n' + implementation)
             binary.chmod(0o700)
             line = next(i for i, s in enumerate(source.splitlines(), 1) if 'self.assertEqual' in s)
-            run = subprocess.run([sys.executable, '-BS', str(HELPER), 'check_input.Sample.test_total',
+            run = subprocess.run([sys.executable, '-BS', '-c', HELPER.read_text(), 'check_input.Sample.test_total',
                                   str(line), 'sample=active', 'result', sha or hashlib.sha256(source.encode()).hexdigest(),
                                   'total=2'], cwd=root, env={**os.environ, 'DEMO_BIN':str(binary),
-                                  'CARGO_TARGET_DIR':str(binary.parent), 'PYTHONPATH':str(root)},
+                                  'CARGO_TARGET_DIR':str(binary.parent)},
                                  text=True, capture_output=True, check=False)
             self.assertEqual((root / 'check_input.py').read_text(), source)
             return run
