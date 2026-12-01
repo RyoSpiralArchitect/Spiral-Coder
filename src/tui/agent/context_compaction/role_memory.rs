@@ -11,6 +11,7 @@ pub(crate) mod failed_revision;
 pub(crate) mod fixture_measurement;
 pub(crate) mod input_probe;
 pub(crate) mod reread;
+mod source_branch;
 pub(crate) mod unchanged;
 
 struct Receipt<'a> {
@@ -374,6 +375,15 @@ pub(super) fn facts(messages: &[Value], root: Option<&str>) -> Option<Value> {
         facts.insert("fixture_measurement".into(), measurement);
     }
     if let Some(mut frame) = comparison(task, &results, root) {
+        if let Some(branch) = source_branch::project(
+            task,
+            &results,
+            root,
+            &frame,
+            facts.get("fixture_measurement"),
+        ) {
+            facts.insert("source_branch".into(), branch);
+        }
         if let Some(probe) = unchanged::project(task, &results, &frame) {
             frame.observation["unchanged_after_edit"] = json!(probe);
         }
@@ -392,6 +402,9 @@ pub(super) fn view(role: &str, facts: &Value) -> Value {
         "I am continuing the Observer role. I supplied the recorded Observer proposals. The Coder made the edits, replies and reports."
     };
     let mut history = json!({"perspective":perspective,"use":"Runtime-assembled role history. First person identifies a task role across calls. Compare prior claims with the tool observation and its source before choosing the next action. Agreement between roles can repeat an error. An edit records a change. Verify its correctness with a check. When reporting numbers, stdout is the observed operand and the other assertion operand supplies the expected value. If the comparison predates a change, report it as historical and give the latest check outcome separately.","receipts":facts});
+    if facts.get("source_branch").is_some() {
+        history["branch_guidance"] = json!(source_branch::GUIDANCE);
+    }
     if role == "Coder"
         && facts
             .pointer("/tool_observation/unchanged_after_edit")

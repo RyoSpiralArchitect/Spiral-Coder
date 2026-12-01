@@ -333,6 +333,10 @@ Request context compression:
   Older rows use their complete stdout when available. Both paths check the
   command and bound control values. A later edit, executed command or tool
   result with ambiguous attribution marks the measurement as historical.
+  The optional `directory_references` array samples up to four literal JSON
+  pointers in other fixture files whose values name a parent directory of
+  the varied input. Each entry names the file, pointer and directory observed
+  on the control.
   A directory entry added or removed by the control or variant makes the
   fixture experiment inconclusive. The ordinary exec freshness rules
   still apply to prior verification because the originating test may build code.
@@ -371,6 +375,13 @@ Request context compression:
   validator checks the observed value and that the prediction moves toward
   the target. A transition involving null requires the exact target value.
   Disposable numeric fixture probes still require integer fields throughout.
+  Both roles can also receive `receipts.source_branch` for a declared Rust
+  source file when a complete native read matches its current bytes. It pairs
+  the comparison and its input label with the local guard definition and the
+  two arms assigning a same-named field. Up to three assignments sharing
+  one guard are quoted with line numbers. A current registered fixture
+  observation can supply the control after its diagnostic exec. These are
+  source locations for a hypothesis. A post-edit check measures the effect.
   Identical search and replacement text cannot effect a change.
   A changed file, a potentially mutating command or another run of the
   original check retires the prediction basis. The Coder receives the

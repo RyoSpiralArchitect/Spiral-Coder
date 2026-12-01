@@ -38,6 +38,44 @@ pub(super) fn fresh_output_trace() -> Trace {
     trace
 }
 
+#[test]
+fn declared_branch_requires_a_matching_native_read_and_current_comparison() {
+    let mut t = fresh_output_trace();
+    let path = "src/value.rs";
+    t.messages[0]["content"] = json!(t.messages[0]["content"]
+        .as_str()
+        .unwrap()
+        .replace(SOURCE, path));
+    let code = "fn result(input: bool) {\n    let selected = input;\n    let total = if selected { 4 } else { 7 };\n}\n";
+    std::fs::write(t.path.join(path), code).unwrap();
+    let packet = |t: &Trace| {
+        let mut packet = json!({"tool_root":t.root()});
+        agent::context_compaction::role_memory::attach_observer(&mut packet, &t.messages);
+        packet
+            .pointer("/role_history/receipts/source_branch")
+            .cloned()
+    };
+    assert!(packet(&t).is_none());
+    read_source(&mut t, "branch-read", json!({"path":path}));
+    let branch = packet(&t).unwrap();
+    assert_eq!(branch["input"], "sample=active");
+    assert_eq!(branch["read_call_id"], "branch-read");
+    assert_eq!(branch["comparison_call_id"], "cmp");
+    assert_eq!(
+        branch["guard"]["definition"],
+        json!({"line":2,"text":"let selected = input;"})
+    );
+    assert_eq!(
+        branch["guard"]["assignments"][0],
+        json!({"field":"total","when_true":{"line":3,"text":"{ 4 }"},"when_false":{"line":3,"text":"{ 7 }"}})
+    );
+    std::fs::write(t.path.join(path), code.replace("= input", "= !input")).unwrap();
+    assert!(packet(&t).is_none());
+    std::fs::write(t.path.join(path), code).unwrap();
+    t.fail_with_clipping("next-failure", "0.04");
+    assert!(packet(&t).is_none());
+}
+
 pub(super) fn capture_output(trace: &mut Trace, id: &str, label: &str, actual: i64) {
     capture_operands(trace, id, label, &actual.to_string(), "7");
 }
