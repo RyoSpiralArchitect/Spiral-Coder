@@ -310,8 +310,11 @@ Request context compression:
 - For a fresh repeated difference, `task_obligations.input_probe` can offer
   a diagnostic exec check. It binds one unittest method, assertion line, input
   label, native test-source hash and observed integer values. Its two comparison
-  IDs and `source_edit_count` describe measurements around edits to the same
-  declared source file. Individual edit attribution requires a single edit. When the test
+  IDs bracket `source_edit_count` changes to one declared source file.
+  Additional writes to explicitly declared Markdown documentation are counted
+  in `documentation_edit_count`. All of these writes must precede the failed
+  recheck. The single-edit attribution in role history requires exactly one
+  source edit and zero documentation edits. When the test
   invoked a local build on a disposable directory containing an identifiable
   JSON record array, the check runs the same CLI twice on a separate copy at
   the same path. It verifies the original public output, removes the last
@@ -322,6 +325,12 @@ Request context compression:
   request to reread an edited file already read in full can carry this exec
   instead. The Coder retains its accept, defer and override choices. The
   original declared check remains the source of verification credit.
+  After a registered experiment succeeds at the workspace root, recovery keeps
+  the observed failure open for the next source read or edit. Both roles can
+  reconstruct `receipts.fixture_measurement` from the correlated native exec,
+  its bound control values and the measured stdout. A later edit or command
+  marks the measurement as historical. The ordinary exec freshness rules
+  still apply to prior verification because the originating test may build code.
 - When the comparison of decoded JSON stdout contains unambiguous paired
   integer fields, both roles see the public values and the comparison targets.
   A fresh comparison can ground an Observer source edit addressing one of

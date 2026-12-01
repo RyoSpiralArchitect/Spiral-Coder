@@ -98,6 +98,20 @@ fn stale_ambiguous_and_unattributed_work_cannot_explain_the_delta() {
 fn fixture_probe_trace(second_edit: Option<&str>) -> Trace {
     let mut t = Trace::new();
     super::source_repair::add_source_contract(&mut t, CHECK);
+    let request = t.messages[0]["content"].as_str().unwrap();
+    let (text, block) = request.split_once("<task_requirements>").unwrap();
+    let mut contract: Value =
+        serde_json::from_str(block.trim_end_matches("</task_requirements>").trim()).unwrap();
+    contract["requirements"][0]["artifacts"]
+        .as_array_mut()
+        .unwrap()
+        .extend([
+            json!({"path":"guide.md","kind":"documentation"}),
+            json!({"path":"contract.md","kind":"spec"}),
+        ]);
+    t.messages[0]["content"] = json!(format!(
+        "{text}<task_requirements>\n{contract}\n</task_requirements>"
+    ));
     let check = "self.assertEqual(expected(case), json.loads(result.stdout), context)\nwith tempfile.TemporaryDirectory() as root:\n    result = subprocess.run([binary, root], capture_output=True, text=True)\n";
     std::fs::write(t.path.join(FILE), check).unwrap();
     t.fail_with_clipping("failed", "0.01");
@@ -110,12 +124,21 @@ fn fixture_probe_trace(second_edit: Option<&str>) -> Trace {
         format!("OK: patched '{SOURCE}'"),
     );
     if let Some(path) = second_edit {
-        t.append(
-            "second-change",
-            "patch_file",
-            json!({"path":path,"search":"b","replace":"c"}),
-            format!("OK: patched '{path}'"),
-        );
+        if path.ends_with(".md") {
+            t.append(
+                "second-change",
+                "write_file",
+                json!({"path":path,"content":"guide"}),
+                format!("OK: wrote '{path}' (1 lines, 5 bytes)"),
+            );
+        } else {
+            t.append(
+                "second-change",
+                "patch_file",
+                json!({"path":path,"search":"b","replace":"c"}),
+                format!("OK: patched '{path}'"),
+            );
+        }
     }
     t.fail_with_clipping("recheck", "0.02");
     t.read("read-again");
@@ -207,4 +230,121 @@ fn split_edits_offer_an_experiment_without_single_edit_attribution_or_stale_read
     let r = advise(&other, other.root(), 0.95);
     assert!(r.packet.pointer("/task_obligations/input_probe").is_none());
     assert!(r.packet.pointer(PATH).is_none());
+}
+
+#[test]
+fn declared_guide_write_keeps_the_measured_experiment_and_its_exact_check_pending() {
+    let t = fixture_probe_trace(Some("guide.md"));
+    let r = advise(&t, t.root(), 0.95);
+    let probe = &r.packet["task_obligations"]["input_probe"];
+    assert_eq!(probe["source_edit_count"], 1);
+    assert_eq!(probe["documentation_edit_count"], 1);
+    assert_eq!(probe["previous_comparison_call_id"], "cmp");
+    assert_eq!(probe["comparison_call_id"], "after");
+    assert!(r.packet.pointer(PATH).is_none());
+    let obligations = agent::task_obligations::project_advisory(&t.messages, Some(CHECK), t.root());
+    assert!(obligations.pending_exact_checks.contains(&CHECK.to_owned()));
+    assert_eq!(
+        r.envelope.unwrap().suggestions[0].suggested_tool.as_deref(),
+        Some("exec")
+    );
+}
+
+#[test]
+fn other_artifacts_and_document_writes_after_the_recheck_do_not_offer_the_probe() {
+    for file in ["undeclared.md", "contract.md"] {
+        let t = fixture_probe_trace(Some(file));
+        assert!(advise(&t, t.root(), 0.95)
+            .packet
+            .pointer("/task_obligations/input_probe")
+            .is_none());
+    }
+    let mut t = fixture_probe_trace(Some("guide.md"));
+    let doc = t
+        .messages
+        .iter()
+        .position(|r| r["tool_call_id"] == "second-change")
+        .unwrap();
+    let exchange = t.messages.drain(doc - 1..=doc).collect::<Vec<_>>();
+    let after_check = t
+        .messages
+        .iter()
+        .position(|r| r["tool_call_id"] == "recheck")
+        .unwrap()
+        + 1;
+    t.messages.splice(after_check..after_check, exchange);
+    assert!(advise(&t, t.root(), 0.95)
+        .packet
+        .pointer("/task_obligations/input_probe")
+        .is_none());
+}
+
+#[test]
+fn only_a_matching_native_fixture_result_enters_role_history() {
+    use agent::context_compaction::role_memory::{fixture_measurement, input_probe};
+    let mut t = fixture_probe_trace(Some("guide.md"));
+    let root = t.path.to_str().unwrap().to_owned();
+    let probe = input_probe::project(&t.messages, Some(&root)).unwrap();
+    let call = ToolCallData {
+        id: "actual-probe".into(),
+        name: "exec".into(),
+        arguments: json!({"check_id":probe.check.id,"command":probe.check.command,"cwd":root})
+            .to_string(),
+        thought_signature: None,
+    };
+    let data = json!({"control":{"total":4},"variant":{"total":4},"file":"active.json","array":"rows","records_before":2,
+        "records_after":1,"removed_index":1,"other_changed_integers":[{"pointer":"/pending/count","control":2,"variant":1}],"additional_changes_clipped":false});
+    let stdout = format!("Fixture input probe: {data}");
+    assert!(
+        fixture_measurement::capture(&t.messages, &call, Some(&root), &root, &stdout).is_some()
+    );
+    let mut bad = data.clone();
+    bad["control"]["total"] = json!(7);
+    assert!(fixture_measurement::capture(
+        &t.messages,
+        &call,
+        Some(&root),
+        &root,
+        &format!("Fixture input probe: {bad}")
+    )
+    .is_none());
+    assert!(
+        fixture_measurement::capture(&t.messages, &call, Some(&root), "/other", &stdout).is_none()
+    );
+    let mut unrelated = call.clone();
+    unrelated.arguments =
+        json!({"command":format!("{} extra",probe.check.command),"cwd":root}).to_string();
+    assert!(
+        fixture_measurement::capture(&t.messages, &unrelated, Some(&root), &root, &stdout)
+            .is_none()
+    );
+    let output = agent::inject_cwd(
+        &agent::build_ok_tool_output(&stdout),
+        &format!("cwd: {root}"),
+        None,
+    );
+    t.messages
+        .push(json!({"role":"assistant","tool_calls":[call.to_json()]}));
+    t.messages.push(t.focus.tool_message(&call, output));
+    let field = "/role_history/receipts/fixture_measurement";
+    let response = advise(&t, t.root(), 0.9);
+    let actual = response.packet.pointer(field).unwrap();
+    assert_eq!(actual["comparison_call_id"], "after");
+    assert_eq!(actual["call_id"], "actual-probe");
+    assert_eq!(actual["control"], data["control"]);
+    assert_eq!(
+        actual["other_changed_integers"],
+        data["other_changed_integers"]
+    );
+    assert_eq!(actual["predates_later_work"], false);
+    t.append(
+        "new-edit",
+        "patch_file",
+        json!({"path":SOURCE}),
+        format!("OK: patched '{SOURCE}'"),
+    );
+    assert_eq!(
+        advise(&t, t.root(), 0.9).packet.pointer(field).unwrap()["predates_later_work"],
+        true
+    );
 }

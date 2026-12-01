@@ -10,9 +10,12 @@ use serde_json::Value;
 #[derive(Debug, Serialize)]
 pub(crate) struct InputProbe {
     pub(crate) check: Check,
-    comparison_call_id: String,
+    pub(super) comparison_call_id: String,
+    #[serde(skip)]
+    pub(super) control: std::collections::BTreeMap<String, i64>,
     previous_comparison_call_id: String,
     source_edit_count: usize,
+    documentation_edit_count: usize,
     pub(crate) input_label: String,
     #[serde(skip)]
     covered_source: Option<(String, usize)>,
@@ -52,7 +55,7 @@ pub(crate) fn project(messages: &[Value], root: Option<&str>) -> Option<InputPro
         .nth(1)?;
     let results = receipts(task);
     let frame = comparison(task, &results, Some(root))?;
-    let (change, source_edit_count) = unchanged::interval(task, &results, &frame)?;
+    let change = unchanged::interval(task, &results, &frame)?;
     let (path, line) = frame.assertion_site.as_ref()?;
     let obs = &frame.observation;
     let read = results
@@ -149,8 +152,14 @@ pub(crate) fn project(messages: &[Value], root: Option<&str>) -> Option<InputPro
     Some(InputProbe {
         check: Check { id, command },
         comparison_call_id: delta.call_id,
+        control: delta
+            .fields
+            .into_iter()
+            .map(|(k, v)| (k, v.observed))
+            .collect(),
         previous_comparison_call_id: change.previous_comparison_call_id.into(),
-        source_edit_count,
+        source_edit_count: change.source_edit_count,
+        documentation_edit_count: change.documentation_edit_count,
         input_label: label.into(),
         covered_source,
     })

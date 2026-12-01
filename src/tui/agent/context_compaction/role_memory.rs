@@ -7,6 +7,7 @@ use crate::streaming::ToolCallData;
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
 
+pub(crate) mod fixture_measurement;
 pub(crate) mod input_probe;
 pub(crate) mod reread;
 pub(crate) mod unchanged;
@@ -371,6 +372,9 @@ fn facts_at_root(messages: &[Value], root: Option<&str>) -> Option<Value> {
     }
     if let Some(review) = review_exchange(task, &results) {
         facts.insert("review_exchange".into(), review);
+    }
+    if let Some(measurement) = fixture_measurement::latest(task, &results, root) {
+        facts.insert("fixture_measurement".into(), measurement);
     }
     if let Some(mut frame) = comparison(task, &results, root) {
         if let Some(probe) = unchanged::project(task, &results, &frame) {

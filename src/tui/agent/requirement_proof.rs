@@ -60,6 +60,16 @@ impl Contract {
         })
     }
 
+    pub(super) fn declares_only_markdown_document(&self, path: &str) -> bool {
+        let mut declared = self
+            .requirements
+            .iter()
+            .flat_map(|r| &r.artifacts)
+            .filter(|a| a.path == path);
+        declared.next().is_some_and(Artifact::is_markdown_document)
+            && declared.all(Artifact::is_markdown_document)
+    }
+
     pub(super) fn names_artifact(&self, path: &str) -> bool {
         self.requirements
             .iter()

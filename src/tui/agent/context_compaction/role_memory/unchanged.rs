@@ -11,6 +11,10 @@ pub(super) struct EditBoundary<'a> {
     pub(super) previous_comparison_call_id: &'a str,
     pub(super) edit_call_id: &'a str,
     pub(super) path: String,
+    #[serde(skip)]
+    pub(super) source_edit_count: usize,
+    #[serde(skip)]
+    pub(super) documentation_edit_count: usize,
     recheck_call_id: &'a str,
     comparison_call_id: &'a str,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -44,8 +48,8 @@ pub(super) fn project<'a>(
     results: &'a [Receipt<'_>],
     frame: &Comparison,
 ) -> Option<EditBoundary<'a>> {
-    let (boundary, count) = interval(task, results, frame)?;
-    (count == 1).then_some(boundary)
+    let boundary = interval(task, results, frame)?;
+    (boundary.source_edit_count == 1 && boundary.documentation_edit_count == 0).then_some(boundary)
 }
 
 // The last edit is individually attributable only when the interval has one edit.
@@ -53,7 +57,7 @@ pub(super) fn interval<'a>(
     task: &[Value],
     results: &'a [Receipt<'_>],
     frame: &Comparison,
-) -> Option<(EditBoundary<'a>, usize)> {
+) -> Option<EditBoundary<'a>> {
     let delta = frame.current.as_ref()?;
     let obs = &frame.observation;
     let capture = obs["source_bound_operands"]["capture"].as_str()?;
@@ -85,20 +89,30 @@ pub(super) fn interval<'a>(
     let failure_id = obs["failure_call_id"].as_str()?;
     let recheck = between.iter().find(|r| r.call.id == failure_id)?;
     let mut edited = None;
-    let mut count = 0;
+    let contract =
+        crate::tui::agent::requirement_proof::parse(crate::task_origin::root_user_text(task))
+            .ok()??;
+    let mut source_edit_count = 0;
+    let mut documentation_edit_count = 0;
     for receipt in between {
         let output = receipt.row["content"].as_str()?;
         if file_edit_succeeded(&receipt.call.name, output) {
             let path = edit(receipt)?["path"].as_str()?.to_owned();
+            if receipt.index >= recheck.index {
+                return None;
+            }
+            if contract.declares_only_markdown_document(&path) {
+                documentation_edit_count += 1;
+                continue;
+            }
             if edited
                 .as_ref()
                 .is_some_and(|(_, prior_path)| prior_path != &path)
-                || receipt.index >= recheck.index
-                || !frame.declares_source(task, &path)
+                || !contract.has_source_for_baseline(&path, check)
             {
                 return None;
             }
-            count += 1;
+            source_edit_count += 1;
             edited = Some((receipt, path));
         } else if receipt.call.name == "exec" && exec_may_have_run(output) {
             let command = crate::tui::agent::parse_exec_command_from_args(&receipt.call.arguments)?;
@@ -121,17 +135,18 @@ pub(super) fn interval<'a>(
     {
         return None;
     }
-    Some((
-        EditBoundary {
-            previous_comparison_call_id: &results[old_idx].call.id,
-            edit_call_id: &edited.call.id,
-            path,
-            recheck_call_id: &recheck.call.id,
-            comparison_call_id: &new.call.id,
-            patch_excerpt: (count == 1).then(|| patch_excerpt(&edited.call)).flatten(),
-        },
-        count,
-    ))
+    Some(EditBoundary {
+        previous_comparison_call_id: &results[old_idx].call.id,
+        edit_call_id: &edited.call.id,
+        path,
+        recheck_call_id: &recheck.call.id,
+        comparison_call_id: &new.call.id,
+        source_edit_count,
+        documentation_edit_count,
+        patch_excerpt: (source_edit_count == 1 && documentation_edit_count == 0)
+            .then(|| patch_excerpt(&edited.call))
+            .flatten(),
+    })
 }
 
 pub(crate) fn forwarded_probe(messages: &[Value], root: Option<&str>) -> Option<String> {
