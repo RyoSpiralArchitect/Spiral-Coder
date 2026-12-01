@@ -119,6 +119,82 @@ fn clipped_prior_failure_and_later_numbers_keep_their_own_calls() {
 }
 
 #[test]
+fn a_fresh_failure_offers_a_comparison_before_undo_and_keeps_both_inputs_after_capture() {
+    let mut t = trace(true);
+    let revert = json!({"path":SOURCE,"search":NEW,"replace":OLD});
+    let response = |t: &Trace, args: &Value, confidence: f64| {
+        let raw = json!({"suggestions":[{"kind":"edit","confidence":confidence,
+            "reason":"Restore the previous branch.","suggested_tool":"patch_file","suggested_args":args}]}).to_string();
+        crate::observer_action::resolve_advice(&raw, &t.messages, Some(CHECK), t.root(), Some(12))
+    };
+    t.fail_with_clipping("new-failure", "0.02");
+    assert!(view(&t).unwrap().post_edit_comparison.is_none());
+    t.read("new-read");
+    let pending = view(&t).unwrap().post_edit_comparison.unwrap();
+    assert_eq!(pending.failure_call_id, "new-failure");
+    assert_eq!(pending.check_id, json!(t.view())["comparison_check_id"]);
+    let revision = view(&t).unwrap();
+    assert!(revision.covers_read(
+        &json!({"path":SOURCE,"start_line":1,"end_line":2}),
+        t.root()
+    ));
+    assert!(!revision.covers_read(&json!({"path":FILE}), t.root()));
+    assert!(!revision.covers_read(&json!({"path":SOURCE,"start_line":50}), t.root()));
+    let action = response(&t, &revert, 0.95);
+    assert!(action.issue.is_none(), "{:?}", action.issue);
+    let action = action.envelope.unwrap().suggestions.remove(0);
+    assert_eq!(action.suggested_args, json!({"check_id":pending.check_id}));
+    assert!(action.reason.contains("sample=active") && action.reason.contains("new-failure"));
+    assert_eq!(
+        response(&t, &revert, 0.5).envelope.unwrap().suggestions[0].suggested_args,
+        revert
+    );
+    let alternate = json!({"path":SOURCE,"search":NEW,"replace":"def total():\n    return 100\n"});
+    assert_eq!(
+        response(&t, &alternate, 0.95).envelope.unwrap().suggestions[0].suggested_args,
+        alternate
+    );
+
+    super::source_repair::capture_operands(&mut t, "new-compare", "sample=absent", "4", "None");
+    let revision = view(&t).unwrap();
+    assert!(revision.post_edit_comparison.is_none());
+    let receipts = json!(revision);
+    assert_eq!(receipts["failure"]["measurement"]["input"], "sample=active");
+    assert_eq!(receipts["later_measurement"]["input"], "sample=absent");
+    assert_eq!(
+        receipts["later_measurement"]["fields"]["total"],
+        json!({"observed":4,"target":null})
+    );
+    let note = revision.handoff("patch_file", &revert, t.root()).unwrap();
+    assert!(
+        note.contains("sample=active")
+            && note.contains("sample=absent measured total observed=4 expected=null")
+    );
+    assert!(
+        agent::context_compaction::role_memory::input_probe::project(&t.messages, t.root())
+            .is_none()
+    );
+}
+
+#[test]
+fn a_repeated_label_keeps_the_unchanged_difference_tied_to_both_receipts() {
+    let mut t = trace(true);
+    t.fail_with_clipping("new-failure", "0.02");
+    t.read("new-read");
+    capture_output(&mut t, "second-capture", "sample=active", 4);
+    let revision = view(&t).unwrap();
+    let note = revision
+        .handoff("read_file", &json!({"path":SOURCE}), t.root())
+        .unwrap();
+    assert!(
+        note.contains("prior-numbers")
+            && note.contains("second-capture")
+            && note.contains("same measured difference")
+    );
+    assert!(revision.post_edit_comparison.is_none());
+}
+
+#[test]
 fn ambiguous_reads_missing_correlations_and_passed_checks_retire_the_advice() {
     let mut t = trace(true);
     let clean = t.messages.clone();

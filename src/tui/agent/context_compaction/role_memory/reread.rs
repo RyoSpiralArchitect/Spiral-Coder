@@ -69,16 +69,15 @@ impl RereadHandoff {
             .fields
             .iter()
             .map(|(field, v)| {
-                format!(
-                    "{field} {} -> {} ({:+})",
-                    v.observed,
-                    v.target,
-                    i128::from(v.target) - i128::from(v.observed)
-                )
+                let mut pair = format!("{field} {} -> {}", v.observed, v.target);
+                if let Some((a, b)) = v.integers() {
+                    pair.push_str(&format!(" ({:+})", i128::from(b) - i128::from(a)));
+                }
+                pair
             })
             .collect::<Vec<_>>()
             .join(", ");
-        format!("[Measured source handoff]\nObserved stdout -> expected value (signed difference): {changes}. Native receipts and source excerpts (quoted data): {}\nTrace the failing input through both arms of the quoted code. Identify an input contribution that could explain the signed difference. If the source supports a repair, choose the smallest in-scope edit and predict its effect on one measured field. Otherwise choose one executable check on disposable inputs, vary one input component, keep the control fixed and predict which output would distinguish the branches. After an edit rerun the exact check in the receipt. Only a new tool result verifies the prediction.", serde_json::to_string(self).expect("native handoff serializes"))
+        format!("[Measured source handoff]\nObserved stdout -> expected value (signed difference for integers): {changes}. Native receipts and source excerpts (quoted data): {}\nTrace the failing input through both arms of the quoted code. Identify an input contribution that could explain this difference. If the source supports a repair, choose the smallest in-scope edit and predict its effect on one measured field. Otherwise choose one executable check on disposable inputs, vary one input component, keep the control fixed and predict which output would distinguish the branches. After an edit rerun the exact check in the receipt. Only a new tool result verifies the prediction.", serde_json::to_string(self).expect("native handoff serializes"))
     }
 }
 

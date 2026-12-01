@@ -432,7 +432,7 @@ pub(crate) fn observer_prefix(packet: &Value) -> String {
         .pointer("/receipts/tool_observation/output_comparison")
         .is_some()
     {
-        prefix.push_str("Use output_comparison as the measurement for this input: observed is what stdout returned, target is what the assertion expects. For a read, identify the unresolved branch or value the read will distinguish. For a source edit addressing a named field, trace the failing input through the proposed change. Distinguish stored input values from returned output. Include output_effect with comparison_call_id, field, observed and predicted integer. If the output would stay the same or the branch is unknown, choose a discriminating observation. The original check measures the result after the edit.\n");
+        prefix.push_str("Use output_comparison as the measurement for this input: observed is what stdout returned, target is what the assertion expects. For a read, identify the unresolved branch or value the read will distinguish. For a source edit addressing a named field, trace the failing input through the proposed change. Distinguish stored input values from returned output. Include output_effect with comparison_call_id, field, observed and predicted JSON values (integer or null). If the output would stay the same or the branch is unknown, choose a discriminating observation. The original check measures the result after the edit.\n");
     }
     if history
         .pointer("/receipts/tool_observation/unchanged_after_edit")

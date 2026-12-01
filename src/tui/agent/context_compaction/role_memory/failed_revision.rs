@@ -3,7 +3,8 @@ use super::{comparison, edit, fixture_measurement, receipts, Receipt};
 use crate::execution_evidence::{exec_cwd, exec_may_have_run, exec_outcome, file_edit_succeeded};
 use crate::tui::agent::{
     exec_may_mutate_for_evaluation, failure_diagnostics, parse_exec_command_from_args,
-    read_context::reconstruct_edit, requirement_proof, verification::hash_text,
+    read_context::reconstruct_edit, recovery_focus::DiagnosticFollowup, requirement_proof,
+    verification::hash_text,
 };
 use ring::digest::{digest, SHA256};
 use serde::Serialize;
@@ -23,8 +24,16 @@ pub(crate) struct FailedRevision {
     restored_by: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     later_measurement: Option<Measurement>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) post_edit_comparison: Option<PendingComparison>,
     #[serde(skip)]
     last_source: String,
+}
+
+#[derive(Debug, Serialize)]
+pub(crate) struct PendingComparison {
+    pub(crate) failure_call_id: String,
+    pub(crate) check_id: String,
 }
 
 #[derive(Debug, Serialize)]
@@ -164,6 +173,7 @@ pub(crate) fn project(
     messages: &[Value],
     root: Option<&str>,
     check: Option<&str>,
+    followup: Option<&DiagnosticFollowup>,
 ) -> Option<FailedRevision> {
     let (root, check) = (root?, check?);
     let task = crate::task_origin::current_task_messages(messages);
@@ -202,6 +212,8 @@ pub(crate) fn project(
             } else if cmd == check {
                 match exec_outcome(output) {
                     Some(false) if state.source.is_some() => {
+                        // A rerun can fail on a different input at the same assertion.
+                        state.failure.measurement = None;
                         state.failure.exact_failure_call_id = Some(r.call.id.clone());
                         state.failure.failing_test =
                             failure_diagnostics::retained_digest_lines(output)
@@ -263,24 +275,54 @@ pub(crate) fn project(
             .pop_back()
             .filter(|s| s.changed_by == last_edit)?,
     };
-    let later_measurement = previous
-        .failure
-        .measurement
-        .is_none()
-        .then_some(state.failure.measurement)
-        .flatten();
+    let later_measurement = state.failure.measurement;
+    let post_edit_comparison = followup
+        .filter(|f| {
+            restored.is_none()
+                && later_measurement.is_none()
+                && state.failure.exact_failure_call_id.as_ref() == Some(&f.latest_failure_call_id)
+        })
+        .and_then(|f| {
+            Some(PendingComparison {
+                failure_call_id: f.latest_failure_call_id.clone(),
+                check_id: f.comparison_check()?.id,
+            })
+        });
     Some(FailedRevision {
         path,
         check: check.into(),
         previous,
         restored_by: restored.map(|_| last_edit),
         later_measurement,
+        post_edit_comparison,
         last_source: current.body,
     })
 }
 
 impl FailedRevision {
-    pub(crate) const GUIDANCE: &str = "The prior_failed_revision records a file version and a failure observed with it. Before restoring the quoted code, identify a changed input or dependency, or test a different branch. A deliberate rollback is available. Use the original check to measure its effect.";
+    pub(crate) fn covers_read(&self, args: &Value, root: Option<&str>) -> bool {
+        let Some(root) = root else { return false };
+        let Ok(read) =
+            serde_json::from_value::<crate::file_tools::read_range::ReadRequest>(args.clone())
+        else {
+            return false;
+        };
+        let first = read.start_line.unwrap_or(1);
+        crate::task_scope::relative_path(&read.path, Some(root)).as_deref()
+            == Some(self.path.as_str())
+            && first > 0
+            && first <= self.last_source.lines().count()
+            && read.end_line.is_none_or(|last| last >= first)
+            && crate::file_tools::read_range::bounded_workspace_text(
+                std::path::Path::new(root),
+                &self.path,
+                self.last_source.len() as u64,
+            )
+            .as_deref()
+                == Some(self.last_source.as_str())
+    }
+
+    pub(crate) const GUIDANCE: &str = "The prior_failed_revision records a file version and its failure. A new failure at the same assertion can concern a different input. When post_edit_comparison is present, select its check_id with exec to identify the current input and operands before undoing the edit. Compare the two labelled observations and trace the relevant branch. A deliberate rollback is available. Use the original check to measure the repair.";
 
     pub(crate) fn handoff(&self, tool: &str, args: &Value, root: Option<&str>) -> Option<String> {
         let editing = matches!(tool, "patch_file" | "write_file" | "apply_diff");
@@ -338,13 +380,21 @@ impl FailedRevision {
                 m.input,
                 m.output.field_values()
             ));
-        } else if let Some(m) = &self.later_measurement {
+        }
+        if let Some(m) = &self.later_measurement {
             text.push_str(&format!(
                 " A separate later comparison {} for {} measured {}.",
                 m.output.call_id,
                 m.input,
                 m.output.field_values()
             ));
+            if let Some(earlier) = &p.failure.measurement {
+                if earlier.input != m.input {
+                    text.push_str(" The captures name different inputs. Trace the branch for the later input before undoing the edit.");
+                } else if earlier.output.fields == m.output.fields {
+                    text.push_str(" The same labelled input still has the same measured difference. Use the retained fixture evidence to distinguish another source for that output.");
+                }
+            }
         }
         text.push_str(
             " Identify a changed condition justifying a rollback or test a different branch.",

@@ -27,7 +27,7 @@ pub(super) fn issue(
         if identical {
             return Some("This patch has identical search and replacement text. Choose a changed edit or a diagnostic observation.".into());
         }
-        return action.output_effect.as_ref().map(|_| "This edit prediction has no current native numeric comparison in this workspace. Refresh the observation or re-evaluate the edit without citing the stale prediction.".into());
+        return action.output_effect.as_ref().map(|_| "This edit prediction has no current native output comparison in this workspace. Refresh the observation or re-evaluate the edit without citing the stale prediction.".into());
     };
     let source_read = args["search"].as_str().is_some_and(|search| {
         obligations
@@ -70,12 +70,10 @@ fn validate(
         && effect.is_some_and(|e| {
             e.comparison_call_id == comparison.call_id
                 && (!related || mentions(&e.field))
-                && comparison.fields.get(&e.field).is_some_and(|f| {
-                    e.observed == f.observed
-                        && e.predicted != f.observed
-                        && (f.observed.min(f.target)..=f.observed.max(f.target))
-                            .contains(&e.predicted)
-                })
+                && comparison
+                    .fields
+                    .get(&e.field)
+                    .is_some_and(|f| e.observed == f.observed && f.advances_to(e.predicted))
         })
     {
         return None;
@@ -112,8 +110,8 @@ mod tests {
             proposal.output_effect = Some(crate::tui::suggestion::OutputPrediction {
                 comparison_call_id: String::from(id),
                 field: String::from(field),
-                observed,
-                predicted,
+                observed: crate::tui::suggestion::OutputValue::Integer(observed),
+                predicted: crate::tui::suggestion::OutputValue::Integer(predicted),
             });
             validate(&proposal, &comparison, true, identical)
         };
@@ -138,8 +136,8 @@ mod tests {
         down.output_effect = Some(crate::tui::suggestion::OutputPrediction {
             comparison_call_id: "cmp".into(),
             field: "remaining".into(),
-            observed: 8,
-            predicted: 6,
+            observed: crate::tui::suggestion::OutputValue::Integer(8),
+            predicted: crate::tui::suggestion::OutputValue::Integer(6),
         });
         assert!(validate(&down, &comparison, true, false).is_none());
     }

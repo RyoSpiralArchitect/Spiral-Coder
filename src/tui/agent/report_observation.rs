@@ -1,5 +1,6 @@
 //! Project a blocked report from the author's prose and the native comparison at that turn.
 use super::context_compaction::{output_comparison::OutputComparison, role_memory};
+use crate::tui::suggestion::OutputValue;
 use serde::Serialize;
 use serde_json::Value;
 
@@ -43,7 +44,7 @@ impl ReportObservation {
             self.reports_fields(words)
                 && words.iter().all(|word| {
                     self.comparison.fields.contains_key(*word)
-                        || word.parse::<i64>().is_ok()
+                        || word.parse::<OutputValue>().is_ok()
                         || [
                             "the", "is", "was", "and", "but", "observed", "actual", "expected",
                             "expects", "returned", "returns", "stdout", "versus", "vs", "measured",
@@ -75,7 +76,7 @@ impl ReportObservation {
                     match code.split_once(['=', ':']) {
                         Some((key, value))
                             if self.comparison.fields.contains_key(key.trim())
-                                && value.trim().parse::<i64>().is_ok() =>
+                                && value.trim().parse::<OutputValue>().is_ok() =>
                         {
                             words.extend([key.trim(), value.trim()])
                         }
@@ -117,7 +118,7 @@ impl ReportObservation {
     }
 
     fn reports_fields(&self, words: &[&str]) -> bool {
-        let number = |word: &str| word.parse::<i64>().is_ok();
+        let scalar = |word: &str| word.parse::<OutputValue>().is_ok();
         let label = |word: &str| {
             [
                 "observed", "actual", "expected", "expects", "returned", "returns", "stdout",
@@ -134,10 +135,10 @@ impl ReportObservation {
                 return false;
             };
             let next = &words[i + 1..];
-            next.first().is_some_and(|w| number(w))
+            next.first().is_some_and(|w| scalar(w))
                 || (next.len() >= 2
                     && (label(next[0]) || ["is", "was", "equals"].contains(&next[0]))
-                    && number(next[1]))
+                    && scalar(next[1]))
                 || (words
                     .iter()
                     .any(|w| w.parse().ok() == Some(values.observed))

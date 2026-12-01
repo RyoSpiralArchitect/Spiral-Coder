@@ -109,10 +109,16 @@ pub(crate) fn project(messages: &[Value], root: Option<&str>) -> Option<InputPro
     {
         return None;
     }
-    let fields = delta
+    // The disposable experiment compares integer counters and requires an
+    // integer baseline for every selected field.
+    let control: std::collections::BTreeMap<_, _> = delta
         .fields
         .iter()
-        .map(|(k, v)| format!("{k}={}", v.observed))
+        .map(|(k, v)| Some((k.clone(), v.integers()?.0)))
+        .collect::<Option<_>>()?;
+    let fields = control
+        .iter()
+        .map(|(k, v)| format!("{k}={v}"))
         .collect::<Vec<_>>()
         .join(" ");
     let sha = digest(&SHA256, body.as_bytes())
@@ -152,11 +158,7 @@ pub(crate) fn project(messages: &[Value], root: Option<&str>) -> Option<InputPro
     Some(InputProbe {
         check: Check { id, command },
         comparison_call_id: delta.call_id,
-        control: delta
-            .fields
-            .into_iter()
-            .map(|(k, v)| (k, v.observed))
-            .collect(),
+        control,
         previous_comparison_call_id: change.previous_comparison_call_id.into(),
         source_edit_count: change.source_edit_count,
         documentation_edit_count: change.documentation_edit_count,

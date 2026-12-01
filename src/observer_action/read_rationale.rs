@@ -1,7 +1,7 @@
 //! Bind the explanation accompanying a read to the measured operands. A
 //! valid read can still run when the Observer's interpretation is unreliable.
 use crate::tui::agent::context_compaction::{output_comparison::OutputComparison, role_memory};
-use crate::tui::suggestion::{self, ObserverSuggestionEnvelope};
+use crate::tui::suggestion::{self, ObserverSuggestionEnvelope, OutputValue};
 use serde_json::Value;
 
 fn cites_output(text: &str, comparison: &OutputComparison) -> bool {
@@ -9,7 +9,7 @@ fn cites_output(text: &str, comparison: &OutputComparison) -> bool {
         .split(|c: char| !c.is_alphanumeric() && c != '_' && c != '-')
         .filter(|word| !word.is_empty())
         .collect();
-    let numbers: Vec<i64> = words.iter().filter_map(|w| w.parse().ok()).collect();
+    let numbers: Vec<OutputValue> = words.iter().filter_map(|w| w.parse().ok()).collect();
     if numbers.is_empty() {
         return false;
     }
@@ -23,13 +23,13 @@ fn cites_output(text: &str, comparison: &OutputComparison) -> bool {
     });
     let field_value = words
         .windows(2)
-        .any(|w| comparison.fields.contains_key(w[0]) && w[1].parse::<i64>().is_ok());
+        .any(|w| comparison.fields.contains_key(w[0]) && w[1].parse::<OutputValue>().is_ok());
     let stated_value = words.windows(3).any(|w| {
         comparison.fields.contains_key(w[0])
             && ["is", "was", "returned", "equals"]
                 .iter()
                 .any(|word| w[1].eq_ignore_ascii_case(word))
-            && w[2].parse::<i64>().is_ok()
+            && w[2].parse::<OutputValue>().is_ok()
     });
     field_value
         || stated_value
@@ -64,7 +64,10 @@ pub(super) fn ground(
         &env.quickest_check,
         &env.response_contract.note,
     ];
-    if !prose.iter().any(|s| s.bytes().any(|b| b.is_ascii_digit())) {
+    if !prose
+        .iter()
+        .any(|s| s.bytes().any(|b| b.is_ascii_digit()) || s.contains("null") || s.contains("None"))
+    {
         return false;
     }
     let Some((comparison, current)) = role_memory::measured_read_output(messages, root) else {

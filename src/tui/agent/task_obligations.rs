@@ -290,7 +290,7 @@ pub(crate) fn project_advisory(
         input_probe: if focus.observed() {
             super::context_compaction::role_memory::input_probe::project(messages, tool_root)
         } else { None },
-        prior_failed_revision: super::context_compaction::role_memory::failed_revision::project(messages, tool_root, focus.pending_check()),
+        prior_failed_revision: super::context_compaction::role_memory::failed_revision::project(messages, tool_root, focus.pending_check(), diagnostic_followup.as_ref()),
         required_exact_checks: required,
         pending_exact_checks: evidence.pending_exact_checks,
         final_answer: final_handoff::report_context(root, messages, test_cmd),

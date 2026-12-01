@@ -39,10 +39,20 @@ pub(super) fn fresh_output_trace() -> Trace {
 }
 
 pub(super) fn capture_output(trace: &mut Trace, id: &str, label: &str, actual: i64) {
+    capture_operands(trace, id, label, &actual.to_string(), "7");
+}
+
+pub(super) fn capture_operands(
+    trace: &mut Trace,
+    id: &str,
+    label: &str,
+    actual: &str,
+    target: &str,
+) {
     let followup = trace.view().unwrap();
     let args = json!(followup)["unittest_comparison"]["arguments"].clone();
     let root = trace.path.to_str().unwrap().to_owned();
-    let output = format!("Focused unittest: test_failure.Check.test_value tests: 1\nAssertion input label: {label}\nAssertion difference (- first operand, + second operand):\n-   'total': 7,\n+   'total': {actual},\n[end focused unittest comparison]");
+    let output = format!("Focused unittest: test_failure.Check.test_value tests: 1\nAssertion input label: {label}\nAssertion difference (- first operand, + second operand):\n-   'total': {target},\n+   'total': {actual},\n[end focused unittest comparison]");
     let receipt = followup
         .observed_comparison(args["command"].as_str().unwrap(), &root, &output)
         .unwrap();

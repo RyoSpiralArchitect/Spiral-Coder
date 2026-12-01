@@ -127,12 +127,40 @@ pub struct ObserverResponseContract {
     pub note: String,
 }
 
+/// Scalar operands retained from aligned JSON fields in a unittest assertion.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum OutputValue {
+    Integer(i64),
+    Null,
+}
+
+impl std::fmt::Display for OutputValue {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Integer(n) => n.fmt(f),
+            Self::Null => f.write_str("null"),
+        }
+    }
+}
+
+impl std::str::FromStr for OutputValue {
+    type Err = std::num::ParseIntError;
+
+    fn from_str(text: &str) -> Result<Self, Self::Err> {
+        match text {
+            "None" | "null" => Ok(Self::Null),
+            _ => text.parse().map(Self::Integer),
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct OutputPrediction {
     pub comparison_call_id: String,
     pub field: String,
-    pub observed: i64,
-    pub predicted: i64,
+    pub observed: OutputValue,
+    pub predicted: OutputValue,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

@@ -335,7 +335,7 @@ fn build_next_action_body(
         schema["properties"]["suggestions"]["items"]["properties"]["output_effect"] = json!({
             "type":"object","required":["comparison_call_id","field","observed","predicted"],
             "properties":{"comparison_call_id":{"type":"string"},"field":{"type":"string"},
-                          "observed":{"type":"integer"},"predicted":{"type":"integer"}}
+                          "observed":{"type":["integer","null"]},"predicted":{"type":["integer","null"]}}
         });
     }
     let mut view = agent::current_evidence::observer_prompt_packet(packet);
