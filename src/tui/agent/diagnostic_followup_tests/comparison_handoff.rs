@@ -317,6 +317,23 @@ fn blocked_report_keeps_the_action_and_grounds_its_labelled_numbers_on_resume() 
 }
 
 #[test]
+fn markdown_field_names_do_not_exempt_a_numeric_claim_from_grounding() {
+    let t = fresh_output_trace();
+    let report =
+        agent::report_observation::ReportObservation::from_messages(&t.messages, t.root()).unwrap();
+    let text = "Run `check expected total=9`. Actual `total`=7 versus expected `total`=4.";
+    assert_eq!(report.prose(text), "Run `check expected total=9`.");
+    assert_eq!(report.next_steps(text), "Run `check expected total=9`.");
+    assert!(report
+        .prose("Actual `total=7` versus expected `total=4`.")
+        .is_empty());
+    assert_eq!(
+        report.next_steps("`expected total=9`."),
+        "`expected total=9`."
+    );
+}
+
+#[test]
 fn measured_report_keeps_unrelated_blockers_and_retires_after_a_passing_check() {
     use agent::report_observation::ReportObservation;
     let mut trace = fresh_output_trace();

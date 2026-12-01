@@ -56,54 +56,63 @@ impl ReportObservation {
     }
 
     fn without_claims(&self, authored: &str, discard: impl Fn(&[&str]) -> bool) -> String {
-        let keep_part = |part: &str| {
-            // Quoted code can contain precisely the same words as a measurement.
-            if part.contains('`') {
-                return true;
-            }
-            let words: Vec<_> = part
-                .split(|c: char| !c.is_alphanumeric() && c != '_' && c != '-')
-                .filter(|word| !word.is_empty())
-                .collect();
-            !discard(&words)
-        };
-        let mut start = 0;
+        let separator = |c: char| !c.is_alphanumeric() && c != '_' && c != '-';
         let mut keep = String::new();
-        let mut removed = false;
-        let mut quoted = false;
-        for (i, ch) in authored.char_indices() {
-            let end = i + ch.len_utf8();
+        let mut words = Vec::new();
+        let mut start = 0;
+        let mut pos = 0;
+        while pos < authored.len() {
+            let tail = &authored[pos..];
+            let ch = tail.chars().next().unwrap();
             if ch == '`' {
-                quoted = !quoted;
-            }
-            if quoted
-                || (ch != '\n'
-                    && !(matches!(ch, '.' | '!' | '?' | ';')
-                        && authored[end..]
-                            .chars()
-                            .next()
-                            .is_none_or(char::is_whitespace)))
-            {
+                let width = tail.bytes().take_while(|&b| b == b'`').count();
+                let delimiter = &tail[..width];
+                pos += width;
+                if let Some((span, _)) = authored[pos..].split_once(delimiter) {
+                    // A command is one opaque token. An inline field name, number or
+                    // field=value still participates in the surrounding measurement.
+                    let code = span.trim();
+                    match code.split_once(['=', ':']) {
+                        Some((key, value))
+                            if self.comparison.fields.contains_key(key.trim())
+                                && value.trim().parse::<i64>().is_ok() =>
+                        {
+                            words.extend([key.trim(), value.trim()])
+                        }
+                        _ => words.push(code),
+                    }
+                    pos += span.len() + width;
+                }
                 continue;
             }
-            let part = &authored[start..end];
-            if keep_part(part) {
-                keep.push_str(part);
-            } else {
-                removed = true;
+            if !separator(ch) {
+                let end = tail.find(separator).unwrap_or(tail.len());
+                words.push(&tail[..end]);
+                pos += end;
+                continue;
             }
-            start = end;
+            pos += ch.len_utf8();
+            if ch == '\n'
+                || (matches!(ch, '.' | '!' | '?' | ';')
+                    && authored[pos..]
+                        .chars()
+                        .next()
+                        .is_none_or(char::is_whitespace))
+            {
+                if !discard(&words) {
+                    keep.push_str(&authored[start..pos]);
+                }
+                words.clear();
+                start = pos;
+            }
         }
-        let part = &authored[start..];
-        if keep_part(part) {
-            keep.push_str(part);
+        if !discard(&words) {
+            keep.push_str(&authored[start..]);
+        }
+        if keep.len() == authored.len() {
+            keep
         } else {
-            removed = true;
-        }
-        if removed {
             keep.trim().to_owned()
-        } else {
-            authored.to_owned()
         }
     }
 
