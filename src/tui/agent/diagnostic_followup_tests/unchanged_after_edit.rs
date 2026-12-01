@@ -95,8 +95,7 @@ fn stale_ambiguous_and_unattributed_work_cannot_explain_the_delta() {
     assert!(advise(&t, t.root(), 0.9).packet.pointer(PATH).is_none());
 }
 
-#[test]
-fn repeated_native_measurement_offers_only_its_fixture_command_and_keeps_original_proof_pending() {
+fn fixture_probe_trace(second_edit: Option<&str>) -> Trace {
     let mut t = Trace::new();
     super::source_repair::add_source_contract(&mut t, CHECK);
     let check = "self.assertEqual(expected(case), json.loads(result.stdout), context)\nwith tempfile.TemporaryDirectory() as root:\n    result = subprocess.run([binary, root], capture_output=True, text=True)\n";
@@ -110,6 +109,14 @@ fn repeated_native_measurement_offers_only_its_fixture_command_and_keeps_origina
         json!({"path":SOURCE,"search":"a","replace":"b"}),
         format!("OK: patched '{SOURCE}'"),
     );
+    if let Some(path) = second_edit {
+        t.append(
+            "second-change",
+            "patch_file",
+            json!({"path":path,"search":"b","replace":"c"}),
+            format!("OK: patched '{path}'"),
+        );
+    }
     t.fail_with_clipping("recheck", "0.02");
     t.read("read-again");
     std::fs::write(t.path.join(SOURCE), "b\n").unwrap();
@@ -117,6 +124,12 @@ fn repeated_native_measurement_offers_only_its_fixture_command_and_keeps_origina
     assert!(!failed);
     t.append("source-read", "read_file", json!({"path":SOURCE}), body);
     capture_output(&mut t, "after", "sample=active", 4);
+    t
+}
+
+#[test]
+fn repeated_native_measurement_offers_only_its_fixture_command_and_keeps_original_proof_pending() {
+    let mut t = fixture_probe_trace(None);
     let result = advise(&t, t.root(), 0.9);
     let v = &result.packet["task_obligations"]["input_probe"]["check"];
     let command = v["command"].as_str().unwrap();
@@ -166,4 +179,32 @@ fn repeated_native_measurement_offers_only_its_fixture_command_and_keeps_origina
     assert!(advise(&t, t.root(), 0.9).packet["task_obligations"]
         .get("input_probe")
         .is_none());
+}
+
+#[test]
+fn split_edits_offer_an_experiment_without_single_edit_attribution_or_stale_read_substitution() {
+    let t = fixture_probe_trace(Some(SOURCE));
+    let result = advise(&t, t.root(), 0.95);
+    assert!(result.packet.pointer(PATH).is_none());
+    let probe = &result.packet["task_obligations"]["input_probe"];
+    assert_eq!(probe["source_edit_count"], 2);
+    assert_eq!(probe["previous_comparison_call_id"], "cmp");
+    assert_eq!(probe["comparison_call_id"], "after");
+    assert_eq!(
+        result.envelope.unwrap().suggestions[0]
+            .suggested_tool
+            .as_deref(),
+        Some("exec")
+    );
+    std::fs::write(t.path.join(SOURCE), "externally updated").unwrap();
+    assert_eq!(
+        advise(&t, t.root(), 0.95).envelope.unwrap().suggestions[0]
+            .suggested_tool
+            .as_deref(),
+        Some("read_file")
+    );
+    let other = fixture_probe_trace(Some("other.py"));
+    let r = advise(&other, other.root(), 0.95);
+    assert!(r.packet.pointer("/task_obligations/input_probe").is_none());
+    assert!(r.packet.pointer(PATH).is_none());
 }

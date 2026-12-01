@@ -1,4 +1,4 @@
-//! Pair consecutive measurements of one labelled input across one scoped edit.
+//! Pair consecutive measurements of one labelled input across edits to one source.
 use super::{comparison, edit, receipts, Comparison, Receipt};
 use crate::execution_evidence::{exec_cwd, exec_may_have_run, exec_outcome, file_edit_succeeded};
 use serde::Serialize;
@@ -7,8 +7,8 @@ use serde_json::Value;
 pub(crate) const PROBE: &str = "On the next eligible work turn, use one executable test on a disposable copy of this input. Name two plausible sources for a measured field, vary one source while holding the other fixed, and predict what the public output would do under each explanation. Use the existing fixture and invocation when available. Run the original check after a repair.";
 
 #[derive(Serialize)]
-pub(super) struct UnchangedEdit<'a> {
-    previous_comparison_call_id: &'a str,
+pub(super) struct EditBoundary<'a> {
+    pub(super) previous_comparison_call_id: &'a str,
     pub(super) edit_call_id: &'a str,
     pub(super) path: String,
     recheck_call_id: &'a str,
@@ -43,7 +43,17 @@ pub(super) fn project<'a>(
     task: &[Value],
     results: &'a [Receipt<'_>],
     frame: &Comparison,
-) -> Option<UnchangedEdit<'a>> {
+) -> Option<EditBoundary<'a>> {
+    let (boundary, count) = interval(task, results, frame)?;
+    (count == 1).then_some(boundary)
+}
+
+// The last edit is individually attributable only when the interval has one edit.
+pub(super) fn interval<'a>(
+    task: &[Value],
+    results: &'a [Receipt<'_>],
+    frame: &Comparison,
+) -> Option<(EditBoundary<'a>, usize)> {
     let delta = frame.current.as_ref()?;
     let obs = &frame.observation;
     let capture = obs["source_bound_operands"]["capture"].as_str()?;
@@ -75,16 +85,20 @@ pub(super) fn project<'a>(
     let failure_id = obs["failure_call_id"].as_str()?;
     let recheck = between.iter().find(|r| r.call.id == failure_id)?;
     let mut edited = None;
+    let mut count = 0;
     for receipt in between {
         let output = receipt.row["content"].as_str()?;
         if file_edit_succeeded(&receipt.call.name, output) {
             let path = edit(receipt)?["path"].as_str()?.to_owned();
-            if edited.is_some()
+            if edited
+                .as_ref()
+                .is_some_and(|(_, prior_path)| prior_path != &path)
                 || receipt.index >= recheck.index
                 || !frame.declares_source(task, &path)
             {
                 return None;
             }
+            count += 1;
             edited = Some((receipt, path));
         } else if receipt.call.name == "exec" && exec_may_have_run(output) {
             let command = crate::tui::agent::parse_exec_command_from_args(&receipt.call.arguments)?;
@@ -107,14 +121,17 @@ pub(super) fn project<'a>(
     {
         return None;
     }
-    Some(UnchangedEdit {
-        previous_comparison_call_id: &results[old_idx].call.id,
-        edit_call_id: &edited.call.id,
-        path,
-        recheck_call_id: &recheck.call.id,
-        comparison_call_id: &new.call.id,
-        patch_excerpt: patch_excerpt(&edited.call),
-    })
+    Some((
+        EditBoundary {
+            previous_comparison_call_id: &results[old_idx].call.id,
+            edit_call_id: &edited.call.id,
+            path,
+            recheck_call_id: &recheck.call.id,
+            comparison_call_id: &new.call.id,
+            patch_excerpt: (count == 1).then(|| patch_excerpt(&edited.call)).flatten(),
+        },
+        count,
+    ))
 }
 
 pub(crate) fn forwarded_probe(messages: &[Value], root: Option<&str>) -> Option<String> {

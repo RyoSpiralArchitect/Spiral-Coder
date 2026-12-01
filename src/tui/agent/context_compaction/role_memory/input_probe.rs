@@ -11,6 +11,8 @@ use serde_json::Value;
 pub(crate) struct InputProbe {
     pub(crate) check: Check,
     comparison_call_id: String,
+    previous_comparison_call_id: String,
+    source_edit_count: usize,
     pub(crate) input_label: String,
     #[serde(skip)]
     covered_source: Option<(String, usize)>,
@@ -50,7 +52,7 @@ pub(crate) fn project(messages: &[Value], root: Option<&str>) -> Option<InputPro
         .nth(1)?;
     let results = receipts(task);
     let frame = comparison(task, &results, Some(root))?;
-    let change = unchanged::project(task, &results, &frame)?;
+    let (change, source_edit_count) = unchanged::interval(task, &results, &frame)?;
     let (path, line) = frame.assertion_site.as_ref()?;
     let obs = &frame.observation;
     let read = results
@@ -137,11 +139,18 @@ pub(crate) fn project(messages: &[Value], root: Option<&str>) -> Option<InputPro
             return None;
         }
         let body = fresh_full_body(&change.path, r.row["content"].as_str()?)?;
-        Some((change.path.clone(), body.lines().count()))
+        let current = crate::file_tools::read_range::bounded_workspace_text(
+            std::path::Path::new(root),
+            &change.path,
+            body.len() as u64,
+        )?;
+        (current == body).then(|| (change.path.clone(), body.lines().count()))
     });
     Some(InputProbe {
         check: Check { id, command },
         comparison_call_id: delta.call_id,
+        previous_comparison_call_id: change.previous_comparison_call_id.into(),
+        source_edit_count,
         input_label: label.into(),
         covered_source,
     })

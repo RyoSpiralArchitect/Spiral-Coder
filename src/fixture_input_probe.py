@@ -42,6 +42,31 @@ def measured(output, fields):
     return result
 
 
+def other_integer_changes(control, variant, fields):
+    """Report changed public values at the same JSON pointer on both sides."""
+    def compare_values(before, after, path=(), field=None):
+        if len(path) > 16:
+            return
+        if type(before) is int and type(after) is int:
+            if (before != after and field not in fields
+                    and max(before.bit_length(), after.bit_length()) <= 64):
+                pointer = '/' + '/'.join(key.replace('~', '~0').replace('/', '~1') for key in path)
+                if len(pointer) <= 240:
+                    yield {'pointer': pointer, 'control': before, 'variant': after}
+        elif isinstance(before, dict) and isinstance(after, dict):
+            for key in sorted(before.keys() & after.keys()):
+                yield from compare_values(before[key], after[key], (*path, key), key)
+        elif isinstance(before, list) and isinstance(after, list) and len(before) == len(after):
+            for i, (left, right) in enumerate(zip(before, after)):
+                yield from compare_values(left, right, (*path, str(i)))
+    changes = []
+    for item in compare_values(control, variant):
+        if len(changes) == 8:
+            return changes, True
+        changes.append(item)
+    return changes, False
+
+
 def inputs(root):
     files = {}
     size = count = 0
@@ -103,7 +128,7 @@ def compare(argv, root, original, fields, scratch, run):
             raise Unavailable('fixture command failed or exceeded output bound')
         return json.loads(call.stdout)
     control = invoke()
-    if control != original or inputs(copy) != copied:
+    if json.dumps(control, sort_keys=True) != json.dumps(original, sort_keys=True) or inputs(copy) != copied:
         raise Unavailable('unchanged input did not reproduce the original public output')
     count = len(document[key])
     document[key].pop()
@@ -114,9 +139,11 @@ def compare(argv, root, original, fields, scratch, run):
     variant = invoke()
     if inputs(copy) != changed:
         raise Unavailable('command modified the variant')
+    others, more = other_integer_changes(control, variant, fields)
     return {'file':relative.as_posix(), 'array':key, 'removed_index':count-1,
             'records_before':count, 'records_after':count-1,
-            'control':measured(control, fields), 'variant':measured(variant, fields)}
+            'control':measured(control, fields), 'variant':measured(variant, fields),
+            'other_changed_integers':others, 'additional_changes_clipped':more}
 
 
 def execute(method, line, label, local, source_hash, fields):

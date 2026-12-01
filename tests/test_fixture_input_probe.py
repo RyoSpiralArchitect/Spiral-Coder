@@ -50,6 +50,15 @@ class FixtureInputProbe(unittest.TestCase):
                 self.assertEqual((data['control'],data['variant']), ({'total':2}, {'total':expected}))
                 self.assertEqual((data['file'],data['array'],data['removed_index']), ('set.json','rows',1))
 
+    def test_changes_elsewhere_in_public_output_are_measured_at_an_exact_pointer(self):
+        r = self.invoke("count = len(json.loads((Path(sys.argv[1])/'set.json').read_text())['rows'])\n"
+                        "print(json.dumps({'total':2,'detail/~x':{'rows':count,'stable':8}}))")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        data = json.loads(r.stdout.split('Fixture input probe: ')[1])
+        self.assertEqual(data['control'], data['variant'])
+        self.assertEqual(data['other_changed_integers'], [{'pointer':'/detail~1~0x/rows','control':2,'variant':1}])
+        self.assertFalse(data['additional_changes_clipped'])
+
     def test_changed_source_ambiguous_inputs_and_wrong_control_are_inconclusive(self):
         for changes, reason in [
             ({'sha':'0'*64}, 'source changed'),

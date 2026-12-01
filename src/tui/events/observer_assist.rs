@@ -285,7 +285,7 @@ fn build_next_action_body(
     let reason_hint = if let (Some(id), Some(command)) =
         (probe["id"].as_str(), probe["command"].as_str())
     {
-        format!("{reason_hint}\nA previous edit left the same measured difference. For an eligible work turn, propose verify with exec for the one-record controlled experiment. Use check_id {id} alone if available, otherwise the exact command {command}. Predict which measured fields should change if rows are counted and which should stay fixed if copied from a stored total. Direct reads to any specific missing fact. After a repair run the original declared check.")
+        format!("{reason_hint}\nThe measurements before and after the scoped edits show the same difference. The observations do not identify the effect of any one edit inside that interval. For an eligible work turn, propose verify with exec for the one-record controlled experiment. Use check_id {id} alone if available, otherwise the exact command {command}. Predict which measured fields should change if rows are counted and which should stay fixed if copied from a stored total. Direct reads to any specific missing fact. After a repair run the original declared check.")
     } else {
         reason_hint.to_owned()
     };

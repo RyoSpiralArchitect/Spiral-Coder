@@ -309,11 +309,15 @@ Request context compression:
   authority or verification credit.
 - For a fresh repeated difference, `task_obligations.input_probe` can offer
   a diagnostic exec check. It binds one unittest method, assertion line, input
-  label, native test-source hash and observed integer values. When the test
+  label, native test-source hash and observed integer values. Its two comparison
+  IDs and `source_edit_count` describe measurements around edits to the same
+  declared source file. Individual edit attribution requires a single edit. When the test
   invoked a local build on a disposable directory containing an identifiable
   JSON record array, the check runs the same CLI twice on a separate copy at
   the same path. It verifies the original public output, removes the last
-  record and reports the two measured outputs. Ambiguous inputs, source drift
+  record and reports the two measured outputs. The receipt can include up to
+  eight other changed public integer values, with their JSON pointers and
+  before/after values, even if the failing totals stayed fixed. Ambiguous inputs, source drift
   and failed controls yield an inconclusive result. A high-confidence Observer
   request to reread an edited file already read in full can carry this exec
   instead. The Coder retains its accept, defer and override choices. The
