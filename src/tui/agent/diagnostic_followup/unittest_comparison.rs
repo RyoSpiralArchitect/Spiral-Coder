@@ -6,6 +6,7 @@ use std::path::Path;
 pub(super) enum Diagnosis {
     Comparison(UnittestComparison),
     Subtests(super::reported_subtests::ReportedSubtests),
+    ProcessRejection(super::process_rejection::ProcessRejection),
 }
 
 // The standard runner still executes the original method and keeps its exit
@@ -175,6 +176,7 @@ pub(super) fn project(
     failure_path: &str,
     output: &str,
     root: &Path,
+    read: Option<&str>,
 ) -> Option<Diagnosis> {
     let failures = failure_count(output)?;
     let words: Vec<_> = check.split_ascii_whitespace().collect();
@@ -201,6 +203,13 @@ pub(super) fn project(
         || failure_path != format!("{}.py", module.replace('.', "/"))
     {
         return None;
+    }
+    if failures == 1 {
+        if let Some(rejection) = read.and_then(|read| {
+            super::process_rejection::project(case, failure_path, output, root, read)
+        }) {
+            return Some(Diagnosis::ProcessRejection(rejection));
+        }
     }
     if let Some(subtests) =
         super::reported_subtests::ReportedSubtests::from_digest(output, case, failures)
@@ -336,9 +345,9 @@ mod tests {
     use super::*;
 
     fn project(check: &str, path: &str, output: &str, root: &Path) -> Option<UnittestComparison> {
-        match super::project(check, path, output, root)? {
+        match super::project(check, path, output, root, None)? {
             Diagnosis::Comparison(comparison) => Some(comparison),
-            Diagnosis::Subtests(_) => None,
+            Diagnosis::Subtests(_) | Diagnosis::ProcessRejection(_) => None,
         }
     }
 

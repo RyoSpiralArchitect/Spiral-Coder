@@ -5,6 +5,8 @@ use crate::file_tools::read_range;
 
 #[path = "diagnostic_followup/caller.rs"]
 mod caller;
+#[path = "diagnostic_followup/process_rejection.rs"]
+mod process_rejection;
 #[path = "diagnostic_followup/reported_subtests.rs"]
 mod reported_subtests;
 #[path = "diagnostic_followup/unittest_comparison.rs"]
@@ -35,6 +37,8 @@ pub(crate) struct DiagnosticFollowup {
     comparison_check_id: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     reported_subtests: Option<reported_subtests::ReportedSubtests>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    process_rejection: Option<process_rejection::ProcessRejection>,
     #[serde(skip_serializing_if = "Option::is_none")]
     unchanged_after_patch: Option<reported_subtests::UnchangedAfterPatch>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -181,12 +185,14 @@ impl DiagnosticFollowup {
     }
 
     pub(in crate::tui::agent) fn should_yield(&self) -> bool {
-        let first_actionable_failure =
-            if self.has_unittest_comparison() || self.has_reported_subtests() {
-                1
-            } else {
-                2
-            };
+        let first_actionable_failure = if self.has_unittest_comparison()
+            || self.has_reported_subtests()
+            || self.process_rejection.is_some()
+        {
+            1
+        } else {
+            2
+        };
         self.source_read_just_returned
             || (self.matching_failures == first_actionable_failure && self.first_read_just_returned)
     }
@@ -436,11 +442,22 @@ impl RecoveryFocus {
         }
         let cycle = cycle?;
         let read = cycle.first_read?;
-        let (unittest_comparison, reported_subtests) =
-            match unittest_comparison::project(&focus.check, &focus.path, &cycle.output, root) {
-                Some(unittest_comparison::Diagnosis::Comparison(probe)) => (Some(probe), None),
-                Some(unittest_comparison::Diagnosis::Subtests(cases)) => (None, Some(cases)),
-                None => (None, None),
+        let (unittest_comparison, reported_subtests, process_rejection) =
+            match unittest_comparison::project(
+                &focus.check,
+                &focus.path,
+                &cycle.output,
+                root,
+                Some(read.result),
+            ) {
+                Some(unittest_comparison::Diagnosis::Comparison(probe)) => {
+                    (Some(probe), None, None)
+                }
+                Some(unittest_comparison::Diagnosis::Subtests(cases)) => (None, Some(cases), None),
+                Some(unittest_comparison::Diagnosis::ProcessRejection(rejection)) => {
+                    (None, None, Some(rejection))
+                }
+                None => (None, None, None),
             };
         let unchanged_after_patch = reported_subtests.as_ref().and_then(|cases| {
             cases.unchanged_after_patch(
@@ -463,6 +480,7 @@ impl RecoveryFocus {
         if cycle.earlier_failure.is_none()
             && unittest_comparison.is_none()
             && reported_subtests.is_none()
+            && process_rejection.is_none()
             && source_repair.is_none()
         {
             return None;
@@ -489,6 +507,7 @@ impl RecoveryFocus {
             diagnostic: focus.diagnostic.clone(),
             unittest_comparison,
             reported_subtests,
+            process_rejection,
             unchanged_after_patch,
             source_repair,
             first_read_just_returned,

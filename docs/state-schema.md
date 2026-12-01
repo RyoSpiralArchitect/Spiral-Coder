@@ -367,6 +367,14 @@ Request context compression:
   identifies a recorded edit that already did so. A deliberate rollback uses
   the usual edit and verification path. Verification credit still comes from
   executing the original check.
+- A single unittest failure can also yield `diagnostic_followup.process_rejection`
+  after a complete native read of the failing method. It binds a retained
+  `0 == 0` failure to a subprocess call and a nonzero-exit assertion at the
+  traceback line. Both roles receive the bounded setup and any following
+  stream assertions. An earlier success assertion for the same local in the
+  method can supply its neighboring input cases. Only the failing return code
+  is an observation. The source excerpts describe what the check requires.
+  The original check stays pending after the edit.
 - When the comparison of decoded JSON stdout contains unambiguous paired
   integer or null fields, both roles see the public values and the comparison targets.
   A fresh comparison can ground an Observer source edit addressing one of
@@ -376,7 +384,9 @@ Request context compression:
   the target. A transition involving null requires the exact target value.
   Disposable numeric fixture probes still require integer fields throughout.
   Both roles can also receive `receipts.source_branch` for a declared Rust
-  source file when a complete native read matches its current bytes. It pairs
+  source file from a complete native read in the current task. A later edit
+  or potentially mutating command retires that read. The projection uses
+  the recorded bytes and can run without opening the workspace. It pairs
   the comparison and its input label with the local guard definition and the
   two arms assigning a same-named field. Up to three assignments sharing
   one guard are quoted with line numbers. A current registered fixture

@@ -69,9 +69,10 @@ fn declared_branch_requires_a_matching_native_read_and_current_comparison() {
         branch["guard"]["assignments"][0],
         json!({"field":"total","when_true":{"line":3,"text":"{ 4 }"},"when_false":{"line":3,"text":"{ 7 }"}})
     );
-    std::fs::write(t.path.join(path), code.replace("= input", "= !input")).unwrap();
-    assert!(packet(&t).is_none());
-    std::fs::write(t.path.join(path), code).unwrap();
+    // A packet can project the recorded source on another machine without opening its root.
+    std::fs::remove_file(t.path.join(path)).unwrap();
+    assert_eq!(packet(&t).as_ref(), Some(&branch));
+
     t.fail_with_clipping("next-failure", "0.04");
     assert!(packet(&t).is_none());
 }

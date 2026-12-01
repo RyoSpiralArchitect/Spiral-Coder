@@ -1,12 +1,11 @@
 //! Quote a conditional assigning a measured field from a verified native source read.
 //! The input label identifies the comparison. Only a new execution can identify its effect.
 use super::{Comparison, OutputComparison, Receipt};
-use crate::file_tools::read_range::{bounded_workspace_text, fresh_full_body};
+use crate::file_tools::read_range::fresh_full_body;
 use proc_macro2::Span;
 use serde::Serialize;
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, BTreeSet};
-use std::path::Path;
 use syn::{
     visit::{self, Visit},
     Block, Expr, Local, Pat, Stmt,
@@ -207,12 +206,24 @@ pub(super) fn project(
         super::requirement_proof::parse(crate::task_origin::root_user_text(task)).ok()??;
     let check = obs["check"].as_str()?;
     let mut seen = BTreeSet::new();
-    for receipt in results
-        .iter()
-        .rev()
-        .take(96)
-        .filter(|r| r.call.name == "read_file")
-    {
+    for receipt in results.iter().rev().take(96) {
+        let output = receipt.row["content"].as_str().unwrap_or_default();
+        let registered = receipt.call.id == comparison.call_id
+            || fixture.is_some_and(|f| f["call_id"] == receipt.call.id);
+        if super::file_edit_succeeded(&receipt.call.name, output)
+            || (receipt.call.name == "exec"
+                && !registered
+                && crate::execution_evidence::exec_may_have_run(output)
+                && crate::tui::agent::parse_exec_command_from_args(&receipt.call.arguments)
+                    .is_none_or(|cmd| {
+                        crate::tui::agent::exec_may_mutate_for_evaluation(&cmd, Some(check))
+                    }))
+        {
+            break;
+        }
+        if receipt.call.name != "read_file" {
+            continue;
+        }
         let Ok(args) = serde_json::from_str::<Value>(&receipt.call.arguments) else {
             continue;
         };
@@ -231,10 +242,7 @@ pub(super) fn project(
         else {
             continue;
         };
-        if !seen.insert(path.clone())
-            || bounded_workspace_text(Path::new(root), &path, body.len() as u64).as_deref()
-                != Some(body)
-        {
+        if !seen.insert(path.clone()) {
             continue;
         }
         if let Some(guard) = select(body, comparison) {
