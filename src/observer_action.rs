@@ -148,6 +148,27 @@ pub(crate) fn resolve_advice(
             let grounded = read_rationale::ground(env, messages, tool_root);
             issue =
                 search_read::resolve(env, messages, test_command, tool_root, remaining, grounded);
+            if issue.is_none()
+                && suggestion::primary_suggestion(env).is_some_and(|s| {
+                    s.confidence >= 0.75
+                        && matches!(
+                            s.suggested_tool.as_deref(),
+                            Some("read_file" | "search_files" | "glob" | "list_dir" | "exec")
+                        )
+                })
+            {
+                if let Some(probe) =
+                    agent::context_compaction::role_memory::unchanged::forwarded_probe(
+                        messages, tool_root,
+                    )
+                {
+                    let reason = &mut env.suggestions[0].reason;
+                    if !reason.is_empty() {
+                        reason.push(' ');
+                    }
+                    reason.push_str(&probe);
+                }
+            }
         }
     }
     ResolvedAdvice {

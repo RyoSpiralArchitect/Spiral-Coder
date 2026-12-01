@@ -8,6 +8,7 @@ use serde_json::{json, Value};
 use std::collections::BTreeMap;
 
 pub(crate) mod reread;
+pub(crate) mod unchanged;
 
 struct Receipt<'a> {
     call: ToolCallData,
@@ -78,7 +79,12 @@ fn edit(receipt: &Receipt<'_>) -> Option<Value> {
     Some(json!({"path":path, "tool":call.name, "call_id":call.id}))
 }
 
-fn assertion_at_failure<'a>(output: &str, path: &str, cwd: &str, body: &'a str) -> Option<&'a str> {
+fn assertion_at_failure<'a>(
+    output: &str,
+    path: &str,
+    cwd: &str,
+    body: &'a str,
+) -> Option<(&'a str, Option<usize>)> {
     let file = std::path::Path::new(cwd).join(path);
     let absolute = format!("File \"{}\", line ", file.to_str()?);
     let relative = format!("File \"{path}\", line ");
@@ -90,19 +96,28 @@ fn assertion_at_failure<'a>(output: &str, path: &str, cwd: &str, body: &'a str) 
                 .strip_prefix(&absolute)
                 .or_else(|| line.strip_prefix(&relative))?
                 .split_once(',')?;
-            let source = body
-                .lines()
-                .nth(n.parse::<usize>().ok()?.checked_sub(1)?)?
-                .trim();
-            (source.contains("assertEqual(") && source.len() <= 320).then_some(source)
+            let line_number = n.parse::<usize>().ok()?;
+            let source = body.lines().nth(line_number.checked_sub(1)?)?.trim();
+            (source.contains("assertEqual(") && source.len() <= 320)
+                .then_some((source, line_number))
         });
-    let first = sites.next()?;
-    sites.all(|other| other == first).then_some(first)
+    let (assertion, first_line) = sites.next()?;
+    let mut unique_line = Some(first_line);
+    for (other, line) in sites {
+        if other != assertion {
+            return None;
+        }
+        if line != first_line {
+            unique_line = None;
+        }
+    }
+    Some((assertion, unique_line))
 }
 
 struct Comparison {
     observation: Value,
     current: Option<OutputComparison>,
+    assertion_site: Option<(String, usize)>,
 }
 
 fn comparison(task: &[Value], results: &[Receipt<'_>], root: Option<&str>) -> Option<Comparison> {
@@ -172,7 +187,8 @@ fn comparison(task: &[Value], results: &[Receipt<'_>], root: Option<&str>) -> Op
                 == Some(source.failure_path.as_str())
         });
     let mut current = None;
-    if let Some(assertion) = read.row["content"]
+    let mut assertion_site = None;
+    if let Some((assertion, line)) = read.row["content"]
         .as_str()
         .filter(|_| read.index > original.index && !source_changed)
         .and_then(|out| crate::file_tools::read_range::fresh_full_body(&source.failure_path, out))
@@ -185,6 +201,7 @@ fn comparison(task: &[Value], results: &[Receipt<'_>], root: Option<&str>) -> Op
             )
         })
     {
+        assertion_site = line.map(|n| (source.failure_path.clone(), n));
         observation["assertion_from_source"] = json!(assertion);
         if let Some(binding) = super::operand_binding::bind(assertion, frame) {
             observation.as_object_mut()?.remove("frame");
@@ -213,6 +230,7 @@ fn comparison(task: &[Value], results: &[Receipt<'_>], root: Option<&str>) -> Op
     Some(Comparison {
         observation,
         current,
+        assertion_site,
     })
 }
 
@@ -327,6 +345,10 @@ fn coder_report(task: &[Value], results: &[Receipt<'_>]) -> Option<Value> {
 }
 
 pub(super) fn facts(messages: &[Value]) -> Option<Value> {
+    facts_at_root(messages, None)
+}
+
+fn facts_at_root(messages: &[Value], root: Option<&str>) -> Option<Value> {
     let task = crate::task_origin::current_task_messages(messages);
     if !task
         .first()
@@ -349,7 +371,10 @@ pub(super) fn facts(messages: &[Value]) -> Option<Value> {
     if let Some(review) = review_exchange(task, &results) {
         facts.insert("review_exchange".into(), review);
     }
-    if let Some(mut frame) = comparison(task, &results, None) {
+    if let Some(mut frame) = comparison(task, &results, root) {
+        if let Some(probe) = unchanged::project(task, &results, &frame) {
+            frame.observation["unchanged_after_edit"] = json!(probe);
+        }
         if let Some(changes) = frame.current {
             frame.observation["output_comparison"] = json!(changes);
         }
@@ -364,7 +389,15 @@ pub(super) fn view(role: &str, facts: &Value) -> Value {
     } else {
         "I am continuing the Observer role. I supplied the recorded Observer proposals. The Coder made the edits, replies and reports."
     };
-    json!({"perspective":perspective,"use":"Runtime-assembled role history. First person identifies a task role across calls. Compare prior claims with the tool observation and its source before choosing the next action. Agreement between roles can repeat an error. An edit records a change. Verify its correctness with a check. When reporting numbers, stdout is the observed operand and the other assertion operand supplies the expected value. If the comparison predates a change, report it as historical and give the latest check outcome separately.","receipts":facts})
+    let mut history = json!({"perspective":perspective,"use":"Runtime-assembled role history. First person identifies a task role across calls. Compare prior claims with the tool observation and its source before choosing the next action. Agreement between roles can repeat an error. An edit records a change. Verify its correctness with a check. When reporting numbers, stdout is the observed operand and the other assertion operand supplies the expected value. If the comparison predates a change, report it as historical and give the latest check outcome separately.","receipts":facts});
+    if role == "Coder"
+        && facts
+            .pointer("/tool_observation/unchanged_after_edit")
+            .is_some()
+    {
+        history["input_probe"] = json!(unchanged::PROBE);
+    }
+    history
 }
 
 pub(crate) fn attach_observer(packet: &mut Value, messages: &[Value]) {
@@ -383,7 +416,7 @@ pub(crate) fn attach_observer(packet: &mut Value, messages: &[Value]) {
     {
         return;
     }
-    if let Some(facts) = facts(task) {
+    if let Some(facts) = facts_at_root(task, fields.get("tool_root").and_then(Value::as_str)) {
         fields.insert("role_history".into(), view("Observer", &facts));
     }
 }
@@ -398,6 +431,13 @@ pub(crate) fn observer_prefix(packet: &Value) -> String {
         .is_some()
     {
         prefix.push_str("Use output_comparison as the measurement for this input: observed is what stdout returned, target is what the assertion expects. For a read, identify the unresolved branch or value the read will distinguish. For a source edit addressing a named field, trace the failing input through the proposed change. Distinguish stored input values from returned output. Include output_effect with comparison_call_id, field, observed and predicted integer. If the output would stay the same or the branch is unknown, choose a discriminating observation. The original check measures the result after the edit.\n");
+    }
+    if history
+        .pointer("/receipts/tool_observation/unchanged_after_edit")
+        .is_some()
+    {
+        prefix.push_str(unchanged::PROBE);
+        prefix.push('\n');
     }
     prefix
 }

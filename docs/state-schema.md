@@ -297,6 +297,16 @@ Request context compression:
   Other forms retain the signed frame. A later successful run of the same
   check in the same directory retires that comparison. The native transcript
   and completion checks keep their original inputs.
+- A fresh comparison of decoded JSON stdout can record `unchanged_after_edit`
+  for a labelled input with unambiguous differing integer fields.
+  It links a pair of consecutive source-bound comparisons of the same labelled
+  input to one declared source edit and its subsequent failed baseline check.
+  Both captures must agree on the assertion site, command, working directory and
+  all differing field values. The role history cites the native call IDs and
+  can quote a short excerpt from the patch. The Observer can ask the Coder
+  to vary one input on a disposable copy and predict which output would
+  distinguish competing explanations. A saved projection grants no execution
+  authority or verification credit.
 - When the comparison of decoded JSON stdout contains unambiguous paired
   integer fields, both roles see the public values and the comparison targets.
   A fresh comparison can ground an Observer source edit addressing one of

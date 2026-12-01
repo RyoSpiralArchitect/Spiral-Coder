@@ -34,22 +34,26 @@ pub(super) fn fresh_output_trace() -> Trace {
     .unwrap();
     trace.fail_with_clipping("failed", "0.01");
     trace.read("test-read");
+    capture_output(&mut trace, "cmp", "sample=active", 4);
+    trace
+}
+
+pub(super) fn capture_output(trace: &mut Trace, id: &str, label: &str, actual: i64) {
     let followup = trace.view().unwrap();
     let args = json!(followup)["unittest_comparison"]["arguments"].clone();
     let root = trace.path.to_str().unwrap().to_owned();
-    let output = "Focused unittest: test_failure.Check.test_value tests: 1\nAssertion input label: sample=active\nAssertion difference (- first operand, + second operand):\n-   'total': 7,\n+   'total': 4,\n[end focused unittest comparison]";
+    let output = format!("Focused unittest: test_failure.Check.test_value tests: 1\nAssertion input label: {label}\nAssertion difference (- first operand, + second operand):\n-   'total': 7,\n+   'total': {actual},\n[end focused unittest comparison]");
     let receipt = followup
-        .observed_comparison(args["command"].as_str().unwrap(), &root, output)
+        .observed_comparison(args["command"].as_str().unwrap(), &root, &output)
         .unwrap();
     let body = agent::inject_cwd(
-        &agent::build_failed_tool_output(output, "", 1),
+        &agent::build_failed_tool_output(&output, "", 1),
         &format!("cwd: {root}"),
         None,
     );
-    trace.append("cmp", "exec", args, body);
+    trace.append(id, "exec", args, body);
     let row = trace.messages.pop().unwrap();
     trace.messages.push(receipt.attach(row));
-    trace
 }
 
 #[test]
