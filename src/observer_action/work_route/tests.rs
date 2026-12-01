@@ -240,7 +240,7 @@ fn optional_route_reaches_coder_only_with_the_validated_confident_advice() {
         serde_json::to_value(task_obligations::project(&restored, None)).unwrap(),
         before
     );
-    let (wire, metrics) = crate::tui::agent::context_compaction::coder(&restored, None);
+    let (wire, metrics) = crate::tui::agent::context_compaction::coder(&restored, None, None);
     assert!(metrics.compacted_exchanges > 0);
     assert!(wire.iter().any(|m| m["content"] == hint));
 }

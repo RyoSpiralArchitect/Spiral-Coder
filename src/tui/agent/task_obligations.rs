@@ -255,9 +255,11 @@ pub(crate) fn project_advisory(
             .map(|a| {
                 let native = messages.iter().rposition(|m| m["role"] == "tool" && m["tool_call_id"] == a.call_id && m["content"] == "OK: blocked");
                 let measured = native.and_then(|i| super::report_observation::ReportObservation::from_messages(&messages[..i], tool_root));
-                let excerpt = |key: &str, n: usize| a.arguments[key].as_str().map(|raw| measured.as_ref()
-                    .map_or_else(|| raw.to_owned(), |m| m.prose(raw)).chars().take(n).collect::<String>());
-                let mut report = serde_json::json!({"call_id":a.call_id, "summary":excerpt("summary",600), "next_steps":excerpt("next_steps",800)});
+                let summary = a.arguments["summary"].as_str().map(|s| measured.as_ref()
+                    .map_or_else(|| s.to_owned(), |m| m.prose(s)).chars().take(600).collect::<String>());
+                let next_steps = a.arguments["next_steps"].as_str().map(|s| measured.as_ref()
+                    .map_or_else(|| s.to_owned(), |m| m.next_steps(s)).chars().take(800).collect::<String>());
+                let mut report = serde_json::json!({"call_id":a.call_id, "summary":summary, "next_steps":next_steps});
                 if let Some(observation) = measured {
                     report["measured_output"] = serde_json::json!(observation);
                 }

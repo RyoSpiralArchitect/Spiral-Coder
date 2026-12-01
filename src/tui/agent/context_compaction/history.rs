@@ -130,6 +130,7 @@ impl Digest {
 pub(super) fn project(
     messages: &[Value],
     test_cmd: Option<&str>,
+    tool_root: Option<&str>,
     metrics: &mut Metrics,
     include_role_history: bool,
 ) -> Vec<Value> {
@@ -292,7 +293,7 @@ pub(super) fn project(
         }
         if Some(i) == current_first {
             let role_history = include_role_history
-                .then(|| super::role_memory::facts(messages))
+                .then(|| super::role_memory::facts(messages, tool_root))
                 .flatten()
                 .map(|facts| super::role_memory::view("Coder", &facts));
             out.push(current.render("Compressed historical exchanges, not current file contents, executable arguments, approval or proof. Native history is retained. Use current task obligations, pending recovery, the admitted plan and recent unabridged exchanges for the next action. Reread a file when fresh content is needed. Success here describes the recorded tool status, not task completion.", role_history));

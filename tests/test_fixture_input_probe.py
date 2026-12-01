@@ -59,6 +59,19 @@ class FixtureInputProbe(unittest.TestCase):
         self.assertEqual(data['other_changed_integers'], [{'pointer':'/detail~1~0x/rows','control':2,'variant':1}])
         self.assertFalse(data['additional_changes_clipped'])
 
+    def test_directory_changes_make_the_control_or_variant_inconclusive(self):
+        source = SOURCE.replace("            result =", "            (root / 'empty.json').mkdir()\n            result =")
+        for count, modify, why in [(2, "(root/'marker').mkdir()", 'unchanged input'),
+                                   (1, "(root/'empty.json').rmdir()", 'modified the variant')]:
+            with self.subTest(count=count):
+                body = ("root = Path(sys.argv[1])\n"
+                        "rows = json.loads((root / 'set.json').read_text())['rows']\n"
+                        f"if root.name == 'input' and len(rows) == {count}: {modify}\n"
+                        "print(json.dumps({'total':2}))")
+                run = self.invoke(body, source=source)
+                self.assertNotEqual(run.returncode, 0)
+                self.assertIn(why, run.stdout)
+
     def test_changed_source_ambiguous_inputs_and_wrong_control_are_inconclusive(self):
         for changes, reason in [
             ({'sha':'0'*64}, 'source changed'),

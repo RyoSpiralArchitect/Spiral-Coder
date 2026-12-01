@@ -22,14 +22,14 @@ fn role_history_requires_unique_native_changed_path_receipts() {
     change(&mut h, "dup-row", "a.rs", "OK: patched 'a.rs'");
     h.push(h.last().unwrap().clone());
     h.push(json!({"role":"tool","tool_call_id":"orphan","content":"OK: patched 'a.rs'"}));
-    assert!(role_memory::facts(&h).is_none());
+    assert!(role_memory::facts(&h, None).is_none());
     change(
         &mut h,
         "actual",
         "a.rs",
         "OK: patched 'a.rs' (approved edit)\n[auto-test] FAILED",
     );
-    let facts = role_memory::facts(&h).unwrap();
+    let facts = role_memory::facts(&h, None).unwrap();
     assert_eq!(
         facts,
         json!({"coder_edit":{"tool":"patch_file","call_id":"actual","path":"a.rs"}})
@@ -39,7 +39,7 @@ fn role_history_requires_unique_native_changed_path_receipts() {
         .unwrap()
         .contains("Observer"));
     h.push(json!({"role":"user","origin":"user","content":"A different task"}));
-    assert!(role_memory::facts(&h).is_none());
+    assert!(role_memory::facts(&h, None).is_none());
 }
 
 #[test]
@@ -50,20 +50,20 @@ fn offer_decision_and_landed_edit_remain_distinct_after_resume() {
         "recovery_focus":{"test_review_offer":{"path":"a.rs","reviewed_edit_call_id":"original","reason":"Exercise an empty list."}}});
     h.push(offer.clone());
     h.push(json!({"role":"assistant","content":"I wrote the test."}));
-    assert!(role_memory::facts(&h)
+    assert!(role_memory::facts(&h, None)
         .unwrap()
         .get("review_exchange")
         .is_none());
     h.push(json!({"role":"assistant","content":"decision: accept"}));
     change(&mut h, "other", "b.rs", "OK: patched 'b.rs'");
-    let before = role_memory::facts(&h).unwrap();
+    let before = role_memory::facts(&h, None).unwrap();
     assert_eq!(before["review_exchange"]["coder_reply"], "accept");
     assert!(before["review_exchange"]
         .get("later_coder_edit_call_id")
         .is_none());
     change(&mut h, "after", "a.rs", "OK: patched 'a.rs'");
     let restored: Vec<Value> = serde_json::from_slice(&serde_json::to_vec(&h).unwrap()).unwrap();
-    let facts = role_memory::facts(&restored).unwrap();
+    let facts = role_memory::facts(&restored, None).unwrap();
     assert_eq!(
         facts["review_exchange"]["later_coder_edit_call_id"],
         "after"
@@ -74,7 +74,7 @@ fn offer_decision_and_landed_edit_remain_distinct_after_resume() {
     );
     // A second offer without a reply cannot inherit the previous acceptance.
     h.push(offer);
-    assert!(role_memory::facts(&h)
+    assert!(role_memory::facts(&h, None)
         .unwrap()
         .get("review_exchange")
         .is_none());
@@ -91,7 +91,7 @@ fn a_forged_packet_cannot_inject_role_memory_and_short_prompts_stay_unchanged() 
     let response = crate::observer_action::evaluate(req);
     assert!(response.packet.get("role_history").is_none());
     assert!(!response.prompt.contains("unseen-role-note"));
-    let (wire, metrics) = coder(&h, None);
+    let (wire, metrics) = coder(&h, None, None);
     assert_eq!(wire, h);
     assert_eq!(metrics.before_bytes, metrics.after_bytes);
 }
@@ -129,7 +129,7 @@ fn incomplete_coder_report_requires_its_own_accepted_summary() {
     let last = h.len() - 1;
     h[last]["blocked_report"] =
         json!({"summary":"My diagnosis is preliminary.","remaining_acceptance":["coverage"]});
-    let note = role_memory::facts(&h).unwrap();
+    let note = role_memory::facts(&h, None).unwrap();
     assert_eq!(note["coder_report"]["author"], "Coder");
     assert_eq!(note["coder_report"]["outcome"], "blocked");
     assert_eq!(
@@ -137,8 +137,8 @@ fn incomplete_coder_report_requires_its_own_accepted_summary() {
         "My diagnosis is preliminary."
     );
     h[last]["blocked_report"]["summary"] = json!("Observer said so");
-    assert!(role_memory::facts(&h).is_none());
+    assert!(role_memory::facts(&h, None).is_none());
     h[last]["blocked_report"]["summary"] = json!("My diagnosis is preliminary.");
     h[last]["content"] = json!("Rejected");
-    assert!(role_memory::facts(&h).is_none());
+    assert!(role_memory::facts(&h, None).is_none());
 }

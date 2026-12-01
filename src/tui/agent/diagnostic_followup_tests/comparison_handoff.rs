@@ -276,6 +276,47 @@ fn blocked_search_offers_only_an_admissible_read_of_the_same_file() {
 }
 
 #[test]
+fn blocked_report_keeps_the_action_and_grounds_its_labelled_numbers_on_resume() {
+    let mut t = fresh_output_trace();
+    let action = "Patch src/value.py so it returns the expected total=7. For the empty input, test the expected total=0.";
+    let steps =
+        format!("{action} Actual total=7 versus expected total=4. Run `check expected total=9`.");
+    let wanted = format!("{action} Run `check expected total=9`.");
+    let call = ToolCallData {id:"blocked".into(),name:"done".into(),thought_signature:None,
+        arguments:json!({"summary":"Repair pending.","completed_acceptance":[],"remaining_acceptance":["acceptance 1"],
+            "acceptance_evidence":[],"next_steps":steps}).to_string()};
+    let plan = agent::PlanBlock {
+        goal: "repair".into(),
+        steps: vec!["repair".into()],
+        acceptance_criteria: vec!["repair the test".into()],
+        risks: "".into(),
+        assumptions: "".into(),
+    };
+    let report = agent::blocked_report::prepare(
+        std::slice::from_ref(&call),
+        Some(&plan),
+        &t.messages,
+        Some(CHECK),
+        t.root(),
+        &agent::ObservationEvidence::default(),
+    )
+    .unwrap()
+    .unwrap();
+    assert_eq!(report.next_steps, wanted);
+    assert!(report.render().contains(&wanted));
+    t.messages.extend([json!({"role":"assistant","tool_calls":[call.to_json()]}),
+        json!({"role":"tool","tool_call_id":call.id,"content":"OK: blocked","blocked_report":report})]);
+    let resumed = agent::task_obligations::project_advisory(&t.messages, Some(CHECK), t.root())
+        .previous_blocked_report
+        .unwrap();
+    assert_eq!(resumed["next_steps"], wanted);
+    assert_eq!(
+        resumed["measured_output"]["fields"]["total"],
+        json!({"observed":4,"target":7})
+    );
+}
+
+#[test]
 fn measured_report_keeps_unrelated_blockers_and_retires_after_a_passing_check() {
     use agent::report_observation::ReportObservation;
     let mut trace = fresh_output_trace();

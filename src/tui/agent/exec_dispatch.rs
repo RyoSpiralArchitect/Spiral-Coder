@@ -299,16 +299,18 @@ Do NOT run the exact same command again without a material change.",
         None
     };
     let observed_comparison = comparison_receipt.is_some();
-    let fixture_measurement = effective_exit_code == 0
-        && !escaped_tool_root
-        && super::context_compaction::role_memory::fixture_measurement::capture(
+    let fixture_receipt = if effective_exit_code == 0 && !escaped_tool_root {
+        super::context_compaction::role_memory::fixture_measurement::capture(
             ctx.messages,
             tc,
             ctx.tool_root_abs.as_deref(),
             &cwd_used_label,
             &stdout,
         )
-        .is_some();
+    } else {
+        None
+    };
+    let fixture_measurement = fixture_receipt.is_some();
 
     let tool_output = if effective_exit_code == 0 {
         let base = build_ok_tool_output(&stdout);
@@ -357,7 +359,7 @@ This is blocked to prevent nested-repo / accidental repo-root modifications.\n\n
     };
     let cargo_inputs =
         cargo_input_probe.map(|p| p.finish(effective_exit_code == 0, &stdout, &stderr));
-    let message = report_counts::capture(
+    let mut message = report_counts::capture(
         CargoInputReceipt::attach(
             cargo_inputs,
             ctx.recovery.focus.tool_message(tc, history_tool_output),
@@ -365,6 +367,9 @@ This is blocked to prevent nested-repo / accidental repo-root modifications.\n\n
         &stdout,
         &stderr,
     );
+    if let Some(receipt) = fixture_receipt {
+        receipt.attach(&mut message);
+    }
     let message = if exit_code > 0
         && !escaped_tool_root
         && ctx.tool_root_abs.as_deref() == Some(cwd_used_label.as_str())

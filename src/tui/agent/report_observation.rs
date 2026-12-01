@@ -32,36 +32,73 @@ impl ReportObservation {
         )
     }
 
-    // Remove only sentences which state apparent measurements of these named fields.
-    // Preserve paths, commands, other blockers and the original tool arguments.
     pub(super) fn prose(&self, authored: &str) -> String {
+        self.without_claims(authored, |words| self.reports_fields(words))
+    }
+
+    /// Preserve an instruction's path, command and intended target, which can refer
+    /// to a different input. Only standalone numeric claims yield to the receipt.
+    pub(super) fn next_steps(&self, authored: &str) -> String {
+        self.without_claims(authored, |words| {
+            self.reports_fields(words)
+                && words.iter().all(|word| {
+                    self.comparison.fields.contains_key(*word)
+                        || word.parse::<i64>().is_ok()
+                        || [
+                            "the", "is", "was", "and", "but", "observed", "actual", "expected",
+                            "expects", "returned", "returns", "stdout", "versus", "vs", "measured",
+                            "value", "values",
+                        ]
+                        .iter()
+                        .any(|w| word.eq_ignore_ascii_case(w))
+                })
+        })
+    }
+
+    fn without_claims(&self, authored: &str, discard: impl Fn(&[&str]) -> bool) -> String {
+        let keep_part = |part: &str| {
+            // Quoted code can contain precisely the same words as a measurement.
+            if part.contains('`') {
+                return true;
+            }
+            let words: Vec<_> = part
+                .split(|c: char| !c.is_alphanumeric() && c != '_' && c != '-')
+                .filter(|word| !word.is_empty())
+                .collect();
+            !discard(&words)
+        };
         let mut start = 0;
         let mut keep = String::new();
         let mut removed = false;
+        let mut quoted = false;
         for (i, ch) in authored.char_indices() {
             let end = i + ch.len_utf8();
-            if ch != '\n'
-                && !(matches!(ch, '.' | '!' | '?' | ';')
-                    && authored[end..]
-                        .chars()
-                        .next()
-                        .is_none_or(char::is_whitespace))
+            if ch == '`' {
+                quoted = !quoted;
+            }
+            if quoted
+                || (ch != '\n'
+                    && !(matches!(ch, '.' | '!' | '?' | ';')
+                        && authored[end..]
+                            .chars()
+                            .next()
+                            .is_none_or(char::is_whitespace)))
             {
                 continue;
             }
             let part = &authored[start..end];
-            if self.reports_fields(part) {
-                removed = true;
-            } else {
+            if keep_part(part) {
                 keep.push_str(part);
+            } else {
+                removed = true;
             }
             start = end;
         }
         let part = &authored[start..];
-        if self.reports_fields(part) {
-            removed = true;
-        } else {
+        if keep_part(part) {
             keep.push_str(part);
+        } else {
+            removed = true;
         }
         if removed {
             keep.trim().to_owned()
@@ -70,11 +107,7 @@ impl ReportObservation {
         }
     }
 
-    fn reports_fields(&self, s: &str) -> bool {
-        let words: Vec<_> = s
-            .split(|c: char| !c.is_alphanumeric() && c != '_' && c != '-')
-            .filter(|word| !word.is_empty())
-            .collect();
+    fn reports_fields(&self, words: &[&str]) -> bool {
         let number = |word: &str| word.parse::<i64>().is_ok();
         let label = |word: &str| {
             [

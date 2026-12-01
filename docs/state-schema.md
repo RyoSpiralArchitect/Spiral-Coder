@@ -327,9 +327,14 @@ Request context compression:
   original declared check remains the source of verification credit.
   After a registered experiment succeeds at the workspace root, recovery keeps
   the observed failure open for the next source read or edit. Both roles can
-  reconstruct `receipts.fixture_measurement` from the correlated native exec,
-  its bound control values and the measured stdout. A later edit or command
-  marks the measurement as historical. The ordinary exec freshness rules
+  reconstruct `receipts.fixture_measurement` using the workspace root and the
+  registered native exec. The tool row saves the validated result in
+  `recovery_focus.fixture_measurement` before stdout display truncation.
+  Older rows use their complete stdout when available. Both paths check the
+  command and bound control values. A later edit, executed command or tool
+  result with ambiguous attribution marks the measurement as historical.
+  A directory entry added or removed by the control or variant makes the
+  fixture experiment inconclusive. The ordinary exec freshness rules
   still apply to prior verification because the originating test may build code.
 - `task_obligations.prior_failed_revision` recalls a failure recorded on an
   earlier revision of one file while the original check is pending. The Coder
@@ -387,6 +392,8 @@ Request context compression:
   call ID, numeric fields and `current_at_report`. In the displayed report
   and the next iteration's summary, the native measurement supplies the
   numbers and labels earlier output after a subsequent edit as historical.
+  Next steps retain proposed actions, target values for other inputs, and code
+  spans. Standalone numerical claims in next steps yield to the measured output.
   The original authored summary and next steps remain in the `done` call.
 - The target is soft: mandatory context can exceed it. `context_compaction`
   telemetry records version, role, before/after serialized message bytes,

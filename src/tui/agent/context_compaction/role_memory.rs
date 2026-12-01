@@ -347,11 +347,7 @@ fn coder_report(task: &[Value], results: &[Receipt<'_>]) -> Option<Value> {
     )
 }
 
-pub(super) fn facts(messages: &[Value]) -> Option<Value> {
-    facts_at_root(messages, None)
-}
-
-fn facts_at_root(messages: &[Value], root: Option<&str>) -> Option<Value> {
+pub(super) fn facts(messages: &[Value], root: Option<&str>) -> Option<Value> {
     let task = crate::task_origin::current_task_messages(messages);
     if !task
         .first()
@@ -422,7 +418,7 @@ pub(crate) fn attach_observer(packet: &mut Value, messages: &[Value]) {
     {
         return;
     }
-    if let Some(facts) = facts_at_root(task, fields.get("tool_root").and_then(Value::as_str)) {
+    if let Some(facts) = facts(task, fields.get("tool_root").and_then(Value::as_str)) {
         fields.insert("role_history".into(), view("Observer", &facts));
     }
 }

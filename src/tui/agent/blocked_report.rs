@@ -103,15 +103,15 @@ pub(super) fn prepare(
         };
         let measured_output =
             super::report_observation::ReportObservation::from_messages(messages, tool_root);
-        let ground = |text: &str| {
-            measured_output
-                .as_ref()
-                .map_or_else(|| text.to_owned(), |o| o.prose(text))
-        };
+
         Ok(BlockedReport {
-            summary: ground(summary),
+            summary: measured_output
+                .as_ref()
+                .map_or_else(|| summary.to_owned(), |o| o.prose(summary)),
             remaining_acceptance,
-            next_steps: ground(next_steps),
+            next_steps: measured_output
+                .as_ref()
+                .map_or_else(|| next_steps.to_owned(), |o| o.next_steps(next_steps)),
             measured_output,
             pending_exact_checks: obligations.pending_exact_checks,
             pending_recovery: obligations.pending_recovery,

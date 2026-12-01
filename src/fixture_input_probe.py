@@ -68,7 +68,7 @@ def other_integer_changes(control, variant, fields):
 
 
 def inputs(root):
-    files = {}
+    entries = {}
     size = count = 0
     for directory, dirs, names in os.walk(root, followlinks=False, onerror=walk_error):
         for name in dirs + names:
@@ -81,8 +81,10 @@ def inputs(root):
                 size += mode.st_size
                 if mode.st_nlink != 1 or size > 2 * 1024 * 1024:
                     raise Unavailable('fixture is linked or exceeds size bound')
-                files[path.relative_to(root)] = path.read_bytes()
-    return files
+                entries[path.relative_to(root)] = path.read_bytes()
+            else:
+                entries[path.relative_to(root)] = None
+    return entries
 
 
 def walk_error(exc):
@@ -93,7 +95,7 @@ def record_array(files, output):
     directories = {v for _, v in leaves(output) if isinstance(v, str)}
     candidates = []
     for rel, raw in files.items():
-        if rel.suffix != '.json':
+        if raw is None or rel.suffix != '.json':
             continue
         doc = json.loads(raw)
         if isinstance(doc, dict):

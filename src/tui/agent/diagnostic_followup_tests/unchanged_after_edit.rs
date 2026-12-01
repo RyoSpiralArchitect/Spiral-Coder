@@ -337,14 +337,114 @@ fn only_a_matching_native_fixture_result_enters_role_history() {
         data["other_changed_integers"]
     );
     assert_eq!(actual["predates_later_work"], false);
-    t.append(
-        "new-edit",
-        "patch_file",
-        json!({"path":SOURCE}),
-        format!("OK: patched '{SOURCE}'"),
+    let before_edit = t.messages.clone();
+    for _ in 0..2 {
+        t.append(
+            "reused",
+            "patch_file",
+            json!({"path":SOURCE}),
+            format!("OK: patched '{SOURCE}'"),
+        );
+    }
+    assert_eq!(
+        advise(&t, t.root(), 0.9).packet.pointer(field).unwrap()["predates_later_work"],
+        true
+    );
+    t.messages = before_edit;
+    t.messages.push(
+        json!({"role":"tool","tool_call_id":"orphan","content":"OK: patched 'src/value.py'"}),
     );
     assert_eq!(
         advise(&t, t.root(), 0.9).packet.pointer(field).unwrap()["predates_later_work"],
         true
     );
+}
+
+#[test]
+fn long_fixture_measurement_survives_session_reload_and_role_compaction() {
+    use crate::agent_session::AgentSession;
+    use agent::context_compaction::role_memory::{fixture_measurement, input_probe};
+    let mut t = fixture_probe_trace(None);
+    let root = t.path.to_str().unwrap().to_owned();
+    // The current task has enough earlier, superseded edits to trigger normal Coder compaction.
+    let mut earlier = Vec::new();
+    for i in 0..25 {
+        let id = format!("old-{i}");
+        earlier.push(json!({"role":"assistant","tool_calls":[{"id":id,"type":"function",
+            "function":{"name":"write_file","arguments":json!({"path":"old.txt","content":"old line\n".repeat(600)}).to_string()}}]}));
+        earlier.push(json!({"role":"tool","tool_call_id":id,"content":"OK: wrote 'old.txt'"}));
+    }
+    t.messages.splice(1..1, earlier);
+    let probe = input_probe::project(&t.messages, Some(&root)).unwrap();
+    let call = ToolCallData {
+        id: "long-probe".into(),
+        name: "exec".into(),
+        thought_signature: None,
+        arguments: json!({"command":probe.check.command,"check_id":probe.check.id,"cwd":root})
+            .to_string(),
+    };
+    let changes: Vec<_> = (0..8).map(|i| json!({"pointer":format!("/field_{i}/{}", "x".repeat(160)), "control":2, "variant":1})).collect();
+    let data = json!({"control":{"total":4},"variant":{"total":4},"file":"active.json","array":"rows",
+        "records_before":2,"records_after":1,"removed_index":1,"other_changed_integers":changes,"additional_changes_clipped":false});
+    let stdout = format!("Fixture input probe: {data}");
+    let receipt =
+        fixture_measurement::capture(&t.messages, &call, Some(&root), &root, &stdout).unwrap();
+    let output = agent::inject_cwd(
+        &agent::build_ok_tool_output(&stdout),
+        &format!("cwd: {root}"),
+        None,
+    );
+    let display = agent::compact_success_tool_result_for_history("exec", &output);
+    assert!(!display.contains(&stdout));
+    let mut row = t.focus.tool_message(&call, display);
+    receipt.attach(&mut row);
+    assert!(crate::task_origin::provider_messages(&[row.clone()])[0]
+        .get("recovery_focus")
+        .is_none());
+    t.messages.extend([
+        json!({"role":"assistant","tool_calls":[call.to_json()]}),
+        row,
+    ]);
+    let saved = t.path.join("session.json");
+    AgentSession::save_atomic(
+        &saved,
+        &AgentSession::new(Some(root.clone()), None, None, None, t.messages.clone()),
+    )
+    .unwrap();
+    t.messages = AgentSession::load(&saved).unwrap().messages;
+    let field = "/role_history/receipts/fixture_measurement";
+    let packet = advise(&t, Some(&root), 0.9).packet;
+    let measured = packet.pointer(field).unwrap();
+    assert_eq!(
+        measured["other_changed_integers"],
+        data["other_changed_integers"]
+    );
+    assert_eq!(measured["predates_later_work"], false);
+    let (wire, metrics) = agent::context_compaction::coder(&t.messages, Some(CHECK), Some(&root));
+    assert!(metrics.compacted_exchanges > 0);
+    let coder: Value = wire
+        .iter()
+        .find_map(|m| {
+            serde_json::from_str(
+                m["content"]
+                    .as_str()?
+                    .strip_prefix("[Historical context projection]\n")?,
+            )
+            .ok()
+        })
+        .unwrap();
+    let coder = coder.get("value").unwrap_or(&coder).pointer(field).unwrap();
+    assert_eq!(
+        coder["other_changed_integers"],
+        measured["other_changed_integers"]
+    );
+    assert_eq!(coder["control"], measured["control"]);
+    assert!(advise(&t, Some("/another-root"), 0.9)
+        .packet
+        .pointer(field)
+        .is_none());
+    // Stored data has the same command/control binding checks as legacy stdout.
+    let index = t.messages.len() - 1;
+    t.messages[index]["recovery_focus"]["fixture_measurement"]["control"]["total"] = json!(7);
+    assert!(advise(&t, Some(&root), 0.9).packet.pointer(field).is_none());
 }
