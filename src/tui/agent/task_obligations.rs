@@ -81,6 +81,8 @@ pub(crate) struct TaskObligations {
     pub required_diagnostic_read: Option<super::recovery_focus::DiagnosticRead>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub diagnostic_followup: Option<super::recovery_focus::DiagnosticFollowup>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub input_probe: Option<super::context_compaction::role_memory::input_probe::InputProbe>,
     pub acceptance_criteria: Vec<Value>,
     pub current_commands: Vec<String>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
@@ -280,6 +282,9 @@ pub(crate) fn project_advisory(
         artifact_scope: crate::task_scope::artifact_scope(root),
         explicit_edit_paths: super::explicit_edit_scope::Scope::parse(root),
         required_recheck: focus.declared_recheck(&evidence.pending_exact_checks),
+        input_probe: if focus.observed() {
+            super::context_compaction::role_memory::input_probe::project(messages, tool_root)
+        } else { None },
         required_exact_checks: required,
         pending_exact_checks: evidence.pending_exact_checks,
         final_answer: final_handoff::report_context(root, messages, test_cmd),

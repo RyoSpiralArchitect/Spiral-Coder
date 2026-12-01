@@ -9,6 +9,7 @@ mod eval_merge_gate;
 mod exec;
 mod execution_evidence;
 mod file_tools;
+mod fixture_input_probe;
 mod governor_contract;
 mod harness_gate;
 mod harness_promotion;
@@ -99,6 +100,9 @@ enum Command {
 
     /// Run one bounded Coder/Observer task through the native TUI execution loop
     CoupledRun(tui::events::coupled_run::Args),
+
+    #[command(hide = true)]
+    ProbeFixtureInput(fixture_input_probe::Args),
 
     /// Read-only status of a coupled-run output directory; reconciles the
     /// manifest with per-round request ledgers without provider calls
@@ -647,6 +651,7 @@ async fn main() -> Result<()> {
         Some(Command::Eval(args)) => run_eval(args, cli.common).await,
         Some(Command::MergeGate(args)) => run_merge_gate(args).await,
         Some(Command::CoupledRun(args)) => tui::events::coupled_run::run(args, cli.common).await,
+        Some(Command::ProbeFixtureInput(args)) => args.run(),
         Some(Command::CoupledStatus(args)) => coupled_status::run(args),
         Some(Command::TuiReplay(args)) => tui_replay::run(args, cli.common).await,
         Some(Command::TuiReplayList(args)) => tui_replay::catalog::run(args),

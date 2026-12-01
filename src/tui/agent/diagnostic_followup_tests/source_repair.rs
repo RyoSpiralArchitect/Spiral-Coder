@@ -2,7 +2,7 @@ use super::*;
 
 pub(super) const SOURCE: &str = "src/value.py";
 
-fn add_source_contract(trace: &mut Trace, baseline_command: &str) {
+pub(super) fn add_source_contract(trace: &mut Trace, baseline_command: &str) {
     trace.messages[0]["content"] = json!(format!(
         "{TASK}\n<task_requirements>\n{}\n</task_requirements>",
         json!({

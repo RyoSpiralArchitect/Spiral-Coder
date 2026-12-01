@@ -307,6 +307,17 @@ Request context compression:
   to vary one input on a disposable copy and predict which output would
   distinguish competing explanations. A saved projection grants no execution
   authority or verification credit.
+- For a fresh repeated difference, `task_obligations.input_probe` can offer
+  a diagnostic exec check. It binds one unittest method, assertion line, input
+  label, native test-source hash and observed integer values. When the test
+  invoked a local build on a disposable directory containing an identifiable
+  JSON record array, the check runs the same CLI twice on a separate copy at
+  the same path. It verifies the original public output, removes the last
+  record and reports the two measured outputs. Ambiguous inputs, source drift
+  and failed controls yield an inconclusive result. A high-confidence Observer
+  request to reread an edited file already read in full can carry this exec
+  instead. The Coder retains its accept, defer and override choices. The
+  original declared check remains the source of verification credit.
 - When the comparison of decoded JSON stdout contains unambiguous paired
   integer fields, both roles see the public values and the comparison targets.
   A fresh comparison can ground an Observer source edit addressing one of

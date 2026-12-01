@@ -9,8 +9,8 @@ pub(crate) const PROBE: &str = "On the next eligible work turn, use one executab
 #[derive(Serialize)]
 pub(super) struct UnchangedEdit<'a> {
     previous_comparison_call_id: &'a str,
-    edit_call_id: &'a str,
-    path: String,
+    pub(super) edit_call_id: &'a str,
+    pub(super) path: String,
     recheck_call_id: &'a str,
     comparison_call_id: &'a str,
     #[serde(skip_serializing_if = "Option::is_none")]

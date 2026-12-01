@@ -216,6 +216,19 @@ impl RecoveryFocus {
         messages: &[Value],
         root: Option<&str>,
     ) -> bool {
+        if self.observed() && call.name == "exec" && call.arguments.contains("probe-fixture-input ")
+        {
+            return serde_json::from_str::<Value>(&call.arguments).is_ok_and(|args| {
+                root.is_some()
+                    && args["cwd"].as_str() == root
+                    && crate::tui::agent::context_compaction::role_memory::input_probe::project(
+                        messages, root,
+                    )
+                    .is_some_and(|probe| {
+                        args["command"].as_str() == Some(probe.check.command.as_str())
+                    })
+            });
+        }
         if call.name != "exec" || !call.arguments.contains("Focused unittest:") {
             return false;
         }

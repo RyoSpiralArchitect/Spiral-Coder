@@ -94,3 +94,76 @@ fn stale_ambiguous_and_unattributed_work_cannot_explain_the_delta() {
     t.messages.extend(duplicated);
     assert!(advise(&t, t.root(), 0.9).packet.pointer(PATH).is_none());
 }
+
+#[test]
+fn repeated_native_measurement_offers_only_its_fixture_command_and_keeps_original_proof_pending() {
+    let mut t = Trace::new();
+    super::source_repair::add_source_contract(&mut t, CHECK);
+    let check = "self.assertEqual(expected(case), json.loads(result.stdout), context)\nwith tempfile.TemporaryDirectory() as root:\n    result = subprocess.run([binary, root], capture_output=True, text=True)\n";
+    std::fs::write(t.path.join(FILE), check).unwrap();
+    t.fail_with_clipping("failed", "0.01");
+    t.read("test-read");
+    capture_output(&mut t, "cmp", "sample=active", 4);
+    t.append(
+        "change",
+        "patch_file",
+        json!({"path":SOURCE,"search":"a","replace":"b"}),
+        format!("OK: patched '{SOURCE}'"),
+    );
+    t.fail_with_clipping("recheck", "0.02");
+    t.read("read-again");
+    std::fs::write(t.path.join(SOURCE), "b\n").unwrap();
+    let (body, failed) = crate::file_tools::tool_read_file(SOURCE, t.root());
+    assert!(!failed);
+    t.append("source-read", "read_file", json!({"path":SOURCE}), body);
+    capture_output(&mut t, "after", "sample=active", 4);
+    let result = advise(&t, t.root(), 0.9);
+    let v = &result.packet["task_obligations"]["input_probe"]["check"];
+    let command = v["command"].as_str().unwrap();
+    assert!(v["id"].as_str().unwrap().starts_with("input-probe:"));
+    assert!(command.contains(
+        "probe-fixture-input python3 BS test_failure.Check.test_value 1 sample=active result "
+    ));
+    let first = result.envelope.unwrap().suggestions.remove(0);
+    assert_eq!(first.suggested_tool.as_deref(), Some("exec"));
+    assert_eq!(
+        first.suggested_args,
+        json!({"command":command,"cwd":t.root()})
+    );
+    assert_eq!(
+        advise(&t, t.root(), 0.4).envelope.unwrap().suggestions[0]
+            .suggested_tool
+            .as_deref(),
+        Some("read_file")
+    );
+    let obligations = agent::task_obligations::project_advisory(&t.messages, Some(CHECK), t.root());
+    assert!(obligations.pending_exact_checks.contains(&CHECK.to_owned()));
+    let probe = obligations.input_probe.as_ref().unwrap();
+    assert!(!probe.covers_read(&json!({"path":SOURCE,"start_line":40})));
+    let mut selected = ToolCallData {
+        id: "select".into(),
+        name: "exec".into(),
+        arguments: json!({"check_id":v["id"]}).to_string(),
+        thought_signature: None,
+    };
+    agent::check_catalog::Catalog::from_root(TASK)
+        .with_input_probe(Some(probe))
+        .resolve(&mut selected, t.root())
+        .unwrap();
+    assert!(t
+        .focus
+        .matches_current_focused_exec(&selected, &t.messages, t.root()));
+    selected.arguments = json!({"command":format!("{command} extra"),"cwd":t.root()}).to_string();
+    assert!(!t
+        .focus
+        .matches_current_focused_exec(&selected, &t.messages, t.root()));
+    t.append(
+        "written",
+        "patch_file",
+        json!({"path":SOURCE}),
+        format!("OK: patched '{SOURCE}'"),
+    );
+    assert!(advise(&t, t.root(), 0.9).packet["task_obligations"]
+        .get("input_probe")
+        .is_none());
+}

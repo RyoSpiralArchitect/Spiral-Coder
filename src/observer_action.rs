@@ -150,6 +150,30 @@ pub(crate) fn resolve_advice(
                 search_read::resolve(env, messages, test_command, tool_root, remaining, grounded);
             if issue.is_none()
                 && suggestion::primary_suggestion(env).is_some_and(|s| {
+                    s.confidence >= 0.75 && s.suggested_tool.as_deref() == Some("read_file")
+                })
+            {
+                let work =
+                    agent::task_obligations::project_advisory(messages, test_command, tool_root);
+                if let Some(probe) = work.input_probe.as_ref().filter(|p| {
+                    work.required_diagnostic_read.is_none()
+                        && work.required_recheck.is_none()
+                        && work.report_repair.is_none()
+                        && remaining.is_none_or(|n| {
+                            work.coder_turn(n) == agent::task_obligations::CoderTurn::Work
+                        })
+                        && p.covers_read(&env.suggestions[0].suggested_args)
+                }) {
+                    let s = &mut env.suggestions[0];
+                    s.kind = suggestion::ObserverSuggestionKind::Verify;
+                    s.suggested_tool = Some("exec".into());
+                    s.suggested_args = json!({"command":probe.check.command,"cwd":tool_root});
+                    s.output_effect = None;
+                    s.reason = format!("Runtime selected a controlled experiment for {} because the edited file was already read in full. Remove one record on a disposable copy, compare public fields, then use the original check after a repair. Observer rationale: {}",probe.input_label,s.reason);
+                }
+            }
+            if issue.is_none()
+                && suggestion::primary_suggestion(env).is_some_and(|s| {
                     s.confidence >= 0.75
                         && matches!(
                             s.suggested_tool.as_deref(),
