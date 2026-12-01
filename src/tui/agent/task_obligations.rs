@@ -83,6 +83,9 @@ pub(crate) struct TaskObligations {
     pub diagnostic_followup: Option<super::recovery_focus::DiagnosticFollowup>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub input_probe: Option<super::context_compaction::role_memory::input_probe::InputProbe>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub prior_failed_revision:
+        Option<super::context_compaction::role_memory::failed_revision::FailedRevision>,
     pub acceptance_criteria: Vec<Value>,
     pub current_commands: Vec<String>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
@@ -285,6 +288,7 @@ pub(crate) fn project_advisory(
         input_probe: if focus.observed() {
             super::context_compaction::role_memory::input_probe::project(messages, tool_root)
         } else { None },
+        prior_failed_revision: super::context_compaction::role_memory::failed_revision::project(messages, tool_root, focus.pending_check()),
         required_exact_checks: required,
         pending_exact_checks: evidence.pending_exact_checks,
         final_answer: final_handoff::report_context(root, messages, test_cmd),
@@ -379,6 +383,13 @@ pub(super) fn prompt_for(obligations: &TaskObligations, messages: &[Value]) -> O
         .is_some_and(|t| t.accepted_review.is_some())
     {
         prompt.push_str(ACCEPTED_TEST_GUIDANCE);
+    }
+    if obligations.prior_failed_revision.is_some() {
+        prompt.push('\n');
+        prompt.push_str(
+            super::context_compaction::role_memory::failed_revision::FailedRevision::GUIDANCE,
+        );
+        prompt.push('\n');
     }
     if obligations.task_requirements.document_ending.is_some() {
         prompt.push_str(DOCUMENT_ENDING_GUIDANCE);

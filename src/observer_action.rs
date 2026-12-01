@@ -132,19 +132,21 @@ pub(crate) fn resolve_advice(
     });
     let advisory = test_recipe_retained
         .then(|| serde_json::to_string(&envelope).expect("test advisory serializes"));
+    let work = std::cell::OnceCell::new();
     let rejection = validate_action(
         advisory.as_deref().unwrap_or(raw),
         messages,
         test_command,
         tool_root,
         remaining,
+        &work,
     );
     let (mut issue, reread_handoff) = match rejection {
         Some(rejection) => (Some(rejection.reason), rejection.handoff),
         None => (None, None),
     };
     if issue.is_none() {
-        if let Some(env) = envelope.as_mut() {
+        if let (Some(env), Some(work)) = (envelope.as_mut(), work.get()) {
             let grounded = read_rationale::ground(env, messages, tool_root);
             issue =
                 search_read::resolve(env, messages, test_command, tool_root, remaining, grounded);
@@ -153,8 +155,6 @@ pub(crate) fn resolve_advice(
                     s.confidence >= 0.75 && s.suggested_tool.as_deref() == Some("read_file")
                 })
             {
-                let work =
-                    agent::task_obligations::project_advisory(messages, test_command, tool_root);
                 if let Some(probe) = work.input_probe.as_ref().filter(|p| {
                     work.required_diagnostic_read.is_none()
                         && work.required_recheck.is_none()
@@ -193,6 +193,23 @@ pub(crate) fn resolve_advice(
                     reason.push_str(&probe);
                 }
             }
+            if issue.is_none()
+                && remaining
+                    .is_none_or(|n| work.coder_turn(n) == agent::task_obligations::CoderTurn::Work)
+            {
+                if let Some(action) = env.suggestions.first_mut().filter(|s| s.confidence >= 0.75) {
+                    if let Some(note) = work.prior_failed_revision.as_ref().and_then(|revision| {
+                        revision.handoff(
+                            action.suggested_tool.as_deref()?,
+                            &action.suggested_args,
+                            tool_root,
+                        )
+                    }) {
+                        action.reason.push(' ');
+                        action.reason.push_str(&note);
+                    }
+                }
+            }
         }
     }
     ResolvedAdvice {
@@ -210,7 +227,15 @@ fn validate_advice(
     tool_root: Option<&str>,
     remaining: Option<usize>,
 ) -> Option<String> {
-    validate_action(raw, messages, test_command, tool_root, remaining).map(|r| r.reason)
+    validate_action(
+        raw,
+        messages,
+        test_command,
+        tool_root,
+        remaining,
+        &std::cell::OnceCell::new(),
+    )
+    .map(|r| r.reason)
 }
 
 fn validate_action(
@@ -219,6 +244,7 @@ fn validate_action(
     test_command: Option<&str>,
     tool_root: Option<&str>,
     remaining: Option<usize>,
+    projection: &std::cell::OnceCell<agent::task_obligations::TaskObligations>,
 ) -> Option<Rejection> {
     use agent::task_obligations::CoderTurn;
     const EXHAUSTED: &str = "No Coder request remains. Give a no-tool clarification for a future continuation, with response_contract.required=false.";
@@ -247,7 +273,9 @@ fn validate_action(
         return Some(EXHAUSTED.to_string().into());
     }
     let action = suggestion::primary_suggestion(&envelope)?;
-    let obligations = agent::task_obligations::project_advisory(messages, test_command, tool_root);
+    let obligations = projection.get_or_init(|| {
+        agent::task_obligations::project_advisory(messages, test_command, tool_root)
+    });
     if remaining.is_some_and(|n| obligations.coder_turn(n) == CoderTurn::ReportOnly)
         && envelope
             .suggestions
@@ -284,7 +312,7 @@ fn validate_action(
             return Some(format!("The latest native done was rejected only for its authored report; current checks and acceptance citations remain valid. Suggest done with corrected summary, or no-tool clarify when uncertain. Do not restart inspection, edits or passed checks. Authored report feedback:\n{}", report.feedback).into());
         }
     }
-    if let Some(issue) = output_effect::issue(action, messages, tool_root, &obligations) {
+    if let Some(issue) = output_effect::issue(action, messages, tool_root, obligations) {
         return Some(issue.into());
     }
     if action.suggested_tool.as_deref() == Some("read_file") {
@@ -320,7 +348,7 @@ fn validate_action(
             return Some(Rejection { reason, handoff });
         }
     }
-    if let Some(issue) = source_edit::issue(action, &obligations, tool_root) {
+    if let Some(issue) = source_edit::issue(action, obligations, tool_root) {
         return Some(issue.into());
     }
     if action.suggested_tool.as_deref() == Some("done") {

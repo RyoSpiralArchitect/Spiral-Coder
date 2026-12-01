@@ -244,7 +244,13 @@ pub(crate) fn next_action_request(
     reason_hint: &str,
 ) -> (String, crate::observer_action::diagnostic::Output) {
     use crate::observer_action::diagnostic::Output;
-    let role_history = agent::context_compaction::role_memory::observer_prefix(packet);
+    let mut role_history = agent::context_compaction::role_memory::observer_prefix(packet);
+    if packet["task_obligations"]["prior_failed_revision"].is_object() {
+        role_history.push_str(
+            agent::context_compaction::role_memory::failed_revision::FailedRevision::GUIDANCE,
+        );
+        role_history.push('\n');
+    }
     let language = match lang {
         "fr" => "French",
         "en" => "English",

@@ -331,6 +331,27 @@ Request context compression:
   its bound control values and the measured stdout. A later edit or command
   marks the measurement as historical. The ordinary exec freshness rules
   still apply to prior verification because the originating test may build code.
+- `task_obligations.prior_failed_revision` recalls a failure recorded on an
+  earlier revision of one file while the original check is pending. The Coder
+  and Observer see its path, the call identifying the source, SHA-256 of the
+  reconstructed bytes, the changed line from that revision and the edit that
+  replaced it. `failure.exact_failure_call_id` identifies a failed native run.
+  A source-bound numerical comparison on those bytes can also provide its
+  input label, call ID and observed and target values. When the old receipt
+  lacks these values, a subsequent measurement has its own call ID in
+  `later_measurement`.
+  The runtime follows up to 96 correlated results in the same task. A complete
+  native read anchors replay of write, patch and diff operations using their
+  native result fingerprints. Up to four tested revisions of a bounded
+  source file are compared byte for byte. Declared tasks link the source to
+  its baseline check. A task without a declaration can use its sole edited
+  file. A passing original check, an unknown mutating command or an
+  unaccounted tool result breaks continuity.
+  An eligible Observer handoff can cite this history on a read or diagnostic
+  action or when a proposed edit would restore those bytes. `restored_by`
+  identifies a recorded edit that already did so. A deliberate rollback uses
+  the usual edit and verification path. Verification credit still comes from
+  executing the original check.
 - When the comparison of decoded JSON stdout contains unambiguous paired
   integer fields, both roles see the public values and the comparison targets.
   A fresh comparison can ground an Observer source edit addressing one of

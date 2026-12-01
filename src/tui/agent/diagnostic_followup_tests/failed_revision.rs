@@ -1,0 +1,190 @@
+use super::source_repair::{add_source_contract, capture_output, SOURCE};
+use super::*;
+
+const OLD: &str = "def total():\n    return stored\n";
+const NEW: &str = "def total():\n    return pending\n";
+
+fn trace(with_measurement: bool) -> Trace {
+    let mut t = Trace::new();
+    add_source_contract(&mut t, CHECK);
+    std::fs::write(
+        t.path.join(FILE),
+        "self.assertEqual(expected(case), json.loads(result.stdout), context)\n",
+    )
+    .unwrap();
+    std::fs::write(t.path.join(SOURCE), OLD).unwrap();
+    let (body, failed) = crate::file_tools::tool_read_file(SOURCE, t.root());
+    assert!(!failed);
+    t.append("old-source", "read_file", json!({"path":SOURCE}), body);
+    t.fail_with_clipping("original-failure", "0.01");
+    t.read("test-read");
+    if with_measurement {
+        capture_output(&mut t, "prior-numbers", "sample=active", 4);
+    }
+    patch(&mut t, "try", OLD, NEW);
+    t
+}
+
+fn patch(t: &mut Trace, id: &str, before: &str, after: &str) {
+    let (out, failed) = crate::file_tools::tool_patch_file(SOURCE, before, after, t.root());
+    assert!(!failed, "{out}");
+    let number = |s: &str| agent::verification::fmt_hash(agent::verification::hash_text(s));
+    t.append(
+        id,
+        "patch_file",
+        json!({"path":SOURCE,"search":before,"replace":after}),
+        format!(
+            "{out}\n[hash] before={} after={}",
+            number(before),
+            number(after)
+        ),
+    );
+}
+
+fn view(
+    t: &Trace,
+) -> Option<agent::context_compaction::role_memory::failed_revision::FailedRevision> {
+    agent::task_obligations::project_advisory(&t.messages, Some(CHECK), t.root())
+        .prior_failed_revision
+}
+
+#[test]
+fn prior_input_and_fields_reach_a_prospective_rollback_and_a_recorded_restore() {
+    let mut t = trace(true);
+    let note = view(&t).unwrap();
+    let receipt = serde_json::to_value(&note).unwrap();
+    assert_eq!(
+        receipt["failure"]["measurement"],
+        json!({"call_id":"prior-numbers","input":"sample=active","fields":{"total":{"observed":4,"target":7}}})
+    );
+    assert_eq!(receipt["source_call_id"], "old-source");
+    assert_eq!(
+        receipt["failure"]["exact_failure_call_id"],
+        "original-failure"
+    );
+    assert_eq!(receipt["prior_line"], 2);
+    assert_eq!(receipt["prior_excerpt"], "return stored");
+    let revert = json!({"path":SOURCE,"search":NEW,"replace":OLD});
+    assert!(note
+        .handoff("patch_file", &revert, t.root())
+        .unwrap()
+        .contains(
+            "On that version, prior-numbers for sample=active measured total observed=4 expected=7"
+        ));
+    assert!(note
+        .handoff(
+            "write_file",
+            &json!({"path":SOURCE,"content":OLD}),
+            t.root()
+        )
+        .is_some());
+    assert!(note
+        .handoff(
+            "apply_diff",
+            &json!({"path":SOURCE,"diff":"@@\n-    return pending\n+    return stored"}),
+            t.root()
+        )
+        .is_some());
+    for args in [
+        json!({"path":SOURCE,"search":NEW,"replace":"another approach\n"}),
+        json!({"path":SOURCE,"search":NEW,"replace":OLD.trim_end()}),
+        json!({"path":"other.py","search":NEW,"replace":OLD}),
+    ] {
+        assert!(note.handoff("patch_file", &args, t.root()).is_none());
+    }
+    let coder = agent::task_obligations::prompt(&t.messages, Some(CHECK), t.root()).unwrap();
+    assert!(coder.contains("prior_failed_revision") && coder.contains("prior-numbers"));
+    patch(&mut t, "actual-revert", NEW, OLD);
+    let restored = serde_json::to_value(view(&t).unwrap()).unwrap();
+    assert_eq!(restored["restored_by"], "actual-revert");
+    assert_eq!(restored["source_sha256"], receipt["source_sha256"]);
+}
+
+#[test]
+fn clipped_prior_failure_and_later_numbers_keep_their_own_calls() {
+    let mut t = trace(false);
+    t.fail_with_clipping("next-failure", "0.02");
+    t.read("next-read");
+    capture_output(&mut t, "later-numbers", "sample=changed", 9);
+    let r = serde_json::to_value(view(&t).unwrap()).unwrap();
+    assert_eq!(r["failure"]["exact_failure_call_id"], "original-failure");
+    assert!(r["failure"].get("measurement").is_none());
+    assert_eq!(r["later_measurement"]["call_id"], "later-numbers");
+    assert_eq!(r["later_measurement"]["fields"]["total"]["observed"], 9);
+    assert!(view(&t)
+        .unwrap()
+        .handoff("read_file", &json!({"path":SOURCE}), t.root())
+        .unwrap()
+        .contains("separate later comparison"));
+}
+
+#[test]
+fn ambiguous_reads_missing_correlations_and_passed_checks_retire_the_advice() {
+    let mut t = trace(true);
+    let clean = t.messages.clone();
+    let row = t
+        .messages
+        .iter_mut()
+        .find(|r| r["tool_call_id"] == "old-source")
+        .unwrap();
+    row["content"] =
+        json!("[src/value.py] (2 lines, 31 bytes) [range: lines 1-1; partial file]\ndef total():");
+    assert!(view(&t).is_none());
+    t.messages = clean.clone();
+    let row = t
+        .messages
+        .iter_mut()
+        .find(|r| r["tool_call_id"] == "try")
+        .unwrap();
+    let text = row["content"].as_str().unwrap().to_owned();
+    row["content"] = json!(format!("{text}\n[hash] before=abc after=abc"));
+    assert!(view(&t).is_none());
+    t.messages = clean.clone();
+    t.messages
+        .push(json!({"role":"tool","tool_call_id":"orphan","content":"OK"}));
+    assert!(view(&t).is_none());
+    t.messages = clean.clone();
+    t.append(
+        "untracked",
+        "exec",
+        json!({"command":"python3 mutate.py"}),
+        format!("OK (exit_code: 0)\ncwd: {}", t.path.display()),
+    );
+    assert!(view(&t).is_none());
+    t.messages = clean.clone();
+    t.append(
+        "now-passes",
+        "exec",
+        json!({"command":CHECK}),
+        format!("OK (exit_code: 0)\ncwd: {}", t.path.display()),
+    );
+    assert!(view(&t).is_none());
+    t.messages = clean;
+    assert!(agent::task_obligations::project_advisory(
+        &t.messages,
+        Some(CHECK),
+        Some("/different")
+    )
+    .prior_failed_revision
+    .is_none());
+    t.messages
+        .push(json!({"role":"user","content":"Start another task"}));
+    assert!(view(&t).is_none());
+}
+
+#[test]
+fn a_plain_task_can_recall_a_single_edited_file_without_a_contract() {
+    let mut t = trace(false);
+    t.messages[0]["content"] = json!("Fix the failing total.");
+    assert_eq!(
+        serde_json::to_value(view(&t).unwrap()).unwrap()["path"],
+        SOURCE
+    );
+    t.append(
+        "other",
+        "write_file",
+        json!({"path":"unrelated.py","content":"x"}),
+        "OK: wrote 'unrelated.py' (1 lines, 1 bytes)".into(),
+    );
+    assert!(view(&t).is_none());
+}

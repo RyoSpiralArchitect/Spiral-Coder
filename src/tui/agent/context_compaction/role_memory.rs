@@ -7,6 +7,7 @@ use crate::streaming::ToolCallData;
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
 
+pub(crate) mod failed_revision;
 pub(crate) mod fixture_measurement;
 pub(crate) mod input_probe;
 pub(crate) mod reread;
