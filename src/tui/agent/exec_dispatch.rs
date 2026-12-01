@@ -299,6 +299,18 @@ Do NOT run the exact same command again without a material change.",
         None
     };
     let observed_comparison = comparison_receipt.is_some();
+    let fixture_receipt = if effective_exit_code == 0 && !escaped_tool_root {
+        super::context_compaction::role_memory::fixture_measurement::capture(
+            ctx.messages,
+            tc,
+            ctx.tool_root_abs.as_deref(),
+            &cwd_used_label,
+            &stdout,
+        )
+    } else {
+        None
+    };
+    let fixture_measurement = fixture_receipt.is_some();
 
     let tool_output = if effective_exit_code == 0 {
         let base = build_ok_tool_output(&stdout);
@@ -322,13 +334,15 @@ This is blocked to prevent nested-repo / accidental repo-root modifications.\n\n
     ctx.edit_failures
         .on_result(tc, &tool_output, ctx.exec_verification_context);
     *ctx.file_tool_consec_failures = ctx.edit_failures.count();
-    ctx.recovery.focus.record_result(
-        tc,
-        &tool_output,
-        ctx.tool_root_abs.as_deref(),
-        ctx.test_cmd,
-        ctx.exec_verification_context,
-    );
+    if !fixture_measurement {
+        ctx.recovery.focus.record_result(
+            tc,
+            &tool_output,
+            ctx.tool_root_abs.as_deref(),
+            ctx.test_cmd,
+            ctx.exec_verification_context,
+        );
+    }
 
     let result_label = if effective_exit_code == 0 {
         format!("[RESULT][{:?}] exit=0\n", *ctx.state)
@@ -345,7 +359,7 @@ This is blocked to prevent nested-repo / accidental repo-root modifications.\n\n
     };
     let cargo_inputs =
         cargo_input_probe.map(|p| p.finish(effective_exit_code == 0, &stdout, &stderr));
-    let message = report_counts::capture(
+    let mut message = report_counts::capture(
         CargoInputReceipt::attach(
             cargo_inputs,
             ctx.recovery.focus.tool_message(tc, history_tool_output),
@@ -353,6 +367,9 @@ This is blocked to prevent nested-repo / accidental repo-root modifications.\n\n
         &stdout,
         &stderr,
     );
+    if let Some(receipt) = fixture_receipt {
+        receipt.attach(&mut message);
+    }
     let message = if exit_code > 0
         && !escaped_tool_root
         && ctx.tool_root_abs.as_deref() == Some(cwd_used_label.as_str())
@@ -374,7 +391,13 @@ This is blocked to prevent nested-repo / accidental repo-root modifications.\n\n
     // Update failure memory + recovery governor + possibly inject a system hint.
     let classification = ctx.exec_verification_context.classify(&command);
     let verify_level = classification.verification;
-    let exec_kind = classification.kind;
+    // The test can build or touch files, so the generic proof ledger still observes the exec.
+    // Its measured control and variant are a diagnostic for the active failure.
+    let exec_kind = if fixture_measurement {
+        ExecKind::Diagnostic
+    } else {
+        classification.kind
+    };
     exec_proof::record_result(
         &command,
         ctx.exec_verification_context,
@@ -445,6 +468,9 @@ Action: re-run from tool_root, avoid `cd ..` / absolute paths, and verify `pwd` 
         }
     }
 
+    if fixture_measurement {
+        hint = Some(super::context_compaction::role_memory::fixture_measurement::GUIDANCE.into());
+    }
     let hint_clone_for_reflect = hint.clone();
     *ctx.pending_system_hint = hint;
     *ctx.state = if effective_exit_code != 0 || ctx.recovery.in_recovery() {

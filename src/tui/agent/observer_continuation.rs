@@ -109,6 +109,7 @@ impl Observation {
         let task = crate::task_origin::root_user_text(&session.messages);
         Catalog::from_root(task)
             .with_comparison(obligations.diagnostic_followup.as_ref())
+            .with_input_probe(obligations.input_probe.as_ref())
             .resolve(&mut selection, Some(root))
             .ok()?;
         let arguments: Value = serde_json::from_str(&selection.arguments).ok()?;
@@ -136,7 +137,13 @@ impl Observation {
         let is_focused_comparison = obligations
             .diagnostic_followup
             .is_some_and(|followup| followup.matches_unittest_comparison(&arguments));
-        (is_pending_exact || is_focused_comparison).then_some(Self {
+        let is_fixture_probe = cwd == root
+            && obligations.required_recheck.is_none()
+            && obligations
+                .input_probe
+                .as_ref()
+                .is_some_and(|p| p.check.command == command);
+        (is_pending_exact || is_focused_comparison || is_fixture_probe).then_some(Self {
             tool: "exec",
             arguments,
             wire_arguments: args.clone(),

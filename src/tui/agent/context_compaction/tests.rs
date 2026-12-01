@@ -88,7 +88,7 @@ fn long_coder_task_references_the_human_message_and_keeps_pending_requirements()
     assert_eq!(original["source"], "conversation_user_message");
     assert!(task.starts_with(original["starts_with"].as_str().unwrap()));
     assert_eq!(original["total_chars"], task.chars().count());
-    assert_eq!(coder(&native, None).0, native);
+    assert_eq!(coder(&native, None, None).0, native);
     assert!(view["task_requirements"].get("pending").is_none());
     assert_eq!(
         view["task_requirements"]["requirements"],
@@ -192,7 +192,7 @@ fn long_iterations_compress_wire_history_without_changing_native_proof_or_resume
         let before = native.clone();
         let obligations = json!(task_obligations::project(&native, None));
         let proof = json!(evidence_packet::project(&native, None));
-        let (projected, metrics) = coder(&native, None);
+        let (projected, metrics) = coder(&native, None, None);
         assert!(metrics.compacted_exchanges >= 20, "{metrics:?}");
         assert!(
             metrics.after_bytes < metrics.before_bytes / 2,
@@ -272,7 +272,7 @@ fn old_reads_keep_their_header_and_diagnostics_keep_their_excerpts() {
         &format!("{range_header}\nold range text"),
     );
     add_edits(&mut messages, 18, 9);
-    let (wire, metrics) = coder(&messages, None);
+    let (wire, metrics) = coder(&messages, None, None);
     assert!(metrics.compacted_exchanges > 0);
     let historical = wire
         .iter()
@@ -347,7 +347,7 @@ fn new_human_task_compresses_earlier_reads_without_importing_old_proof() {
     messages.push(request.clone());
     let evidence = json!(evidence_packet::project(&messages, None));
     assert_eq!(evidence["pending_exact_checks"], json!(["cargo test"]));
-    let (wire, metrics) = coder(&messages, None);
+    let (wire, metrics) = coder(&messages, None, None);
     assert!(metrics.compacted_exchanges >= 20, "{metrics:?}");
     assert!(
         metrics.after_bytes < metrics.before_bytes / 2,
@@ -419,7 +419,7 @@ fn signed_malformed_denied_and_current_exchanges_survive_pressure_verbatim() {
         messages.push(json!({"role":"assistant","content":"<think>goal: repair</think>"}));
     }
     messages.push(json!({"role":"assistant","tool_calls":[{"id":"incomplete","function":{"name":"exec","arguments":"{}"}}]}));
-    let (projected, metrics) = coder(&messages, None);
+    let (projected, metrics) = coder(&messages, None, None);
     assert!(metrics.compacted_exchanges > 0);
     for message in protected {
         assert!(projected.contains(&message));
@@ -437,7 +437,7 @@ fn signed_malformed_denied_and_current_exchanges_survive_pressure_verbatim() {
     );
     assert_eq!(google[1], messages[1]);
     let oversized = vec![json!({"role":"user","content":"mandatory ".repeat(20000)})];
-    let (unchanged, metrics) = coder(&oversized, None);
+    let (unchanged, metrics) = coder(&oversized, None, None);
     assert_eq!(unchanged, oversized);
     assert!(metrics.protected_overflow);
 }

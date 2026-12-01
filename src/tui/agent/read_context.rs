@@ -68,6 +68,63 @@ pub(super) fn matching_snapshot(
     (retained == fresh).then_some(fresh)
 }
 
+/// Recompute only a recorded native file edit against a complete prior
+/// revision. Tool hashes are diagnostic fingerprints, not verification proof.
+pub(super) fn reconstruct_edit(
+    tool: &str,
+    path: &str,
+    args: &Value,
+    before: &str,
+    rendered_read_hash: Option<u64>,
+    result: &str,
+) -> Option<String> {
+    use super::verification::{fmt_hash, hash_text};
+    let mut fingerprints = result
+        .lines()
+        .filter_map(|line| line.strip_prefix("[hash] "));
+    let recorded = fingerprints.next()?;
+    if fingerprints.next().is_some() {
+        return None;
+    }
+    let (before_hash, after_hash) = recorded.strip_prefix("before=")?.split_once(" after=")?;
+    // The file tool's approval cache can hold a complete native read rendering
+    // rather than bare contents. Compare only the rendering we actually observed.
+    if before_hash != fmt_hash(hash_text(before))
+        && rendered_read_hash.is_none_or(|hash| before_hash != fmt_hash(hash))
+    {
+        return None;
+    }
+    let header = result.lines().next()?;
+    let after = if tool == "patch_file" {
+        if !header.starts_with(&format!("OK: patched '{path}' (")) {
+            return None;
+        }
+        crate::file_tools::json_patch::prepare(path, before, args).ok()?
+    } else if tool == "write_file" {
+        let after = args["content"].as_str()?;
+        if header
+            != format!(
+                "OK: wrote '{path}' ({} lines, {} bytes)",
+                after.lines().count(),
+                after.len()
+            )
+        {
+            return None;
+        }
+        after.to_owned()
+    } else if tool == "apply_diff" {
+        let (after, report) =
+            crate::file_tools::edit_preview::diff(path, before, args["diff"].as_str()?).ok()?;
+        if report.lines().next() != Some(header) {
+            return None;
+        }
+        after
+    } else {
+        return None;
+    };
+    (after_hash == fmt_hash(hash_text(&after)) && before != after).then_some(after)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

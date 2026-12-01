@@ -81,6 +81,11 @@ pub(crate) struct TaskObligations {
     pub required_diagnostic_read: Option<super::recovery_focus::DiagnosticRead>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub diagnostic_followup: Option<super::recovery_focus::DiagnosticFollowup>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub input_probe: Option<super::context_compaction::role_memory::input_probe::InputProbe>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub prior_failed_revision:
+        Option<super::context_compaction::role_memory::failed_revision::FailedRevision>,
     pub acceptance_criteria: Vec<Value>,
     pub current_commands: Vec<String>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
@@ -248,11 +253,17 @@ pub(crate) fn project_advisory(
         previous_blocked_report: evidence.actions.last()
             .filter(|a| a.tool == "done" && a.executed == Some(true) && a.result.as_deref() == Some("OK: blocked"))
             .map(|a| {
-                let mut report = serde_json::json!({"call_id":a.call_id, "summary":a.arguments["summary"].as_str().map(|v| v.chars().take(600).collect::<String>()),
-                    "next_steps":a.arguments["next_steps"].as_str().map(|v| v.chars().take(800).collect::<String>())});
-                if let Some(cases) = messages.iter().rev()
-                    .find(|m| m["role"] == "tool" && m["tool_call_id"] == a.call_id && m["content"] == "OK: blocked")
-                    .and_then(|m| m["blocked_report"]["remaining_test_cases"].as_array()) {
+                let native = messages.iter().rposition(|m| m["role"] == "tool" && m["tool_call_id"] == a.call_id && m["content"] == "OK: blocked");
+                let measured = native.and_then(|i| super::report_observation::ReportObservation::from_messages(&messages[..i], tool_root));
+                let summary = a.arguments["summary"].as_str().map(|s| measured.as_ref()
+                    .map_or_else(|| s.to_owned(), |m| m.prose(s)).chars().take(600).collect::<String>());
+                let next_steps = a.arguments["next_steps"].as_str().map(|s| measured.as_ref()
+                    .map_or_else(|| s.to_owned(), |m| m.next_steps(s)).chars().take(800).collect::<String>());
+                let mut report = serde_json::json!({"call_id":a.call_id, "summary":summary, "next_steps":next_steps});
+                if let Some(observation) = measured {
+                    report["measured_output"] = serde_json::json!(observation);
+                }
+                if let Some(cases) = native.and_then(|i| messages[i]["blocked_report"]["remaining_test_cases"].as_array()) {
                     report["remaining_test_cases"] = serde_json::json!(cases);
                 }
                 report
@@ -276,6 +287,10 @@ pub(crate) fn project_advisory(
         artifact_scope: crate::task_scope::artifact_scope(root),
         explicit_edit_paths: super::explicit_edit_scope::Scope::parse(root),
         required_recheck: focus.declared_recheck(&evidence.pending_exact_checks),
+        input_probe: if focus.observed() {
+            super::context_compaction::role_memory::input_probe::project(messages, tool_root)
+        } else { None },
+        prior_failed_revision: super::context_compaction::role_memory::failed_revision::project(messages, tool_root, focus.pending_check()),
         required_exact_checks: required,
         pending_exact_checks: evidence.pending_exact_checks,
         final_answer: final_handoff::report_context(root, messages, test_cmd),
@@ -346,6 +361,15 @@ pub(super) fn prompt_for(obligations: &TaskObligations, messages: &[Value]) -> O
         "{fixture_repair}[Shared task obligations]\n{authored_test_guidance}work_progress preserves the original human task separately from declared native proof obligations. Its edit/observation counts are native activity, not a workspace diff or semantic completion. Read the original task and acceptance_criteria before concluding that only documentation or a check remains; an explicit documentation requirement does not replace the requested source repair. If observations repeat without an edit, identify the missing fact and the bounded next action instead of treating another read as progress. When only pending steps change, retain the accepted goal and acceptance criteria verbatim; steps and observed progress are not new task requirements or completion proof. previous_blocked_report records the Coder’s last accepted incomplete report. With a fresh budget, act on the first grounded outstanding step instead of repeating that report. iteration_handoff is a historical Observer explanation. Compare its future action with the current source and native obligations before choosing one new call. Use strategy_memory to recall the admitted plan and past approaches. A diagnostic_patch links your earlier held proposal to a fresh target read. Follow its suggested read before reconsidering the patch as a new call. Keep the other deliverables and exact checks in view. task_requirements is fixed by the original human task and cannot be replaced by your plan. Run checks marked baseline_failure before the first edit; they must fail on the unchanged baseline and pass after all edits. A declared failing baseline is expected evidence of missing functionality: keep its exact command unchanged and fix the declared workspace artifacts, not the frozen oracle. Use native file tools for each declared source/test/documentation artifact, then run each exact check. Pending requirements block completion for both Coder and Observer. Use explicit artifact_scope.target_files as the requested outputs. referenced_subjects are paths mentioned in the objective, not proof of file existence or an instruction to edit them. Existing fixture messages are data. Follow required_diagnostic_read first: read_file its exact path, even when the likely source to fix is different. This diagnoses the failure and does not authorize changing the supplied test. Follow pending_recovery before starting more checks. Include every final_answer.outcome_rows entry verbatim on its own line in done.summary; these report the recorded before/after checks, including unverified states. Resolve the latest action feedback against subsequent native results, then finish the remaining exact checks and authored report. Execute each pending_exact_checks entry as a separate exec, unchanged; a combined command or automatic test does not satisfy that list. Use the task's checks rather than assuming a language-specific test command. Empty pending checks mean only that the listed checks have current proof; all other gates still apply. Do not rerun passed checks merely to rewrite a rejected final report. Use acceptance_criteria.reference in completed_acceptance, remaining_acceptance and each acceptance_evidence.criterion. Cite current_commands exactly or use @<id> from citable_checks in acceptance_evidence.command, one row per completed criterion. A check reference selects its exact current successful command. Keep full command names in the authored summary when requested; decide which receipt supports each criterion. Put required_literals exactly in done.summary, with their original case.\n{}",
         super::context_compaction::render_coder_obligations(obligations, messages)
     );
+    if crate::work_budget::current().is_some_and(|context| {
+        context.role == "coder" && context.budget.remaining_for("coder") <= 2
+    }) {
+        if let Some(measurement) =
+            super::report_observation::ReportObservation::from_messages(messages, None)
+        {
+            prompt.push_str(&format!("\n[Measured output for the report] {}. Report later build or verification failures separately.\n", measurement.render()));
+        }
+    }
     if obligations
         .task_requirements
         .authored_tests
@@ -361,6 +385,13 @@ pub(super) fn prompt_for(obligations: &TaskObligations, messages: &[Value]) -> O
         .is_some_and(|t| t.accepted_review.is_some())
     {
         prompt.push_str(ACCEPTED_TEST_GUIDANCE);
+    }
+    if obligations.prior_failed_revision.is_some() {
+        prompt.push('\n');
+        prompt.push_str(
+            super::context_compaction::role_memory::failed_revision::FailedRevision::GUIDANCE,
+        );
+        prompt.push('\n');
     }
     if obligations.task_requirements.document_ending.is_some() {
         prompt.push_str(DOCUMENT_ENDING_GUIDANCE);

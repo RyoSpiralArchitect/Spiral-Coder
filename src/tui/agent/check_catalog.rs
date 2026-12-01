@@ -51,6 +51,16 @@ impl Catalog {
         self
     }
 
+    pub(super) fn with_input_probe(
+        mut self,
+        probe: Option<&super::context_compaction::role_memory::input_probe::InputProbe>,
+    ) -> Self {
+        if self.error.is_none() {
+            self.checks.extend(probe.map(|p| p.check.clone()));
+        }
+        self
+    }
+
     fn parse(root: &str) -> Result<Vec<Check>> {
         let required = benchmark_proof::required_commands(root);
         let mut checks = required
@@ -133,7 +143,9 @@ impl Catalog {
             return Some(format!("[Check selections unavailable] {error}. Use the original exact commands; all task obligations remain."));
         }
         let display: Vec<_> = choices.iter().map(|row| {
-            if row.id.starts_with("unittest:") {
+            if row.id.starts_with("input-probe:") {
+                json!({"id":row.id, "purpose":"Run the unchanged fixture and a copy with one fewer record. Compare measured public fields. Select this ID alone."})
+            } else if row.id.starts_with("unittest:") {
                 json!({"id":row.id, "purpose":"Compare the failing unittest assertion at tool_root. Select this ID alone."})
             } else {
                 json!(row)

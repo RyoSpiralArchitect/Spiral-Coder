@@ -79,14 +79,18 @@ pub(crate) fn verbatim_tool_results(
         omitted_history_entries: 0,
         protected_overflow: false,
     };
-    history::project(messages, test_cmd, &mut metrics, false)
+    history::project(messages, test_cmd, None, &mut metrics, false)
         .iter()
         .filter(|message| message["role"] == "tool")
         .filter_map(|message| message["tool_call_id"].as_str().map(str::to_owned))
         .collect()
 }
 
-pub(crate) fn coder(messages: &[Value], test_cmd: Option<&str>) -> (Vec<Value>, Metrics) {
+pub(crate) fn coder(
+    messages: &[Value],
+    test_cmd: Option<&str>,
+    tool_root: Option<&str>,
+) -> (Vec<Value>, Metrics) {
     let before_bytes = wire_bytes(messages);
     let mut metrics = Metrics {
         version: 1,
@@ -102,7 +106,7 @@ pub(crate) fn coder(messages: &[Value], test_cmd: Option<&str>) -> (Vec<Value>, 
     if before_bytes <= TARGET_BYTES {
         return (messages.to_vec(), metrics);
     }
-    let projected = history::project(messages, test_cmd, &mut metrics, true);
+    let projected = history::project(messages, test_cmd, tool_root, &mut metrics, true);
     let after_bytes = wire_bytes(&projected);
     if after_bytes >= before_bytes {
         metrics.compacted_exchanges = 0;

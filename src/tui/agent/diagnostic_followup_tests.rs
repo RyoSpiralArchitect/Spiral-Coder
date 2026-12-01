@@ -1,7 +1,15 @@
 use super::*;
 
+#[path = "diagnostic_followup_tests/comparison_handoff.rs"]
+mod comparison_handoff;
+#[path = "diagnostic_followup_tests/failed_revision.rs"]
+mod failed_revision;
+#[path = "diagnostic_followup_tests/reread_handoff.rs"]
+mod reread_handoff;
 #[path = "diagnostic_followup_tests/source_repair.rs"]
 mod source_repair;
+#[path = "diagnostic_followup_tests/unchanged_after_edit.rs"]
+mod unchanged_after_edit;
 use crate::tui::agent::{self, AgenticStartState};
 
 const CHECK: &str = "python3 -S -m unittest -v test_failure";

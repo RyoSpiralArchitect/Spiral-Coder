@@ -30,7 +30,12 @@ pub(in crate::tui::events) fn native_work_remains(
         && !agent::evidence_packet::project(messages, test_command).has_approval_barrier()
 }
 
-pub(in crate::tui::events) fn rejected_repair_work_return(app: &App) -> Option<usize> {
+pub(in crate::tui::events) struct RejectedRepair {
+    pub id: usize,
+    pub handoff: Option<RereadHandoff>,
+}
+
+pub(in crate::tui::events) fn rejected_repair_work_return(app: &App) -> Option<RejectedRepair> {
     let request = app.observer_assist_request.as_ref()?;
     if !request.repair_started
         || request.terminal_diagnosis
@@ -58,20 +63,22 @@ pub(in crate::tui::events) fn rejected_repair_work_return(app: &App) -> Option<u
     let test_command = app.project_test_cmd.as_deref();
     // The same native resolution that refused to forward the reply: framing or
     // schema errors, and parsed actions that fail the action contract.
-    let unusable = suggestion::transport_issue_for_raw(raw).is_some()
-        || crate::observer_action::resolve_advice(
-            raw,
-            messages,
-            test_command,
-            super::super::observer_assist::execution_root(app).as_deref(),
-            Some(work.coder_remaining()),
-        )
-        .issue
-        .is_some();
-    if !unusable {
+    let resolution = crate::observer_action::resolve_advice(
+        raw,
+        messages,
+        test_command,
+        super::super::observer_assist::execution_root(app).as_deref(),
+        Some(work.coder_remaining()),
+    );
+    if (resolution.issue.is_none() && suggestion::transport_issue_for_raw(raw).is_none())
+        || !native_work_remains(messages, test_command, work.coder_remaining())
+    {
         return None;
     }
-    native_work_remains(messages, test_command, work.coder_remaining()).then_some(wire.id)
+    Some(RejectedRepair {
+        id: wire.id,
+        handoff: resolution.reread_handoff,
+    })
 }
 
 /// The test plan is already in the Coder's native history, and the scheduler
@@ -92,7 +99,7 @@ fn take_rejected_test_review(app: &mut App) -> Option<usize> {
     {
         return None;
     }
-    let id = rejected_repair_work_return(app)?;
+    let id = rejected_repair_work_return(app)?.id;
     app.observer_assist_request = None;
     Some(id)
 }

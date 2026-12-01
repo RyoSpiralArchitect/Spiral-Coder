@@ -7,6 +7,12 @@ use crate::streaming::ToolCallData;
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
 
+pub(crate) mod failed_revision;
+pub(crate) mod fixture_measurement;
+pub(crate) mod input_probe;
+pub(crate) mod reread;
+pub(crate) mod unchanged;
+
 struct Receipt<'a> {
     call: ToolCallData,
     row: &'a Value,
@@ -76,7 +82,12 @@ fn edit(receipt: &Receipt<'_>) -> Option<Value> {
     Some(json!({"path":path, "tool":call.name, "call_id":call.id}))
 }
 
-fn assertion_at_failure<'a>(output: &str, path: &str, cwd: &str, body: &'a str) -> Option<&'a str> {
+fn assertion_at_failure<'a>(
+    output: &str,
+    path: &str,
+    cwd: &str,
+    body: &'a str,
+) -> Option<(&'a str, Option<usize>)> {
     let file = std::path::Path::new(cwd).join(path);
     let absolute = format!("File \"{}\", line ", file.to_str()?);
     let relative = format!("File \"{path}\", line ");
@@ -88,19 +99,28 @@ fn assertion_at_failure<'a>(output: &str, path: &str, cwd: &str, body: &'a str) 
                 .strip_prefix(&absolute)
                 .or_else(|| line.strip_prefix(&relative))?
                 .split_once(',')?;
-            let source = body
-                .lines()
-                .nth(n.parse::<usize>().ok()?.checked_sub(1)?)?
-                .trim();
-            (source.contains("assertEqual(") && source.len() <= 320).then_some(source)
+            let line_number = n.parse::<usize>().ok()?;
+            let source = body.lines().nth(line_number.checked_sub(1)?)?.trim();
+            (source.contains("assertEqual(") && source.len() <= 320)
+                .then_some((source, line_number))
         });
-    let first = sites.next()?;
-    sites.all(|other| other == first).then_some(first)
+    let (assertion, first_line) = sites.next()?;
+    let mut unique_line = Some(first_line);
+    for (other, line) in sites {
+        if other != assertion {
+            return None;
+        }
+        if line != first_line {
+            unique_line = None;
+        }
+    }
+    Some((assertion, unique_line))
 }
 
 struct Comparison {
     observation: Value,
     current: Option<OutputComparison>,
+    assertion_site: Option<(String, usize)>,
 }
 
 fn comparison(task: &[Value], results: &[Receipt<'_>], root: Option<&str>) -> Option<Comparison> {
@@ -170,7 +190,8 @@ fn comparison(task: &[Value], results: &[Receipt<'_>], root: Option<&str>) -> Op
                 == Some(source.failure_path.as_str())
         });
     let mut current = None;
-    if let Some(assertion) = read.row["content"]
+    let mut assertion_site = None;
+    if let Some((assertion, line)) = read.row["content"]
         .as_str()
         .filter(|_| read.index > original.index && !source_changed)
         .and_then(|out| crate::file_tools::read_range::fresh_full_body(&source.failure_path, out))
@@ -183,6 +204,7 @@ fn comparison(task: &[Value], results: &[Receipt<'_>], root: Option<&str>) -> Op
             )
         })
     {
+        assertion_site = line.map(|n| (source.failure_path.clone(), n));
         observation["assertion_from_source"] = json!(assertion);
         if let Some(binding) = super::operand_binding::bind(assertion, frame) {
             observation.as_object_mut()?.remove("frame");
@@ -211,15 +233,11 @@ fn comparison(task: &[Value], results: &[Receipt<'_>], root: Option<&str>) -> Op
     Some(Comparison {
         observation,
         current,
+        assertion_site,
     })
 }
 
-/// Independently resolve the same native observation at forwarding time.
-pub(crate) fn edit_comparison(
-    messages: &[Value],
-    root: Option<&str>,
-    path: &str,
-) -> Option<(OutputComparison, bool)> {
+fn task_comparison(messages: &[Value], root: Option<&str>) -> Option<Comparison> {
     let task = crate::task_origin::current_task_messages(messages);
     if !task
         .first()
@@ -230,18 +248,54 @@ pub(crate) fn edit_comparison(
     {
         return None;
     }
-    let comparison = comparison(task, &receipts(task), root)?;
-    let changes = comparison.current?;
-    let declared_source = requirement_proof::parse(crate::task_origin::root_user_text(task))
-        .ok()
-        .flatten()
-        .is_some_and(|contract| {
-            contract.has_source_for_baseline(
-                path,
-                comparison.observation["check"].as_str().unwrap_or_default(),
-            )
-        });
-    Some((changes, declared_source))
+    comparison(task, &receipts(task), root)
+}
+
+pub(crate) fn current_output(messages: &[Value], root: Option<&str>) -> Option<OutputComparison> {
+    task_comparison(messages, root)?.current
+}
+
+/// A superseded capture may label what an earlier run printed, never what the
+/// current checkout prints. A passing original check retires both views.
+pub(crate) fn measured_read_output(
+    messages: &[Value],
+    root: Option<&str>,
+) -> Option<(OutputComparison, bool)> {
+    let comparison = task_comparison(messages, root)?;
+    if let Some(current) = comparison.current {
+        return Some((current, true));
+    }
+    let observation = comparison.observation;
+    let old = OutputComparison::from_binding(
+        observation["comparison_call_id"].as_str()?,
+        &observation["source_bound_operands"],
+    )?;
+    Some((old, false))
+}
+
+/// Independently resolve the same native observation at forwarding time.
+pub(crate) fn edit_comparison(
+    messages: &[Value],
+    root: Option<&str>,
+    path: &str,
+) -> Option<(OutputComparison, bool)> {
+    let comparison = task_comparison(messages, root)?;
+    let declared_source = comparison.declares_source(messages, path);
+    Some((comparison.current?, declared_source))
+}
+
+impl Comparison {
+    fn declares_source(&self, messages: &[Value], path: &str) -> bool {
+        requirement_proof::parse(crate::task_origin::root_user_text(messages))
+            .ok()
+            .flatten()
+            .is_some_and(|contract| {
+                contract.has_source_for_baseline(
+                    path,
+                    self.observation["check"].as_str().unwrap_or_default(),
+                )
+            })
+    }
 }
 
 fn review_exchange(task: &[Value], results: &[Receipt<'_>]) -> Option<Value> {
@@ -274,16 +328,26 @@ fn coder_report(task: &[Value], results: &[Receipt<'_>]) -> Option<Value> {
     }
     let args: Value = serde_json::from_str(&receipt.call.arguments).ok()?;
     let quote = args["summary"].as_str()?.trim();
-    if quote.is_empty() || receipt.row["blocked_report"]["summary"].as_str()? != quote {
+    let observation = super::super::report_observation::ReportObservation::from_messages(
+        &task[..receipt.index - 1],
+        None,
+    );
+    let prose = observation
+        .as_ref()
+        .map_or_else(|| quote.to_owned(), |o| o.prose(quote));
+    let saved = receipt.row["blocked_report"]["summary"].as_str()?;
+    // Old reports stored the authored prose verbatim. Check both representations
+    // against the native call before carrying either across a role boundary.
+    if quote.is_empty() || (saved != quote && saved != prose) {
         return None;
     }
     Some(
         json!({"author":"Coder","outcome":"blocked","call_id":receipt.call.id,
-        "summary_excerpt":super::super::truncate_output(quote,400)}),
+        "summary_excerpt":super::super::truncate_output(&prose,400)}),
     )
 }
 
-pub(super) fn facts(messages: &[Value]) -> Option<Value> {
+pub(super) fn facts(messages: &[Value], root: Option<&str>) -> Option<Value> {
     let task = crate::task_origin::current_task_messages(messages);
     if !task
         .first()
@@ -306,7 +370,13 @@ pub(super) fn facts(messages: &[Value]) -> Option<Value> {
     if let Some(review) = review_exchange(task, &results) {
         facts.insert("review_exchange".into(), review);
     }
-    if let Some(mut frame) = comparison(task, &results, None) {
+    if let Some(measurement) = fixture_measurement::latest(task, &results, root) {
+        facts.insert("fixture_measurement".into(), measurement);
+    }
+    if let Some(mut frame) = comparison(task, &results, root) {
+        if let Some(probe) = unchanged::project(task, &results, &frame) {
+            frame.observation["unchanged_after_edit"] = json!(probe);
+        }
         if let Some(changes) = frame.current {
             frame.observation["output_comparison"] = json!(changes);
         }
@@ -321,7 +391,15 @@ pub(super) fn view(role: &str, facts: &Value) -> Value {
     } else {
         "I am continuing the Observer role. I supplied the recorded Observer proposals. The Coder made the edits, replies and reports."
     };
-    json!({"perspective":perspective,"use":"Runtime-assembled role history. First person identifies a task role across calls. Compare prior claims with the tool observation and its source before choosing the next action. Agreement between roles can repeat an error. An edit records a change. Verify its correctness with a check.","receipts":facts})
+    let mut history = json!({"perspective":perspective,"use":"Runtime-assembled role history. First person identifies a task role across calls. Compare prior claims with the tool observation and its source before choosing the next action. Agreement between roles can repeat an error. An edit records a change. Verify its correctness with a check. When reporting numbers, stdout is the observed operand and the other assertion operand supplies the expected value. If the comparison predates a change, report it as historical and give the latest check outcome separately.","receipts":facts});
+    if role == "Coder"
+        && facts
+            .pointer("/tool_observation/unchanged_after_edit")
+            .is_some()
+    {
+        history["input_probe"] = json!(unchanged::PROBE);
+    }
+    history
 }
 
 pub(crate) fn attach_observer(packet: &mut Value, messages: &[Value]) {
@@ -340,7 +418,7 @@ pub(crate) fn attach_observer(packet: &mut Value, messages: &[Value]) {
     {
         return;
     }
-    if let Some(facts) = facts(task) {
+    if let Some(facts) = facts(task, fields.get("tool_root").and_then(Value::as_str)) {
         fields.insert("role_history".into(), view("Observer", &facts));
     }
 }
@@ -354,7 +432,14 @@ pub(crate) fn observer_prefix(packet: &Value) -> String {
         .pointer("/receipts/tool_observation/output_comparison")
         .is_some()
     {
-        prefix.push_str("For a source edit addressing a named output_comparison field, trace the failing input through the proposed change. Distinguish values stored in the input from values returned on stdout. In the primary suggestion include output_effect with comparison_call_id, field, observed and predicted integer. Predict the public value this edit would produce, using the observed branch. If it would stay the same or the branch is unknown, choose a discriminating observation. The original check measures the result after the edit.\n");
+        prefix.push_str("Use output_comparison as the measurement for this input: observed is what stdout returned, target is what the assertion expects. For a read, identify the unresolved branch or value the read will distinguish. For a source edit addressing a named field, trace the failing input through the proposed change. Distinguish stored input values from returned output. Include output_effect with comparison_call_id, field, observed and predicted integer. If the output would stay the same or the branch is unknown, choose a discriminating observation. The original check measures the result after the edit.\n");
+    }
+    if history
+        .pointer("/receipts/tool_observation/unchanged_after_edit")
+        .is_some()
+    {
+        prefix.push_str(unchanged::PROBE);
+        prefix.push('\n');
     }
     prefix
 }

@@ -30,7 +30,7 @@ pub(super) async fn send_coder_input_with_window(
     input: CoderInput,
     window: Option<serde_json::Value>,
 ) {
-    let text = text.trim().to_string();
+    let mut text = text.trim().to_string();
     if text.is_empty() || app.coder.streaming {
         return;
     }
@@ -52,6 +52,20 @@ pub(super) async fn send_coder_input_with_window(
     // Abort any previous task before starting a new one.
     if let Some(handle) = app.coder_task.take() {
         handle.abort();
+    }
+
+    if input == CoderInput::RuntimeContinuation
+        && text == "Continue."
+        && window.is_none()
+        && app.pending_observer_hint.is_none()
+        && !app.report_closeout_attempted
+    {
+        if let Some(handoff) =
+            observer_request::rejected_repair_work_return(app).and_then(|r| r.handoff)
+        {
+            text.push('\n');
+            text.push_str(&handoff.guidance());
+        }
     }
 
     // Reset state for the new send.

@@ -16,7 +16,7 @@ fn key(name: &str, args: &Value) -> Option<String> {
 
 /// Cache annotations do not constitute new information. Pruned results cannot
 /// establish that the same contents were seen twice.
-fn native_observation<'a>(name: &str, args: &Value, text: &'a str) -> Option<&'a str> {
+pub(super) fn native_observation<'a>(name: &str, args: &Value, text: &'a str) -> Option<&'a str> {
     if name == "search_files" {
         let header = text.lines().next()?;
         return ((header.starts_with("[search_files: '")
@@ -191,6 +191,12 @@ fn unchanged_reads(messages: &[Value], args: &Value, tool_root: Option<&str>) ->
     reads
 }
 
+pub(crate) struct VisibleReread {
+    pub path: String,
+    pub repeats: usize,
+    pub call_id: String,
+}
+
 /// A read that would return, for the third time or more, the same bytes the
 /// same arguments already returned while the file stayed unchanged, while the
 /// Coder's request still shows one of those results in full. The diagnosis of
@@ -204,7 +210,7 @@ pub(crate) fn unchanged_reread(
     args: &Value,
     tool_root: Option<&str>,
     test_cmd: Option<&str>,
-) -> Option<(String, usize)> {
+) -> Option<VisibleReread> {
     if tool != "read_file" {
         return None;
     }
@@ -229,10 +235,17 @@ pub(crate) fn unchanged_reread(
     // Once the request is compacted, an older result is only a history entry
     // without the file's text, and the projection tells the Coder to reread.
     let visible = super::context_compaction::verbatim_tool_results(messages, test_cmd);
-    if !reads.calls.iter().any(|id| visible.contains(id)) {
-        return None;
-    }
-    Some((path, reads.calls.len()))
+    let call_id = reads
+        .calls
+        .iter()
+        .rev()
+        .find(|id| visible.contains(*id))?
+        .clone();
+    Some(VisibleReread {
+        path,
+        repeats: reads.calls.len(),
+        call_id,
+    })
 }
 
 /// Failing case labels from the latest executed command, when it failed.
@@ -305,7 +318,8 @@ pub(super) fn unchanged_read_block(
     test_cmd: Option<&str>,
 ) -> Option<String> {
     let args = serde_json::from_str::<Value>(&call.arguments).ok()?;
-    let (path, repeats) = unchanged_reread(messages, &call.name, &args, tool_root, test_cmd)?;
+    let VisibleReread { path, repeats, .. } =
+        unchanged_reread(messages, &call.name, &args, tool_root, test_cmd)?;
     Some(format!(
         "[Progress Gate]\n{path} {UNCHANGED_READ}: the same native result came back {repeats} times in this task, and your context still shows it in full. Reading it again adds no evidence.{}\nUse that content: compare it with the latest failure and decide the next step, or read another range or file you still need. This read is refused only once: if you still need it, the next identical call runs. No edit is forced by this gate.",
         latest_failure(messages)

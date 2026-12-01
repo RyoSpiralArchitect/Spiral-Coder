@@ -297,6 +297,66 @@ Request context compression:
   Other forms retain the signed frame. A later successful run of the same
   check in the same directory retires that comparison. The native transcript
   and completion checks keep their original inputs.
+- A fresh comparison of decoded JSON stdout can record `unchanged_after_edit`
+  for a labelled input with unambiguous differing integer fields.
+  It links a pair of consecutive source-bound comparisons of the same labelled
+  input to one declared source edit and its subsequent failed baseline check.
+  Both captures must agree on the assertion site, command, working directory and
+  all differing field values. The role history cites the native call IDs and
+  can quote a short excerpt from the patch. The Observer can ask the Coder
+  to vary one input on a disposable copy and predict which output would
+  distinguish competing explanations. A saved projection grants no execution
+  authority or verification credit.
+- For a fresh repeated difference, `task_obligations.input_probe` can offer
+  a diagnostic exec check. It binds one unittest method, assertion line, input
+  label, native test-source hash and observed integer values. Its two comparison
+  IDs bracket `source_edit_count` changes to one declared source file.
+  Additional writes to explicitly declared Markdown documentation are counted
+  in `documentation_edit_count`. All of these writes must precede the failed
+  recheck. The single-edit attribution in role history requires exactly one
+  source edit and zero documentation edits. When the test
+  invoked a local build on a disposable directory containing an identifiable
+  JSON record array, the check runs the same CLI twice on a separate copy at
+  the same path. It verifies the original public output, removes the last
+  record and reports the two measured outputs. The receipt can include up to
+  eight other changed public integer values, with their JSON pointers and
+  before/after values, even if the failing totals stayed fixed. Ambiguous inputs, source drift
+  and failed controls yield an inconclusive result. A high-confidence Observer
+  request to reread an edited file already read in full can carry this exec
+  instead. The Coder retains its accept, defer and override choices. The
+  original declared check remains the source of verification credit.
+  After a registered experiment succeeds at the workspace root, recovery keeps
+  the observed failure open for the next source read or edit. Both roles can
+  reconstruct `receipts.fixture_measurement` using the workspace root and the
+  registered native exec. The tool row saves the validated result in
+  `recovery_focus.fixture_measurement` before stdout display truncation.
+  Older rows use their complete stdout when available. Both paths check the
+  command and bound control values. A later edit, executed command or tool
+  result with ambiguous attribution marks the measurement as historical.
+  A directory entry added or removed by the control or variant makes the
+  fixture experiment inconclusive. The ordinary exec freshness rules
+  still apply to prior verification because the originating test may build code.
+- `task_obligations.prior_failed_revision` recalls a failure recorded on an
+  earlier revision of one file while the original check is pending. The Coder
+  and Observer see its path, the call identifying the source, SHA-256 of the
+  reconstructed bytes, the changed line from that revision and the edit that
+  replaced it. `failure.exact_failure_call_id` identifies a failed native run.
+  A source-bound numerical comparison on those bytes can also provide its
+  input label, call ID and observed and target values. When the old receipt
+  lacks these values, a subsequent measurement has its own call ID in
+  `later_measurement`.
+  The runtime follows up to 96 correlated results in the same task. A complete
+  native read anchors replay of write, patch and diff operations using their
+  native result fingerprints. Up to four tested revisions of a bounded
+  source file are compared byte for byte. Declared tasks link the source to
+  its baseline check. A task without a declaration can use its sole edited
+  file. A passing original check, an unknown mutating command or an
+  unaccounted tool result breaks continuity.
+  An eligible Observer handoff can cite this history on a read or diagnostic
+  action or when a proposed edit would restore those bytes. `restored_by`
+  identifies a recorded edit that already did so. A deliberate rollback uses
+  the usual edit and verification path. Verification credit still comes from
+  executing the original check.
 - When the comparison of decoded JSON stdout contains unambiguous paired
   integer fields, both roles see the public values and the comparison targets.
   A fresh comparison can ground an Observer source edit addressing one of
@@ -307,6 +367,34 @@ Request context compression:
   A changed file, a potentially mutating command or another run of the
   original check retires the prediction basis. The Coder receives the
   prediction with the advice and the original check measures the outcome.
+  A newly executed numeric capture yields the coupled Coder slice to the
+  Observer before the next edit, using the existing request budget when
+  an Observer turn, a Coder work turn and a report can still fit. Historical
+  receipts on resume do not trigger another yield. The trace records
+  `observer_output_comparison` with the native comparison call ID and fields.
+  When read or search advice cites the measured numbers, the runtime renders
+  its rationale from the correlated stdout and assertion operands, labels
+  an older capture as historical, and preserves the requested tool and
+  arguments. The raw Observer reply remains available for inspection.
+  Before forwarding a high-confidence file search, the runtime previews the
+  Coder's recovery and progress checks. If a blocked search names a file
+  inside the tool root, it can instead offer a bounded first read of that
+  file after validating the replacement. The read identifies its intended
+  symbol and does not claim to have found it. Blocked directory searches
+  receive feedback through the existing action-repair path.
+  During a fix, a partial native read can justify one literal symbol lookup
+  in that same file. The requested identifier must appear in the returned
+  lines. A completed search of that file in the current observation window
+  consumes the opportunity even when the next query uses another spelling.
+  The ordinary tool returns the matching line numbers; the read and search
+  do not count as an edit or a successful verification.
+  A blocked report records an optional `measured_output` with the comparison
+  call ID, numeric fields and `current_at_report`. In the displayed report
+  and the next iteration's summary, the native measurement supplies the
+  numbers and labels earlier output after a subsequent edit as historical.
+  Next steps retain proposed actions, target values for other inputs, and code
+  spans. Standalone numerical claims in next steps yield to the measured output.
+  The original authored summary and next steps remain in the `done` call.
 - The target is soft: mandatory context can exceed it. `context_compaction`
   telemetry records version, role, before/after serialized message bytes,
   target bytes, compacted exchanges/messages, omitted historical entries and
@@ -1082,9 +1170,10 @@ retry preserves reflection on another continuation without repeatedly yielding
 the old failure.
 
 `tui/suggestion/framing.rs` owns the optional `opening_brace`,
-`opening_brace_and_quote`, or `repeated_identical_summary` recovery classification.
-The last records exactly one redundant top-level display string; both original
-occurrences remain in the raw answer. `observer_action::Response`
+`opening_brace_and_quote`, `repeated_identical_summary`, or
+`repeated_identical_primary_blocker` recovery classification. Each repeated-field
+classification requires exactly one redundant top-level display string with a
+byte-identical JSON literal. Both occurrences remain in the raw answer. `observer_action::Response`
 exposes it as `format_recovery` for the shared Web evaluator; TUI records a
 diagnostic even if the action is subsequently rejected. Accepted envelopes keep
 the unmodified original in `Message.raw_content`; rejected ones retain their
@@ -2141,3 +2230,21 @@ interrupted request. The retry receives the original messages and a recovery
 instruction. Only a complete response can issue tool calls. An exhausted slice,
 a final-report turn, an HTTP or protocol error, and a second failed delivery
 keep their terminal outcomes. Canceling the Coder task cancels its provider call.
+
+A rejected Observer re-read of unchanged production source can carry an optional
+`reread_handoff` in the shared action response. The runtime joins a uniquely
+identified source read still visible to the Coder with the current comparison
+for a declared source and its failing baseline. It includes the input label
+when available, observed and expected numeric fields, the exact check, and
+bounded line-numbered excerpts around matching assignments. These matches
+locate code for inspection. A new execution measures the effect of an edit.
+Caller-supplied handoffs are discarded. A stale comparison, ambiguous receipt
+or absent source match yields ordinary re-read feedback.
+
+The Observer's existing repair prompt includes this evidence. When its repair
+again requests the same read, the coupled runner may return the native
+evidence to one Coder work slice per iteration, including after an earlier
+generic repair return. This consumes the existing Coder allowance. The trace
+records `observer_reread_returned_work` with the source-read, comparison and
+Observer request IDs. The rejected advice stays in the transcript. Coder
+edits, approvals, rechecks and the final report use their normal gates.

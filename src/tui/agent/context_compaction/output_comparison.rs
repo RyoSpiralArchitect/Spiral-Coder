@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::BTreeMap;
 
-#[derive(Clone, Debug, Deserialize, Serialize)]
+#[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize)]
 pub(crate) struct FieldChange {
     pub observed: i64,
     pub target: i64,
@@ -38,6 +38,14 @@ fn integer_line(line: &str) -> Option<(&str, &str, i64, &str)> {
 }
 
 impl OutputComparison {
+    pub(crate) fn field_values(&self) -> String {
+        self.fields
+            .iter()
+            .map(|(name, f)| format!("{name} observed={} expected={}", f.observed, f.target))
+            .collect::<Vec<_>>()
+            .join(", ")
+    }
+
     pub(super) fn from_binding(call_id: &str, binding: &Value) -> Option<Self> {
         let output = &binding["stdout_operand"];
         if !output["expression"].as_str()?.starts_with("json.loads(") {

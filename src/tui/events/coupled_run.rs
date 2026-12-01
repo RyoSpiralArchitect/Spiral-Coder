@@ -345,6 +345,7 @@ async fn run_iteration(
     // Provider/consumer failures still need the budget, session and failure receipt.
     let outcome: Result<()> = async {
         let mut returned_after_rejected_repair = false;
+        let mut returned_measured_reread = false;
         let mut returned_blocked_report = false;
         while app.coder.streaming {
             drain(&mut app, &mut coder_rx, PaneId::Coder, &trace).await?;
@@ -366,6 +367,8 @@ async fn run_iteration(
                 .context("no completed Coder response")?;
             let reason = if blocked {
                 "blocked_terminal_diagnosis"
+            } else if app.coder_yield_reason == Some(super::super::coder_yield::CoderYieldReason::OutputComparison) {
+                "output_comparison"
             } else if app.coder_yield_reason
                 == Some(super::super::coder_yield::CoderYieldReason::DiagnosticFollowup)
             {
@@ -420,18 +423,26 @@ async fn run_iteration(
                     ).await;
                     continue;
                 }
-                if returned_after_rejected_repair {
-                    break;
-                }
-                let Some(request_id) = observer_request::rejected_repair_work_return(&app) else {
+                let Some(repair) = observer_request::rejected_repair_work_return(&app) else {
                     break;
                 };
+                let mut message = "The Observer's response repair did not provide usable advice. Use this work slice to advance one outstanding native obligation from current evidence. Follow any required diagnostic read or recheck first. After a failed edit, use the exact target observation to change the edit strategy. Keep all remaining checks and approvals in force.".to_owned();
+                if let Some(handoff) = repair.handoff {
+                    if returned_measured_reread { break; }
+                    returned_measured_reread = true;
+                    trace.event("observer_reread_returned_work", json!({"observer_request_id":repair.id,"read_call_id":handoff.read_call_id,"comparison_call_id":handoff.comparison.call_id,"remaining_coder":app.work_budget.remaining_for("coder")}))?;
+                    message.push('\n');
+                    message.push_str(&handoff.guidance());
+                    message.push_str("\nUse the next native tool call for the justified edit or the distinguishing check, then inspect its result.");
+                } else if returned_after_rejected_repair {
+                    break;
+                }
                 returned_after_rejected_repair = true;
-                trace.event("observer_repair_returned_work", json!({"observer_request_id":request_id,"remaining_coder":app.work_budget.remaining_for("coder")}))?;
+                trace.event("observer_repair_returned_work", json!({"observer_request_id":repair.id,"remaining_coder":app.work_budget.remaining_for("coder")}))?;
                 send_coder_input(
                     &mut app,
                     &coder_tx,
-                    "The Observer's response repair did not provide usable advice. Use this work slice to advance one outstanding native obligation from current evidence. Follow any required diagnostic read or recheck first. After a failed edit, use the exact target observation to change the edit strategy. Keep all remaining checks and approvals in force.".into(),
+                    message,
                     CoderInput::RuntimeContinuation,
                 ).await;
                 continue;
