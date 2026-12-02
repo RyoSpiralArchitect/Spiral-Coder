@@ -216,11 +216,14 @@ pub(crate) fn project_advisory(
     let focus = super::recovery_focus::RecoveryFocus::from_messages(messages, None, test_cmd);
     let plan =
         super::plan_resume::latest_valid(messages, |plan| super::validate_plan(plan).is_ok());
-    let pending_recovery: Vec<_> = focus
+    let mut pending_recovery: Vec<_> = focus
         .hint()
         .into_iter()
         .chain(edits.diagnostic_hint())
         .collect();
+    if let Some(command) = focus.integration_probe(&evidence.pending_exact_checks, test_cmd) {
+        pending_recovery.push(format!("To diagnose the integration target named in the suite failure, run the declared command at tool_root: {command}. Its result applies to that target. The failed suite still needs its own successful recheck."));
+    }
     let mut task_requirements = super::requirement_proof::project(messages, test_cmd);
     if let Some(tests) = &mut task_requirements.authored_tests {
         tests.include_review_source(

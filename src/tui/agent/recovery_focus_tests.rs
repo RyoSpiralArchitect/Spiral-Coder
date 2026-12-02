@@ -1,6 +1,9 @@
 use super::*;
 use crate::tui::agent::{self, RecoveryGovernor, RecoveryStage, VerificationLevel};
 
+#[path = "recovery_focus_tests/integration_probe.rs"]
+mod integration_probe;
+
 const CHECK: &str = "spiral-coder --tui-replay .spiral-coder/tui_replay.json";
 const TARGET: &str = ".spiral-coder/tui_replay.json";
 

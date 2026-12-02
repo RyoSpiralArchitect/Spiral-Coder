@@ -27,3 +27,7 @@ header. The independent integration log retains both failed assertions.
 [Native tool results](O-actions.jsonl) · [Independent integration log](O-integration.log)
 
 Apply the first patch to the benchmark candidate prepared from `7ad8be4dca4bea603d717a3801837cb689f560ab` with the status fixtures. Apply the second patch on top to reconstruct the blocked terminal. The result manifest gives the SHA-256 of each of the six task-owned files after each patch and the ordered exit codes for each independent run. These patches are evaluation artifacts. [Benchmark setup](../../../benchmarks/self-dogfood-v2/coupled-status/README.md) · [First six passes](first-six.patch) · [Subsequent test edits](after-first-six.patch)
+
+## Replaying O's six recovery refusals
+
+The replay restored O's native session immediately before each of the six refused calls. The revised Coder gate and advisory preview admitted all five requests for the declared Rust integration target and held the unrelated Python check. The failed automatic suite remained outstanding in all six prefixes. This model-free replay measured routing decisions. O's original terminal result remains blocked. [Per-call decisions and session hash](O-recovery-replay.json)

@@ -27,8 +27,23 @@ pub(crate) fn block(
         arguments: args.to_string(),
         thought_signature: None,
     };
+    let pending = if tool == "exec" && recovery.stage == Some(RecoveryStage::Verify) {
+        task_harness::benchmark_proof::pending_commands(task, human, test)
+    } else {
+        Vec::new()
+    };
     recovery
-        .maybe_block_tool(&call, test, harness, false)
+        .block_workspace_tool(
+            &call,
+            test,
+            harness,
+            false,
+            &recovery_focus::RecoveryWorkspace {
+                pending_checks: &pending,
+                root,
+                cwd: root,
+            },
+        )
         .or_else(|| {
             build_progress_gate_block(
                 harness,
