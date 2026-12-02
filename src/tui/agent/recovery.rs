@@ -35,6 +35,11 @@ impl RecoveryGovernor {
         check: Option<&str>,
     ) {
         self.focus = super::recovery_focus::RecoveryFocus::from_messages(messages, root, check);
+        if self.focus.is_configured_suite(check)
+            && super::recovery_focus::latest_read_needs_diagnosis(messages, root, check)
+        {
+            self.stage = Some(RecoveryStage::Diagnose);
+        }
         if let Some((stage, _)) = self.focus.restored_edit_diagnosis(messages, root, check) {
             self.stage = Some(stage);
         } else if self.focus.is_pending()
@@ -98,12 +103,30 @@ impl RecoveryGovernor {
         g
     }
 
+    #[cfg(test)]
     pub(super) fn maybe_block_tool(
         &self,
         tc: &ToolCallData,
         test_cmd: Option<&str>,
         task_harness: TaskHarness,
         allow_existing_followup_verify: bool,
+    ) -> Option<String> {
+        self.block_workspace_tool(
+            tc,
+            test_cmd,
+            task_harness,
+            allow_existing_followup_verify,
+            &Default::default(),
+        )
+    }
+
+    pub(super) fn block_workspace_tool(
+        &self,
+        tc: &ToolCallData,
+        test_cmd: Option<&str>,
+        task_harness: TaskHarness,
+        allow_existing_followup_verify: bool,
+        workspace: &super::recovery_focus::RecoveryWorkspace<'_>,
     ) -> Option<String> {
         let Some(stage) = self.stage else {
             return None;
@@ -145,6 +168,7 @@ Required now: inspect the reported error and read its relevant file or diagnosti
                         || (name == "exec"
                             && parse_exec_command_from_args(&tc.arguments)
                                 .is_some_and(|command| self.focus.check_matches(&command)))
+                        || workspace.allows_probe(&self.focus, tc, test_cmd)
                     {
                         return None;
                     }

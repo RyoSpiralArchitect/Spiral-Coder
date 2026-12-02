@@ -11,6 +11,14 @@ pub(crate) fn exec_may_have_run(content: &str) -> bool {
 /// line. Web receipts may include duration first, and older successful
 /// history digests inserted their marker ahead of the native headers.
 pub(crate) fn exec_cwd(content: &str) -> Option<&str> {
+    exec_directories(content).map(|(cwd, _)| cwd)
+}
+
+pub(crate) fn exec_final_cwd(content: &str) -> Option<&str> {
+    exec_directories(content).map(|(cwd, after)| after.unwrap_or(cwd))
+}
+
+fn exec_directories(content: &str) -> Option<(&str, Option<&str>)> {
     let mut headers = content.lines().skip(1);
     let mut line = headers.next()?;
     if exec_succeeded(content) && history_digest_marker(line) {
@@ -22,7 +30,12 @@ pub(crate) fn exec_cwd(content: &str) -> Option<&str> {
     {
         line = headers.next()?;
     }
-    line.strip_prefix("cwd: ").filter(|cwd| !cwd.is_empty())
+    let cwd = line.strip_prefix("cwd: ").filter(|cwd| !cwd.is_empty())?;
+    let after = headers
+        .next()
+        .and_then(|line| line.strip_prefix("cwd_after: "))
+        .filter(|cwd| !cwd.is_empty());
+    Some((cwd, after))
 }
 
 fn history_digest_marker(line: &str) -> bool {
@@ -190,6 +203,16 @@ mod tests {
 
     #[test]
     fn cwd_uses_the_native_header_including_legacy_history_digests() {
+        assert_eq!(
+            exec_final_cwd(
+                "OK (exit_code: 0)\ncwd: /work\ncwd_after: /work/sub\nstdout:\ncwd_after: /other"
+            ),
+            Some("/work/sub")
+        );
+        assert_eq!(
+            exec_final_cwd("OK (exit_code: 0)\ncwd: /work\nstdout:\ncwd_after: /other"),
+            Some("/work")
+        );
         assert_eq!(
             exec_cwd("OK (exit_code: 0)\n[history digest — kept 9/12 lines, 341 chars]\nduration_ms: 12\ncwd: /work"),
             Some("/work"),

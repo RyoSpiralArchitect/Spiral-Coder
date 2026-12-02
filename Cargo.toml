@@ -23,6 +23,7 @@ futures-util = "0.3"
 tempfile = "3"
 proc-macro2 = { version = "1", features = ["span-locations"] }
 syn = { version = "2", default-features = false, features = ["full", "parsing", "visit"] }
+toml = { version = "0.9.12", default-features = false, features = ["parse", "serde", "std"] }
 
 [target.'cfg(windows)'.dependencies]
 clipboard-win = "5"

@@ -74,6 +74,8 @@ pub(crate) struct TaskObligations {
     pub final_answer: Value,
     pub latest_action_feedback: Option<evidence_packet::ActionEvidence>,
     pub pending_recovery: Vec<String>,
+    #[serde(skip)]
+    pub(crate) check_integration_advice: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub authored_test_failure: Option<super::recovery_focus::AuthoredTestFailure>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -216,11 +218,20 @@ pub(crate) fn project_advisory(
     let focus = super::recovery_focus::RecoveryFocus::from_messages(messages, None, test_cmd);
     let plan =
         super::plan_resume::latest_valid(messages, |plan| super::validate_plan(plan).is_ok());
-    let pending_recovery: Vec<_> = focus
+    let mut pending_recovery: Vec<_> = focus
         .hint()
         .into_iter()
         .chain(edits.diagnostic_hint())
         .collect();
+    let integration_probe =
+        focus.integration_probe(&evidence.pending_exact_checks, test_cmd, messages);
+    let check_integration_advice = focus.is_configured_suite(test_cmd);
+    if let Some(command) = integration_probe.filter(|_| {
+        super::advisory_observation::recovery(messages, test_cmd, None, &edits).stage
+            == Some(super::RecoveryStage::Verify)
+    }) {
+        pending_recovery.push(format!("To diagnose the integration target named in the suite failure, run the declared command at tool_root: {command}. Its result applies to that target. The failed suite still needs its own successful recheck."));
+    }
     let mut task_requirements = super::requirement_proof::project(messages, test_cmd);
     if let Some(tests) = &mut task_requirements.authored_tests {
         tests.include_review_source(
@@ -302,6 +313,7 @@ pub(crate) fn project_advisory(
         required_diagnostic_read: focus.required_read(),
         diagnostic_followup,
         pending_recovery,
+        check_integration_advice,
         acceptance_criteria: super::acceptance_report::criteria(plan.as_ref()),
         current_commands: acceptance.commands,
         citable_checks: acceptance.citable_checks,

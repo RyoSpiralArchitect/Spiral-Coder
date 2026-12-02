@@ -1,0 +1,57 @@
+{
+  "source_episode": "O",
+  "method": "Replay each original tool call at its preceding session prefix through the Coder recovery gate and advisory preview. Each prefix is evaluated independently. No command is executed.",
+  "provider_requests": 0,
+  "input_session_sha256": "f2e689e6349383a0c37cf24ba212cbb840cf90c66f36767cf3f3f058f0cc3a94",
+  "input_message_count": 557,
+  "rows": [
+    {
+      "command": "cargo test --locked --test coupled_status -q",
+      "historical": "blocked",
+      "outstanding_suite": "cargo test 2>&1",
+      "replayed_advisory_gate": "admitted",
+      "replayed_coder_gate": "admitted",
+      "session_result_index": 538
+    },
+    {
+      "command": "cargo test --locked --test coupled_status -q",
+      "historical": "blocked",
+      "outstanding_suite": "cargo test 2>&1",
+      "replayed_advisory_gate": "admitted",
+      "replayed_coder_gate": "admitted",
+      "session_result_index": 540
+    },
+    {
+      "command": "cargo test --locked --test coupled_status -q",
+      "historical": "blocked",
+      "outstanding_suite": "cargo test 2>&1",
+      "replayed_advisory_gate": "admitted",
+      "replayed_coder_gate": "admitted",
+      "session_result_index": 542
+    },
+    {
+      "command": "python3 -S -m unittest -v scripts.status_visible",
+      "historical": "blocked",
+      "outstanding_suite": "cargo test 2>&1",
+      "replayed_advisory_gate": "blocked",
+      "replayed_coder_gate": "blocked",
+      "session_result_index": 544
+    },
+    {
+      "command": "cargo test --locked --test coupled_status -q",
+      "historical": "blocked",
+      "outstanding_suite": "cargo test 2>&1",
+      "replayed_advisory_gate": "admitted",
+      "replayed_coder_gate": "admitted",
+      "session_result_index": 551
+    },
+    {
+      "command": "cargo test --locked --test coupled_status -q",
+      "historical": "blocked",
+      "outstanding_suite": "cargo test 2>&1",
+      "replayed_advisory_gate": "admitted",
+      "replayed_coder_gate": "admitted",
+      "session_result_index": 553
+    }
+  ]
+}

@@ -80,7 +80,11 @@ pub(super) fn diagnostic(
     let (path, diagnostic) = candidates.into_iter().next().expect("one location");
     Ok(Some((
         path,
-        super::super::failure_diagnostics::recovery_summary(output, Some(diagnostic)),
+        super::recovery_integration::suite_diagnostic(
+            command,
+            output,
+            super::super::failure_diagnostics::recovery_summary(output, Some(diagnostic)),
+        ),
     )))
 }
 

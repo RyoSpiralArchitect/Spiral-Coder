@@ -1406,11 +1406,17 @@ Execute this minimal action instead: {}",
             test_cmd.as_deref(),
         );
         if let Some(mut block) = recovery
-            .maybe_block_tool(
+            .block_workspace_tool(
                 &tc,
                 test_cmd.as_deref(),
                 task_harness,
                 allow_existing_followup_verify || allow_benchmark_plan_followup_verify,
+                &recovery_focus::RecoveryWorkspace {
+                    pending_checks: &pending_checks,
+                    root: tool_root_abs.as_deref(),
+                    cwd: cur_cwd.as_deref(),
+                    messages: &messages,
+                },
             )
             .filter(|_| {
                 recovery.focus.is_pending()

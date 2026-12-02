@@ -27,6 +27,8 @@ pub(crate) use authored_test_failure::{
 mod baseline_failure;
 #[path = "diagnostic_followup.rs"]
 mod diagnostic_followup;
+#[path = "recovery_integration.rs"]
+mod recovery_integration;
 #[path = "recovery_location.rs"]
 mod recovery_location;
 #[path = "recovery_obligations.rs"]
@@ -38,6 +40,7 @@ mod recovery_snapshot;
 
 pub(super) use baseline_failure::is_prescribed_formatter;
 pub(crate) use diagnostic_followup::DiagnosticFollowup;
+pub(super) use recovery_integration::{latest_read_needs_diagnosis, RecoveryWorkspace};
 use recovery_location::*;
 pub(super) use recovery_snapshot::correlated_results;
 pub(super) use recovery_snapshot::protected_call_ids;

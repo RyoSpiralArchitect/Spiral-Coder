@@ -1,28 +1,25 @@
 use super::tool_dispatch::{ToolDispatchCtx, ToolFlow};
 use super::*;
 
-pub(super) async fn run_exec(ctx: &mut ToolDispatchCtx<'_>, tc: &ToolCallData) -> Result<ToolFlow> {
-    let args: serde_json::Value = serde_json::from_str(&tc.arguments)?;
-    let command = args["command"].as_str().unwrap_or("").to_string();
-
+pub(super) fn resolve_cwd(
+    requested: Option<&str>,
+    current: Option<&str>,
+    root: Option<&str>,
+) -> (Option<String>, Option<String>) {
     // Resolve an optional cwd (absolute or relative). Relative cwd is resolved against
     // the current tracked directory (or tool_root).
+    let canonical_root =
+        root.and_then(|path| crate::exec::execution_cwd(Some(path)).ok().flatten());
+    let root = canonical_root.as_deref().or(root);
     let mut cwd_note: Option<String> = None;
-    let default_cwd = ctx.cur_cwd.as_deref().or(ctx.tool_root_abs.as_deref());
+    let default_cwd = current.or(root);
     let default_cwd = crate::exec::execution_cwd(default_cwd)
         .ok()
         .flatten()
         .or_else(|| default_cwd.map(str::to_owned))
-        .filter(|cwd| {
-            ctx.tool_root_abs
-                .as_deref()
-                .is_none_or(|root| is_within_root(cwd, root))
-        })
-        .or_else(|| ctx.tool_root_abs.clone());
-    let requested_cwd = args["cwd"]
-        .as_str()
-        .map(|s| s.trim())
-        .filter(|s| !s.is_empty());
+        .filter(|cwd| root.is_none_or(|root| is_within_root(cwd, root)))
+        .or_else(|| root.map(str::to_owned));
+    let requested_cwd = requested.map(|s| s.trim()).filter(|s| !s.is_empty());
     let cwd_used = match requested_cwd {
         // Preserve invalid input for the runner's native validation failure.
         // In particular, normalization must not erase a forbidden component.
@@ -31,7 +28,7 @@ pub(super) async fn run_exec(ctx: &mut ToolDispatchCtx<'_>, tc: &ToolCallData) -
             let pb = std::path::PathBuf::from(c0);
             let candidate = if pb.is_absolute() {
                 pb
-            } else if let Some(base) = ctx.cur_cwd.as_deref().or(ctx.tool_root_abs.as_deref()) {
+            } else if let Some(base) = current.or(root) {
                 std::path::PathBuf::from(base).join(pb)
             } else {
                 pb
@@ -41,7 +38,7 @@ pub(super) async fn run_exec(ctx: &mut ToolDispatchCtx<'_>, tc: &ToolCallData) -
                 .ok()
                 .flatten()
                 .unwrap_or(raw);
-            if let Some(ref root) = ctx.tool_root_abs {
+            if let Some(root) = root {
                 if is_within_root(&cand_str, root) {
                     Some(cand_str)
                 } else {
@@ -56,6 +53,18 @@ pub(super) async fn run_exec(ctx: &mut ToolDispatchCtx<'_>, tc: &ToolCallData) -
         }
         None => default_cwd,
     };
+    (cwd_used, cwd_note)
+}
+
+pub(super) async fn run_exec(ctx: &mut ToolDispatchCtx<'_>, tc: &ToolCallData) -> Result<ToolFlow> {
+    let args: serde_json::Value = serde_json::from_str(&tc.arguments)?;
+    let command = args["command"].as_str().unwrap_or("").to_string();
+
+    let (cwd_used, mut cwd_note) = resolve_cwd(
+        args["cwd"].as_str(),
+        ctx.cur_cwd.as_deref(),
+        ctx.tool_root_abs.as_deref(),
+    );
     let cwd_used_label = cwd_used
         .as_deref()
         .unwrap_or("(workspace root)")

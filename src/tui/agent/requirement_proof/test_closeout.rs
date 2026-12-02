@@ -627,7 +627,7 @@ fn cites(name: &str, test: &str) -> bool {
 
 /// Test function names recognized by language; other file types (see
 /// `listable`) list none.
-fn test_names(path: &str, source: &str) -> Vec<String> {
+pub(in crate::tui::agent) fn test_names(path: &str, source: &str) -> Vec<String> {
     let identifier = |text: &str| -> String {
         text.chars()
             .take_while(|c| c.is_alphanumeric() || *c == '_')
