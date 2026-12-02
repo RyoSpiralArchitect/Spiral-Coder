@@ -1,0 +1,24 @@
+# Coupled status from checkpoint L
+
+The Luna Coder and Observer passed all six requested commands on one revision of their benchmark candidate. They then expanded the public CLI tests, exposed a duplicate-ID defect, and closed the last episode as `blocked`. The independently rebuilt terminal passed five of six commands. This series leaves the task open. [Machine-readable results](results.json)
+
+M, N and O continued the same task in sequence. Each inherited the previous terminal source, session and request ledger. The initial L session had 367 messages. The executor stayed at `84b3c99`. Each episode had 32 task requests, eight reserved for the Observer, and four additional framing repairs. O was authorized separately after N stopped. Total usage was 96 task and 10 framing requests. The operator supplied no edits to the live candidate.
+
+| Checkpoint | Task + framing | Current successful commands at stop | Independent terminal checks | Terminal |
+| --- | --- | --- | --- | --- |
+| L (input) | Earlier episode | — | 4/6 | Blocked |
+| M | 32 + 4 | 0/6 | 5/6 | Budget exhausted after editing the guide |
+| N | 32 + 2 | 2/6 | 5/6 | Blocked with a formatting failure |
+| O | 32 + 4 | 1/6 | 5/6 | Blocked with two integration test failures |
+
+M used the guide test's assertion diff to correct `task_id`, `changed_files` and `newly_verified`. N ran the original guide check against CLI stdout. N and O rejected both malformed pending ledgers and all 18 symlink cases, including dangling links. All six missing-component cases returned the expected unknown usage. All five public state records matched, the inconsistent completed manifest was rejected, and all 236 protected files retained their contents.
+
+## Two revisions of O
+
+O ran `cargo fmt --all` and then each required command. The sixth successful check arrived at zero-based request index 9. A separate copy of N changed only by the formatter matched the live inventory at that point and passed all six checks on a fresh build. The pair had yet to test duplicate IDs and had issued no successful completion report.
+
+The expanded integration suite finished with four passes and two failures. Changing request IDs within one valid ledger from `[0, 1, 2]` to `[0, 0, 2]` still produced the same successful CLI output. The other failure was an authored fixture assertion. The unknown interrupted fixture stores its directory in `interrupted_iteration.directory` and has a null `active_iteration`. Its CLI output matched the expected record. At the recovery gate, the automatic suite failure remained registered as `cargo test 2>&1`. Five requests to run the declared integration test were held before execution.
+
+## Reconstruct the candidate
+
+Apply the first patch to the benchmark candidate prepared from `7ad8be4dca4bea603d717a3801837cb689f560ab` with the status fixtures. Apply the second patch on top to reconstruct the blocked terminal. The result manifest gives the SHA-256 of each of the six task-owned files after each patch and the ordered exit codes for each independent run. These patches are evaluation artifacts. [Benchmark setup](../../../benchmarks/self-dogfood-v2/coupled-status/README.md) · [First six passes](first-six.patch) · [Subsequent test edits](after-first-six.patch)

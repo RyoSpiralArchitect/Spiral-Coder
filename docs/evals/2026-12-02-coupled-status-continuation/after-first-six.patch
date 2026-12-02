@@ -1,0 +1,107 @@
+diff --git a/tests/coupled_status.rs b/tests/coupled_status.rs
+--- a/tests/coupled_status.rs
++++ b/tests/coupled_status.rs
+@@ -25,13 +25,33 @@
+         .expect("invoke coupled-status")
+ }
+
++fn expected(state: &str) -> serde_json::Value {
++    let output = Command::new("python3")
++        .args([
++            "-S",
++            "-c",
++            "import json,sys; from scripts.status_fixture import expected; print(json.dumps(expected(sys.argv[1])))",
++            state,
++        ])
++        .output()
++        .expect("run expected helper");
++    assert!(
++        output.status.success(),
++        "expected helper failed: {:?}",
++        output
++    );
++    serde_json::from_slice(&output.stdout).expect("parse expected output")
++}
++
+ #[test]
+ fn public_cli_accepts_native_fixture_states() {
+     for state in ["completed", "running", "interrupted", "unknown", "stopped"] {
+         let dir = fixture(state);
+         let output = invoke(dir.path());
+         assert!(output.status.success(), "state={state}: {:?}", output);
+-        assert!(!output.stdout.is_empty());
++        let actual: serde_json::Value =
++            serde_json::from_slice(&output.stdout).expect("parse status output");
++        assert_eq!(actual, expected(state), "state={state}");
+     }
+ }
+
+@@ -53,3 +73,68 @@
+     assert!(output.stdout.is_empty());
+     assert!(!output.stderr.is_empty());
+ }
++
++#[test]
++fn public_cli_rejects_dangling_manifest_symlink() {
++    let dir = fixture("completed");
++    let control = invoke(dir.path());
++    assert!(control.status.success());
++    std::fs::remove_file(dir.path().join("iterations.json")).unwrap();
++    #[cfg(unix)]
++    std::os::unix::fs::symlink(
++        "missing-iterations.json",
++        dir.path().join("iterations.json"),
++    )
++    .unwrap();
++    let output = invoke(dir.path());
++    assert!(!output.status.success());
++    assert!(output.stdout.is_empty());
++    assert!(!output.stderr.is_empty());
++}
++
++#[test]
++fn public_cli_rejects_duplicate_request_id() {
++    let dir = fixture("completed");
++    let control = invoke(dir.path());
++    assert!(control.status.success());
++    let ledger_path = dir.path().join("iteration-01/state/tui-work.json");
++    let mut ledger: serde_json::Value =
++        serde_json::from_slice(&std::fs::read(&ledger_path).unwrap()).unwrap();
++    let first = ledger["requests"][0]["id"].clone();
++    ledger["requests"][1]["id"] = first;
++    std::fs::write(&ledger_path, serde_json::to_vec(&ledger).unwrap()).unwrap();
++    let output = invoke(dir.path());
++    assert!(!output.status.success());
++    assert!(output.stdout.is_empty());
++    assert!(!output.stderr.is_empty());
++}
++
++#[test]
++fn public_cli_accepts_missing_pending_components_as_unknown() {
++    let dir = fixture("unknown");
++    let control = invoke(dir.path());
++    assert!(control.status.success());
++    let manifest = serde_json::from_slice::<serde_json::Value>(
++        &std::fs::read(dir.path().join("iterations.json")).unwrap(),
++    )
++    .unwrap();
++    assert_eq!(manifest["active_iteration"], "iteration-02");
++    let output = invoke(dir.path());
++    assert!(output.status.success());
++    let status: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
++    assert!(status["pending"]["task_requests"].is_null());
++    assert!(status["requests"]["task_used"].is_null());
++}
++
++#[test]
++fn public_cli_rejects_malformed_existing_pending_ledger() {
++    let dir = fixture("running");
++    let control = invoke(dir.path());
++    assert!(control.status.success());
++    let ledger_path = dir.path().join("iteration-02/state/tui-work.json");
++    std::fs::write(&ledger_path, b"{").unwrap();
++    let output = invoke(dir.path());
++    assert!(!output.status.success());
++    assert!(output.stdout.is_empty());
++    assert!(!output.stderr.is_empty());
++}

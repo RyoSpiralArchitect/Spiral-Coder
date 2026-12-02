@@ -171,3 +171,7 @@ valid with null total/remaining fields, but one additional known wire is rejecte
 The original 24-case oracle, public fixtures, fault definitions and live budgets
 are unchanged. This correction applies to newly prepared runs; S1–S13 frozen
 references, receipts and qualification results are retained without rerating.
+
+The Luna pair later resumed checkpoint L across three episodes. It passed six
+commands on an intermediate revision and exposed a duplicate-ID defect in its
+terminal candidate. [Run results and candidate patches](../../../docs/evals/2026-12-02-coupled-status-continuation/README.md)

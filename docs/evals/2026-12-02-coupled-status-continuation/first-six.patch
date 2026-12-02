@@ -1,0 +1,376 @@
+diff --git a/docs/coupled-status.md b/docs/coupled-status.md
+new file mode 100644
+--- /dev/null
++++ b/docs/coupled-status.md
+@@ -0,0 +1,41 @@
++# Coupled run status
++
++`coupled-status` is a read-only operator view of a native coupled run. It never
++calls a provider or replays tools.
++
++## Usage
++
++From a checkout, run:
++
++```text
++cargo run -- coupled-status --run-dir /path/to/run
++```
++
++The installed `spiral` entry forwards the same arguments:
++
++```text
++spiral coupled-status --run-dir /path/to/run
++```
++
++A relative run directory is resolved against the caller's current directory.
++
++The command reads `iterations.json` and durable `state/tui-work.json` ledgers.
++Wire requests count every ledger request. Task requests count requests whose
++`charge` is `task`; an omitted charge uses the native task default. Text logs
++and reports are not counted.
++
++For an active run, the manifest records finalized usage, while pending usage is
++reported in the `pending` object. For an interrupted run, pending durable usage
++is included once in the aggregate. If the pending ledger is absent, pending
++counts and aggregate used/remaining values are `null`, not zero; limits remain
++known.
++
++The `completed` or `running` status is recorded native state only. It is not an
++independent verification, qualification, or promotion authorization.
++
++The following is the completed synthetic example produced by
++`scripts.status_fixture.make` for its `completed` state:
++
++```json
++{"iterations": [{"changed_files": ["src/a.rs"], "iteration": 1, "newly_verified": ["cargo test -q"], "task_id": "t1", "task_requests": 2, "termination": "completed", "wire_requests": 3}], "pending": null, "requests": {"task_limit": 192, "task_remaining": 190, "task_used": 2, "wire_limit": 216, "wire_remaining": 213, "wire_used": 3}, "status": "completed", "stop_reason": "completed", "version": 1}
++```
+diff --git a/docs/state-schema.md b/docs/state-schema.md
+--- a/docs/state-schema.md
++++ b/docs/state-schema.md
+@@ -1663,3 +1663,15 @@
+ The original response remains available. Evidence maps, multiple suggestions,
+ required acknowledgements and executable suggestions retain their normal
+ type checks.
++
++## Coupled-status ownership
++
++The native coupled-status command is a read-only projection owned by
++`src/coupled_status.rs`. It reads the durable coupled-run manifest and each
++iteration's `state/tui-work.json`; it does not create or update persistence.
++Request counts come only from durable ledgers: wire usage counts every request,
++while task usage counts `charge: "task"` and treats omitted charge as the native
++task default. Active usage is reported as pending; interrupted usage is included
++once when known. A missing pending ledger means unknown usage (`null`), not zero.
++The reported completion state is recorded native state and is not independent
++verification or promotion authorization.
+diff --git a/npm/spiral-coder/lib/launcher.cjs b/npm/spiral-coder/lib/launcher.cjs
+--- a/npm/spiral-coder/lib/launcher.cjs
++++ b/npm/spiral-coder/lib/launcher.cjs
+@@ -11,7 +11,7 @@
+   'linux-x64': 'x86_64-unknown-linux-gnu',
+   'win32-x64': 'x86_64-pc-windows-msvc',
+ });
+-const commands = new Set(['chat', 'agent', 'eval', 'merge-gate', 'tui-replay', 'tui-replay-list', 'coupled-run', 'inventory', 'promote-harness', 'review', 'init', 'repl', 'serve', 'tui', 'list', 'help']);
++const commands = new Set(['chat', 'agent', 'eval', 'merge-gate', 'tui-replay', 'tui-replay-list', 'coupled-run', 'coupled-status', 'inventory', 'promote-harness', 'review', 'init', 'repl', 'serve', 'tui', 'list', 'help']);
+
+ function argumentsFor(alias, args, cwd) {
+   if (alias === 'spiral-coder' || ['--version', '-V'].includes(args[0])) return args;
+diff --git a/src/coupled_status.rs b/src/coupled_status.rs
+new file mode 100644
+--- /dev/null
++++ b/src/coupled_status.rs
+@@ -0,0 +1,205 @@
++use anyhow::{Context, Result};
++use clap::Args as ClapArgs;
++use serde_json::{json, Value};
++use std::fs;
++use std::path::PathBuf;
++
++#[derive(ClapArgs, Debug, Clone)]
++pub struct Args {
++    /// Coupled-run directory containing iterations.json.
++    #[arg(long)]
++    pub run_dir: PathBuf,
++}
++
++fn reject_symlink_components(root: &std::path::Path, relative: &std::path::Path) -> Result<()> {
++    let mut current = root.to_path_buf();
++    for component in relative.components() {
++        current.push(component);
++        let metadata = match std::fs::symlink_metadata(&current) {
++            Ok(metadata) => metadata,
++            Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(()),
++            Err(error) => {
++                return Err(error)
++                    .with_context(|| format!("failed to inspect {}", current.display()))
++            }
++        };
++        if metadata.file_type().is_symlink() {
++            anyhow::bail!("symlink path component: {}", current.display());
++        }
++    }
++    Ok(())
++}
++
++pub fn run(args: Args) -> Result<()> {
++    let path = if args.run_dir.is_absolute() {
++        args.run_dir
++    } else {
++        std::env::current_dir()
++            .context("failed to resolve current directory")?
++            .join(args.run_dir)
++    };
++    let manifest = path.join("iterations.json");
++    let bytes =
++        fs::read(&manifest).with_context(|| format!("failed to read {}", manifest.display()))?;
++    let value: Value = serde_json::from_slice(&bytes).context("invalid iterations.json")?;
++    if value.get("version").and_then(Value::as_u64) != Some(1) {
++        anyhow::bail!("unsupported iterations manifest version");
++    }
++    let stop = value.get("stop_reason").cloned().unwrap_or(Value::Null);
++    let completed = value
++        .get("completed")
++        .and_then(Value::as_bool)
++        .unwrap_or(false);
++    let status = if completed {
++        "completed"
++    } else if !stop.is_null() {
++        "stopped"
++    } else {
++        "running"
++    };
++    let rows = value
++        .get("iterations")
++        .and_then(Value::as_array)
++        .cloned()
++        .unwrap_or_default();
++    let mut output_rows = Vec::new();
++    for row in &rows {
++        let directory = row
++            .get("directory")
++            .and_then(Value::as_str)
++            .context("missing iteration directory")?;
++        let relative = PathBuf::from(directory).join("state/tui-work.json");
++        reject_symlink_components(&path, &relative)?;
++        let ledger = path.join(&relative);
++        let work: Value = serde_json::from_slice(
++            &fs::read(&ledger).with_context(|| format!("failed to read {}", ledger.display()))?,
++        )?;
++        let requests = work
++            .get("requests")
++            .and_then(Value::as_array)
++            .context("missing requests")?;
++        let wire = requests.len() as u64;
++        let task = requests
++            .iter()
++            .filter(|r| r.get("charge").and_then(Value::as_str).unwrap_or("task") == "task")
++            .count() as u64;
++        let progress = row.get("progress").cloned().unwrap_or_else(|| json!({}));
++        output_rows.push(json!({
++            "iteration": row.get("iteration"), "task_id": row.get("task_id"),
++            "termination": row.get("termination"), "task_requests": task, "wire_requests": wire,
++            "changed_files": progress.get("changed_files").cloned().unwrap_or_else(|| json!([])),
++            "newly_verified": progress.get("newly_verified").cloned().unwrap_or_else(|| json!([])),
++        }));
++    }
++    let pending_name = value
++        .get("active_iteration")
++        .and_then(Value::as_str)
++        .or_else(|| {
++            value
++                .get("interrupted_iteration")
++                .and_then(|v| v.get("directory"))
++                .and_then(Value::as_str)
++        });
++    let pending = pending_name.map(|directory| -> Result<Value> {
++        let relative = PathBuf::from(directory).join("state/tui-work.json");
++        reject_symlink_components(&path, &relative)?;
++        let task = path.join(&relative);
++        let parsed = match fs::read(&task) {
++            Ok(bytes) => Some(serde_json::from_slice::<Value>(&bytes).with_context(|| format!("invalid ledger {}", task.display()))?),
++            Err(error) if error.kind() == std::io::ErrorKind::NotFound => None,
++            Err(error) => return Err(error).with_context(|| format!("failed to read {}", task.display())),
++        };
++        let requests = parsed.as_ref().and_then(|v| v.get("requests")).and_then(Value::as_array);
++        Ok(json!({"directory": directory, "task_id": parsed.as_ref().and_then(|v| v.get("task_id")).cloned().unwrap_or(Value::Null),
++            "task_requests": requests.map(|r| r.iter().filter(|x| x.get("charge").and_then(Value::as_str).unwrap_or("task") == "task").count()),
++            "wire_requests": requests.map(|r| r.len()), "in_flight_requests": requests.map(|r| r.iter().filter(|x| x.get("status").and_then(Value::as_str) == Some("in_flight_or_interrupted")).count())}))
++    }).transpose()?;
++    let finalized_task: u64 = output_rows
++        .iter()
++        .filter_map(|r| r.get("task_requests").and_then(Value::as_u64))
++        .sum();
++    let finalized_wire: u64 = output_rows
++        .iter()
++        .filter_map(|r| r.get("wire_requests").and_then(Value::as_u64))
++        .sum();
++    let interrupted = pending.is_some()
++        && (value
++            .get("active_iteration")
++            .and_then(Value::as_str)
++            .is_some()
++            || (value.get("stop_reason").and_then(Value::as_str) == Some("interrupted")
++                && value
++                    .get("interrupted_iteration")
++                    .and_then(Value::as_object)
++                    .is_some_and(|entry| {
++                        entry.get("directory").and_then(Value::as_str).is_some()
++                    })));
++    let task_used = if interrupted {
++        pending
++            .as_ref()
++            .and_then(|p| p.get("task_requests"))
++            .and_then(Value::as_u64)
++            .and_then(|p| finalized_task.checked_add(p))
++            .map(|v| json!(v))
++            .unwrap_or(Value::Null)
++    } else {
++        json!(finalized_task)
++    };
++    let wire_used = if interrupted {
++        pending
++            .as_ref()
++            .and_then(|p| p.get("wire_requests"))
++            .and_then(Value::as_u64)
++            .and_then(|p| finalized_wire.checked_add(p))
++            .map(|v| json!(v))
++            .unwrap_or(Value::Null)
++    } else {
++        json!(finalized_wire)
++    };
++    let expected_task = if value.get("stop_reason").and_then(Value::as_str) == Some("interrupted") {
++        task_used.clone()
++    } else {
++        json!(finalized_task)
++    };
++    let expected_wire = if value.get("stop_reason").and_then(Value::as_str) == Some("interrupted") {
++        wire_used.clone()
++    } else {
++        json!(finalized_wire)
++    };
++    if let Some(declared) = value.get("task_requests") {
++        if declared != &expected_task {
++            anyhow::bail!("manifest task_requests does not match durable ledgers");
++        }
++    }
++    if let Some(declared) = value.get("wire_requests") {
++        if declared != &expected_wire {
++            anyhow::bail!("manifest wire_requests does not match durable ledgers");
++        }
++    }
++    let task_limit = value
++        .get("max_task_requests")
++        .cloned()
++        .unwrap_or(Value::Null);
++    let wire_limit = value
++        .get("max_wire_requests")
++        .cloned()
++        .unwrap_or(Value::Null);
++    let task_remaining = task_limit
++        .as_u64()
++        .zip(task_used.as_u64())
++        .map(|(l, u)| l.checked_sub(u))
++        .flatten();
++    let wire_remaining = wire_limit
++        .as_u64()
++        .zip(wire_used.as_u64())
++        .map(|(l, u)| l.checked_sub(u))
++        .flatten();
++    let requests = json!({"task_used": task_used, "wire_used": wire_used, "task_limit": task_limit, "wire_limit": wire_limit,
++        "task_remaining": task_remaining, "wire_remaining": wire_remaining});
++    println!(
++        "{}",
++        serde_json::to_string(&json!({"version": 1, "status": status, "stop_reason": stop,
++        "iterations": output_rows, "pending": pending, "requests": requests}))?
++    );
++    Ok(())
++}
+diff --git a/src/main.rs b/src/main.rs
+--- a/src/main.rs
++++ b/src/main.rs
+@@ -4,6 +4,7 @@
+ mod cargo_inputs;
+ mod chatbot;
+ mod config;
++mod coupled_status;
+ mod eval_merge_gate;
+ mod exec;
+ mod execution_evidence;
+@@ -98,6 +99,9 @@
+
+     /// Run one bounded Coder/Observer task through the native TUI execution loop
+     CoupledRun(tui::events::coupled_run::Args),
++
++    /// Summarize native coupled-run iterations without executing anything
++    CoupledStatus(coupled_status::Args),
+
+     /// Print an internal manifest / parity / replay inventory for this repo
+     Inventory(InventoryArgs),
+@@ -638,6 +642,7 @@
+         Some(Command::Eval(args)) => run_eval(args, cli.common).await,
+         Some(Command::MergeGate(args)) => run_merge_gate(args).await,
+         Some(Command::CoupledRun(args)) => tui::events::coupled_run::run(args, cli.common).await,
++        Some(Command::CoupledStatus(args)) => coupled_status::run(args),
+         Some(Command::TuiReplay(args)) => tui_replay::run(args, cli.common).await,
+         Some(Command::TuiReplayList(args)) => tui_replay::catalog::run(args),
+         Some(Command::Inventory(args)) => run_inventory(args).await,
+diff --git a/tests/coupled_status.rs b/tests/coupled_status.rs
+new file mode 100644
+--- /dev/null
++++ b/tests/coupled_status.rs
+@@ -0,0 +1,55 @@
++use std::path::Path;
++use std::process::Command;
++use tempfile::tempdir;
++
++fn fixture(state: &str) -> tempfile::TempDir {
++    let dir = tempdir().expect("temporary fixture directory");
++    let status = Command::new("python3")
++        .args([
++            "-S",
++            "scripts/status_fixture.py",
++            dir.path().to_str().unwrap(),
++            state,
++        ])
++        .status()
++        .expect("run fixture helper");
++    assert!(status.success(), "fixture helper failed");
++    dir
++}
++
++fn invoke(dir: &Path) -> std::process::Output {
++    Command::new(env!("CARGO_BIN_EXE_spiral-coder"))
++        .args(["coupled-status", "--run-dir"])
++        .arg(dir)
++        .output()
++        .expect("invoke coupled-status")
++}
++
++#[test]
++fn public_cli_accepts_native_fixture_states() {
++    for state in ["completed", "running", "interrupted", "unknown", "stopped"] {
++        let dir = fixture(state);
++        let output = invoke(dir.path());
++        assert!(output.status.success(), "state={state}: {:?}", output);
++        assert!(!output.stdout.is_empty());
++    }
++}
++
++#[test]
++fn public_cli_rejects_manifest_count_mutation() {
++    let dir = fixture("completed");
++    let manifest_path = dir.path().join("iterations.json");
++    let mut manifest: serde_json::Value =
++        serde_json::from_slice(&std::fs::read(&manifest_path).expect("read manifest"))
++            .expect("parse manifest");
++    let count = manifest
++        .get("task_requests")
++        .and_then(serde_json::Value::as_u64)
++        .expect("native task count");
++    manifest["task_requests"] = serde_json::json!(count + 1);
++    std::fs::write(&manifest_path, serde_json::to_vec(&manifest).unwrap()).unwrap();
++    let output = invoke(dir.path());
++    assert!(!output.status.success());
++    assert!(output.stdout.is_empty());
++    assert!(!output.stderr.is_empty());
++}
