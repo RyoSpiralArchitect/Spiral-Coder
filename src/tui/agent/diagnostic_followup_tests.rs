@@ -4,6 +4,8 @@ use super::*;
 mod comparison_handoff;
 #[path = "diagnostic_followup_tests/failed_revision.rs"]
 mod failed_revision;
+#[path = "diagnostic_followup_tests/process_rejection.rs"]
+mod process_rejection;
 #[path = "diagnostic_followup_tests/reread_handoff.rs"]
 mod reread_handoff;
 #[path = "diagnostic_followup_tests/source_repair.rs"]

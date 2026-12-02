@@ -1,0 +1,29 @@
+
+running 6 tests
+public_cli_accepts_missing_pending_components_as_unknown --- FAILED
+.. 3/6
+public_cli_rejects_duplicate_request_id --- FAILED
+..
+failures:
+
+---- public_cli_accepts_missing_pending_components_as_unknown stdout ----
+
+thread 'public_cli_accepts_missing_pending_components_as_unknown' (479227) panicked at tests/coupled_status.rs:121:5:
+assertion `left == right` failed
+  left: Null
+ right: "iteration-02"
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+---- public_cli_rejects_duplicate_request_id stdout ----
+
+thread 'public_cli_rejects_duplicate_request_id' (479230) panicked at tests/coupled_status.rs:107:5:
+assertion failed: !output.status.success()
+
+
+failures:
+    public_cli_accepts_missing_pending_components_as_unknown
+    public_cli_rejects_duplicate_request_id
+
+test result: FAILED. 4 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.95s
+
+error: test failed, to rerun pass `--test coupled_status`

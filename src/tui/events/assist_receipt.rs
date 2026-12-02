@@ -4,6 +4,23 @@ use crate::work_budget::SuggestedActionReceipt;
 
 pub(super) mod finalize;
 
+fn action_receipts(
+    envelope: &super::suggestion::ObserverSuggestionEnvelope,
+    actions: &[&ActionEvidence],
+) -> (
+    Option<SuggestedActionReceipt>,
+    Option<SuggestedActionReceipt>,
+) {
+    let delivered = super::suggestion::primary_suggestion(envelope);
+    match envelope.runtime_replaced_proposal.as_ref() {
+        Some(authored) => (
+            project(Some(authored), actions),
+            project(delivered, actions),
+        ),
+        None => (project(delivered, actions), None),
+    }
+}
+
 pub(super) fn project(
     primary: Option<&ObserverSuggestion>,
     actions: &[&ActionEvidence],
@@ -111,6 +128,35 @@ mod tests {
         actions: &[ActionEvidence],
     ) -> SuggestedActionReceipt {
         project(Some(proposal), &actions.iter().collect::<Vec<_>>()).unwrap()
+    }
+
+    #[test]
+    fn an_executed_runtime_comparison_is_not_an_executed_observer_rollback() {
+        let rollback = suggestion(
+            Some("patch_file"),
+            json!({"path":"src/value.rs","search":"new","replace":"old"}),
+        );
+        let args = json!({"command":"python3 -m unittest case","cwd":"/work"});
+        let mut comparison = suggestion(Some("exec"), args.clone());
+        comparison.kind = ObserverSuggestionKind::Verify;
+        let mut envelope = crate::tui::suggestion::parse_observer_suggestion_envelope(
+            &json!({"suggestions":[comparison], "runtime_replaced_proposal":rollback}).to_string(),
+        )
+        .unwrap();
+        assert!(
+            envelope.runtime_replaced_proposal.is_none(),
+            "only the runtime supplies provenance"
+        );
+        envelope.runtime_replaced_proposal = Some(rollback);
+        let call = action("comparison", "exec", args, Some(true), Some(true));
+        let (authored, selected) = action_receipts(&envelope, &[&call]);
+        let authored = authored.unwrap();
+        assert_eq!(authored.tool, "patch_file");
+        assert_eq!(authored.executed, Some(false));
+        let selected = selected.unwrap();
+        assert_eq!(selected.tool, "exec");
+        assert_eq!(selected.matching_call_ids, ["comparison"]);
+        assert_eq!(selected.succeeded, Some(true));
     }
 
     #[test]

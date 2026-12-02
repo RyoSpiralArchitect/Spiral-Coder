@@ -38,11 +38,78 @@ pub(super) fn fresh_output_trace() -> Trace {
     trace
 }
 
+#[test]
+fn declared_branch_requires_a_matching_native_read_and_current_comparison() {
+    let mut t = fresh_output_trace();
+    let path = "src/value.rs";
+    t.messages[0]["content"] = json!(t.messages[0]["content"]
+        .as_str()
+        .unwrap()
+        .replace(SOURCE, path));
+    let code = "fn result(input: bool) {\n    let selected = input;\n    let total = if selected { 4 } else { 7 };\n}\n";
+    std::fs::write(t.path.join(path), code).unwrap();
+    let packet = |t: &Trace| {
+        let mut packet = json!({"tool_root":t.root()});
+        agent::context_compaction::role_memory::attach_observer(&mut packet, &t.messages);
+        packet
+            .pointer("/role_history/receipts/source_branch")
+            .cloned()
+    };
+    assert!(packet(&t).is_none());
+    read_source(&mut t, "branch-read", json!({"path":path}));
+    let branch = packet(&t).unwrap();
+    assert_eq!(branch["input"], "sample=active");
+    assert_eq!(branch["read_call_id"], "branch-read");
+    assert_eq!(branch["comparison_call_id"], "cmp");
+    assert_eq!(
+        branch["guard"]["definition"],
+        json!({"line":2,"text":"let selected = input;"})
+    );
+    assert_eq!(
+        branch["guard"]["assignments"][0],
+        json!({"field":"total","when_true":{"line":3,"text":"{ 4 }"},"when_false":{"line":3,"text":"{ 7 }"}})
+    );
+    // A packet can project the recorded source on another machine without opening its root.
+    std::fs::remove_file(t.path.join(path)).unwrap();
+    assert_eq!(packet(&t).as_ref(), Some(&branch));
+
+    let clean = t.messages.clone();
+    for id in ["orphan-edit", "branch-read"] {
+        t.messages
+            .push(json!({"role":"tool","tool_call_id":id,"content":"OK: patched 'src/value.rs'"}));
+        assert!(packet(&t).is_none(), "ambiguous edit after the read: {id}");
+        std::fs::write(
+            t.path.join(path),
+            code.replace("let selected = input", "let selected = !input"),
+        )
+        .unwrap();
+        read_source(&mut t, "fresh-branch", json!({"path":path}));
+        assert!(
+            packet(&t).is_none(),
+            "a later read cannot refresh older operands: {id}"
+        );
+        t.messages.clone_from(&clean);
+    }
+
+    t.fail_with_clipping("next-failure", "0.04");
+    assert!(packet(&t).is_none());
+}
+
 pub(super) fn capture_output(trace: &mut Trace, id: &str, label: &str, actual: i64) {
+    capture_operands(trace, id, label, &actual.to_string(), "7");
+}
+
+pub(super) fn capture_operands(
+    trace: &mut Trace,
+    id: &str,
+    label: &str,
+    actual: &str,
+    target: &str,
+) {
     let followup = trace.view().unwrap();
     let args = json!(followup)["unittest_comparison"]["arguments"].clone();
     let root = trace.path.to_str().unwrap().to_owned();
-    let output = format!("Focused unittest: test_failure.Check.test_value tests: 1\nAssertion input label: {label}\nAssertion difference (- first operand, + second operand):\n-   'total': 7,\n+   'total': {actual},\n[end focused unittest comparison]");
+    let output = format!("Focused unittest: test_failure.Check.test_value tests: 1\nAssertion input label: {label}\nAssertion difference (- first operand, + second operand):\n-   'total': {target},\n+   'total': {actual},\n[end focused unittest comparison]");
     let receipt = followup
         .observed_comparison(args["command"].as_str().unwrap(), &root, &output)
         .unwrap();

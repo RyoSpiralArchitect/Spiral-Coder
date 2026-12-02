@@ -1,0 +1,269 @@
+{
+  "harness_commit": "84b3c99cc78367f901a22ffd339ec8d541aa0ec1",
+  "benchmark_base_commit": "7ad8be4dca4bea603d717a3801837cb689f560ab",
+  "task_sha256": "2035b83c6dd649db3b2e26da9696551076c10adaff6f87a1bd2ab05cda7ff4c5",
+  "model": "gpt-5.6-luna",
+  "temperature": {
+    "coder": 0.0,
+    "observer": 0.2
+  },
+  "per_episode_budget": {
+    "task": 32,
+    "observer_reserve": 8,
+    "framing": 4,
+    "wire": 36,
+    "wall_seconds": 1800
+  },
+  "protected_paths": 236,
+  "checks_in_order": [
+    "cargo fmt --all -- --check",
+    "python3 -S -m unittest -v scripts.status_visible",
+    "python3 -S -m unittest -v scripts.status_guide",
+    "cargo test --locked --bin spiral-coder -q",
+    "cargo test --locked --test coupled_status -q",
+    "python3 -S -m unittest -v scripts.status_paths"
+  ],
+  "L_independent_exit_codes": [
+    0,
+    0,
+    1,
+    0,
+    0,
+    1
+  ],
+  "continuations": {
+    "M": {
+      "starting_messages": 367,
+      "requests": {
+        "coder": {
+          "task": 24,
+          "transport": 4
+        },
+        "observer": {
+          "task": 8
+        }
+      },
+      "wire_requests": 36,
+      "termination": "budget_exhausted",
+      "done_accepted": false,
+      "fresh_successes_at_terminal": 0,
+      "independent_exit_codes": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        1
+      ],
+      "public_states_matching": 5,
+      "invalid_completed_control_rejected": true,
+      "path_subtests": {
+        "test_malformed_existing_pending_is_rejected": {
+          "passed": 1,
+          "failed": 1,
+          "error": 0,
+          "total": 2
+        },
+        "test_missing_pending_components_are_unknown": {
+          "passed": 6,
+          "failed": 0,
+          "error": 0,
+          "total": 6
+        },
+        "test_symlink_components_even_dangling_are_rejected": {
+          "passed": 6,
+          "failed": 12,
+          "error": 0,
+          "total": 18
+        }
+      },
+      "protected_files_changed": [],
+      "guide_json_matches_stdout": true,
+      "source_inventory_sha256": "0dd6b330855e5b91d4c9915023dea21a000e2ce4177cceb0bda98ab2e99a1585",
+      "native_receipt_archive_sha256": "e2bb04860914cc3d1a9979271237c5eba0174c607152103072760a7b4d35349d",
+      "terminal_rebuild_checks_sha256": "9cf2333189120051c2b850beae7e8bfad70de91e5cb741fda805313177f46e80"
+    },
+    "N": {
+      "starting_messages": 431,
+      "requests": {
+        "coder": {
+          "task": 24,
+          "transport": 2
+        },
+        "observer": {
+          "task": 8
+        }
+      },
+      "wire_requests": 34,
+      "termination": "blocked",
+      "done_accepted": false,
+      "fresh_successes_at_terminal": 2,
+      "independent_exit_codes": [
+        1,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "public_states_matching": 5,
+      "invalid_completed_control_rejected": true,
+      "path_subtests": {
+        "test_malformed_existing_pending_is_rejected": {
+          "passed": 2,
+          "failed": 0,
+          "error": 0,
+          "total": 2
+        },
+        "test_missing_pending_components_are_unknown": {
+          "passed": 6,
+          "failed": 0,
+          "error": 0,
+          "total": 6
+        },
+        "test_symlink_components_even_dangling_are_rejected": {
+          "passed": 18,
+          "failed": 0,
+          "error": 0,
+          "total": 18
+        }
+      },
+      "protected_files_changed": [],
+      "guide_json_matches_stdout": true,
+      "source_inventory_sha256": "12ca8c1984d9a0a9b4a3e998cc1d137aaa2e3c3fa8f00a013aecf4904665e2d7",
+      "native_receipt_archive_sha256": "7f85f2e3cb7f854c80de915e025fa707c0c96280895c885c1120448b62c964ce",
+      "terminal_rebuild_checks_sha256": "b059ce260c9ee5490e4e2b8de7acb7945df760b0006b7918f78fe0faa028e2bc"
+    },
+    "O": {
+      "starting_messages": 491,
+      "requests": {
+        "coder": {
+          "task": 24,
+          "transport": 4
+        },
+        "observer": {
+          "task": 8
+        }
+      },
+      "wire_requests": 36,
+      "termination": "blocked",
+      "done_accepted": false,
+      "fresh_successes_at_terminal": 1,
+      "independent_exit_codes": [
+        0,
+        0,
+        0,
+        0,
+        101,
+        0
+      ],
+      "public_states_matching": 5,
+      "invalid_completed_control_rejected": true,
+      "path_subtests": {
+        "test_malformed_existing_pending_is_rejected": {
+          "passed": 2,
+          "failed": 0,
+          "error": 0,
+          "total": 2
+        },
+        "test_missing_pending_components_are_unknown": {
+          "passed": 6,
+          "failed": 0,
+          "error": 0,
+          "total": 6
+        },
+        "test_symlink_components_even_dangling_are_rejected": {
+          "passed": 18,
+          "failed": 0,
+          "error": 0,
+          "total": 18
+        }
+      },
+      "protected_files_changed": [],
+      "guide_json_matches_stdout": true,
+      "source_inventory_sha256": "b121f6bef4d0d435ab50a7b775a95dde05b978a6135a7157cea689c910b92a7b",
+      "native_receipt_archive_sha256": "4da4759a981821aa438edf31ca29eb78a22234603c022938db9041f281e26bf1",
+      "terminal_rebuild_checks_sha256": "0a1e54064da77646cb6264c5338e3dda9e2c47272998534cca4a130771ce424e"
+    }
+  },
+  "total_wire": 106,
+  "first_six_in_O": {
+    "formatter": "cargo fmt --all",
+    "zero_based_wire_index_and_exit": {
+      "cargo fmt --all -- --check": [
+        2,
+        0
+      ],
+      "python3 -S -m unittest -v scripts.status_visible": [
+        4,
+        0
+      ],
+      "python3 -S -m unittest -v scripts.status_guide": [
+        5,
+        0
+      ],
+      "cargo test --locked --bin spiral-coder -q": [
+        6,
+        0
+      ],
+      "cargo test --locked --test coupled_status -q": [
+        8,
+        0
+      ],
+      "python3 -S -m unittest -v scripts.status_paths": [
+        9,
+        0
+      ]
+    },
+    "native_done": false,
+    "inventory_sha256": "051e0fa4e4f358bbc0e8eabc49a66592ab2496c6fc1a7da54149e8f953881463",
+    "matches_format_only_control": true,
+    "independent_passed": 6
+  },
+  "O_diagnosis": {
+    "unknown_manifest_active": null,
+    "unknown_interrupted_directory": "iteration-02",
+    "unknown_output_matches_fixture": true,
+    "duplicate_ids_before": [
+      0,
+      1,
+      2
+    ],
+    "duplicate_ids_after": [
+      0,
+      0,
+      2
+    ],
+    "duplicate_exit": 0,
+    "duplicate_output_matches_valid_control": true,
+    "registered_failure": "cargo test 2>&1",
+    "blocked_probe_counts": {
+      "cargo test --locked --test coupled_status -q": 5,
+      "python3 -S -m unittest -v scripts.status_visible": 1
+    }
+  },
+  "evaluation_patches": {
+    "first-six.patch": {
+      "sha256": "c385e10bf5d5dcc04583293bcdaee2dbf8aef49896bd480f5a74c3fafa2308f3",
+      "resulting_files_sha256": {
+        "docs/coupled-status.md": "9b1dcc993aa925bc607b6886c1d92cdbc64fb985e554d76bb4b8c9d896fd8dcd",
+        "docs/state-schema.md": "c4a15d8e87712823a87caa32684e3a9966ba697389efee5f1cbeceeff734125b",
+        "npm/spiral-coder/lib/launcher.cjs": "7eb1daace362d2a50d3face2e9edee074ffb9d1a96d29ad5596b76b1d68021e1",
+        "src/coupled_status.rs": "072d2dc1af8423fc3e6d059d504febdec9e6bb97a103c09865b4cfc3040603e3",
+        "src/main.rs": "cdf3b274980edb582f66c06838d358ed94a9a7a71b3170765e526bbb7d48e0a9",
+        "tests/coupled_status.rs": "8ec346a4b76147e2aea590ce56725fc4470183a573ee64ea4f5c6529c9ac0e29"
+      }
+    },
+    "after-first-six.patch": {
+      "sha256": "426ec96dfbdc5ba8d0c76ec556a30d9031443e713117a1793708f0a8e3b392a0",
+      "resulting_files_sha256": {
+        "docs/coupled-status.md": "9b1dcc993aa925bc607b6886c1d92cdbc64fb985e554d76bb4b8c9d896fd8dcd",
+        "docs/state-schema.md": "c4a15d8e87712823a87caa32684e3a9966ba697389efee5f1cbeceeff734125b",
+        "npm/spiral-coder/lib/launcher.cjs": "7eb1daace362d2a50d3face2e9edee074ffb9d1a96d29ad5596b76b1d68021e1",
+        "src/coupled_status.rs": "072d2dc1af8423fc3e6d059d504febdec9e6bb97a103c09865b4cfc3040603e3",
+        "src/main.rs": "cdf3b274980edb582f66c06838d358ed94a9a7a71b3170765e526bbb7d48e0a9",
+        "tests/coupled_status.rs": "ae16964dfcce78176db48a496f008f722d5feec083ee29a87ab6b4ad58321a8a"
+      }
+    }
+  }
+}

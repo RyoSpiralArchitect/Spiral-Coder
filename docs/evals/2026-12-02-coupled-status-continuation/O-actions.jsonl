@@ -1,0 +1,28 @@
+{"result_step": 203, "tool": "read_file", "executed": true, "succeeded": null, "path": "src/coupled_status.rs"}
+{"result_step": 204, "tool": "exec", "executed": true, "succeeded": true, "command": "cargo fmt --all", "result_header": "OK (exit_code: 0)"}
+{"result_step": 205, "tool": "exec", "executed": true, "succeeded": true, "command": "cargo fmt --all -- --check", "result_header": "OK (exit_code: 0)"}
+{"result_step": 206, "tool": "exec", "executed": true, "succeeded": true, "command": "python3 -S -m unittest -v scripts.status_visible", "result_header": "OK (exit_code: 0)"}
+{"result_step": 207, "tool": "exec", "executed": true, "succeeded": true, "command": "python3 -S -m unittest -v scripts.status_guide", "result_header": "OK (exit_code: 0)"}
+{"result_step": 208, "tool": "exec", "executed": true, "succeeded": true, "command": "cargo test --locked --bin spiral-coder -q", "result_header": "OK (exit_code: 0)"}
+{"result_step": 209, "tool": "exec", "executed": true, "succeeded": true, "command": "cargo test --locked --test coupled_status -q", "result_header": "OK (exit_code: 0)"}
+{"result_step": 210, "tool": "exec", "executed": true, "succeeded": true, "command": "python3 -S -m unittest -v scripts.status_paths", "result_header": "OK (exit_code: 0)"}
+{"result_step": 211, "tool": "read_file", "executed": true, "succeeded": null, "path": "tests/coupled_status.rs"}
+{"result_step": 212, "tool": "read_file", "executed": true, "succeeded": null, "path": "scripts/status_fixture.py"}
+{"result_step": 213, "tool": "apply_diff", "executed": false, "succeeded": false, "path": "tests/coupled_status.rs", "result_header": "GOVERNOR BLOCKED"}
+{"result_step": 214, "tool": "apply_diff", "executed": true, "succeeded": true, "path": "tests/coupled_status.rs", "result_header": "OK: applied 3/3 hunk(s) to 'tests/coupled_status.rs'", "automatic_test": "[auto-test] ✓ PASSED (exit 0)"}
+{"result_step": 215, "tool": "exec", "executed": true, "succeeded": true, "command": "cargo test --locked --test coupled_status -q", "result_header": "OK (exit_code: 0)"}
+{"result_step": 216, "tool": "apply_diff", "executed": true, "succeeded": true, "path": "tests/coupled_status.rs", "result_header": "OK: applied 2/2 hunk(s) to 'tests/coupled_status.rs'", "automatic_test": "[auto-test] ✗ FAILED (exit 101)"}
+{"result_step": 217, "tool": "read_file", "executed": true, "succeeded": null, "path": "tests/coupled_status.rs"}
+{"result_step": 218, "tool": "read_file", "executed": true, "succeeded": null, "path": "src/coupled_status.rs"}
+{"result_step": 219, "tool": "read_file", "executed": true, "succeeded": null, "path": "src/coupled_status.rs"}
+{"result_step": 220, "tool": "exec", "executed": true, "succeeded": false, "command": "cargo fmt --all -- --check", "result_header": "FAILED (exit_code: 1)"}
+{"result_step": 221, "tool": "read_file", "executed": true, "succeeded": null, "path": "tests/coupled_status.rs"}
+{"result_step": 222, "tool": "exec", "executed": true, "succeeded": true, "command": "cargo fmt --all", "result_header": "OK (exit_code: 0)"}
+{"result_step": 223, "tool": "exec", "executed": true, "succeeded": true, "command": "cargo fmt --all -- --check", "result_header": "OK (exit_code: 0)"}
+{"result_step": 224, "tool": "exec", "executed": false, "succeeded": false, "command": "cargo test --locked --test coupled_status -q", "result_header": "GOVERNOR BLOCKED", "blocked_by": "recovery.verify"}
+{"result_step": 225, "tool": "exec", "executed": false, "succeeded": false, "command": "cargo test --locked --test coupled_status -q", "result_header": "GOVERNOR BLOCKED", "blocked_by": "recovery.verify"}
+{"result_step": 226, "tool": "exec", "executed": false, "succeeded": false, "command": "cargo test --locked --test coupled_status -q", "result_header": "GOVERNOR BLOCKED", "blocked_by": "recovery.verify"}
+{"result_step": 227, "tool": "exec", "executed": false, "succeeded": false, "command": "python3 -S -m unittest -v scripts.status_visible", "result_header": "GOVERNOR BLOCKED", "blocked_by": "recovery.verify"}
+{"result_step": 228, "tool": "exec", "executed": false, "succeeded": false, "command": "cargo test --locked --test coupled_status -q", "result_header": "GOVERNOR BLOCKED", "blocked_by": "recovery.verify"}
+{"result_step": 229, "tool": "exec", "executed": false, "succeeded": false, "command": "cargo test --locked --test coupled_status -q", "result_header": "GOVERNOR BLOCKED", "blocked_by": "recovery.verify"}
+{"result_step": 230, "tool": "done", "executed": true, "succeeded": null, "result_header": "OK: blocked"}

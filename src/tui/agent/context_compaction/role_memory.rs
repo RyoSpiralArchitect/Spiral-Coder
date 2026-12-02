@@ -11,12 +11,25 @@ pub(crate) mod failed_revision;
 pub(crate) mod fixture_measurement;
 pub(crate) mod input_probe;
 pub(crate) mod reread;
+mod source_branch;
 pub(crate) mod unchanged;
 
 struct Receipt<'a> {
     call: ToolCallData,
     row: &'a Value,
     index: usize,
+}
+
+fn complete_tool_history_after(task: &[Value], receipts: &[Receipt<'_>], index: usize) -> bool {
+    let rows = task[index + 1..]
+        .iter()
+        .filter(|row| row["role"] == "tool")
+        .count();
+    rows == receipts
+        .iter()
+        .rev()
+        .take_while(|r| r.index > index)
+        .count()
 }
 
 fn receipts(task: &[Value]) -> Vec<Receipt<'_>> {
@@ -147,6 +160,10 @@ fn comparison(task: &[Value], results: &[Receipt<'_>], root: Option<&str>) -> Op
     let original = earlier
         .iter()
         .find(|r| r.call.id == source.latest_failure_call_id)?;
+    // A new read cannot remeasure operands captured before an unaccounted edit.
+    if !complete_tool_history_after(task, results, original.index) {
+        return None;
+    }
     let read = earlier
         .iter()
         .find(|r| r.call.id == source.diagnostic_read_call_id)?;
@@ -374,6 +391,15 @@ pub(super) fn facts(messages: &[Value], root: Option<&str>) -> Option<Value> {
         facts.insert("fixture_measurement".into(), measurement);
     }
     if let Some(mut frame) = comparison(task, &results, root) {
+        if let Some(branch) = source_branch::project(
+            task,
+            &results,
+            root,
+            &frame,
+            facts.get("fixture_measurement"),
+        ) {
+            facts.insert("source_branch".into(), branch);
+        }
         if let Some(probe) = unchanged::project(task, &results, &frame) {
             frame.observation["unchanged_after_edit"] = json!(probe);
         }
@@ -392,6 +418,9 @@ pub(super) fn view(role: &str, facts: &Value) -> Value {
         "I am continuing the Observer role. I supplied the recorded Observer proposals. The Coder made the edits, replies and reports."
     };
     let mut history = json!({"perspective":perspective,"use":"Runtime-assembled role history. First person identifies a task role across calls. Compare prior claims with the tool observation and its source before choosing the next action. Agreement between roles can repeat an error. An edit records a change. Verify its correctness with a check. When reporting numbers, stdout is the observed operand and the other assertion operand supplies the expected value. If the comparison predates a change, report it as historical and give the latest check outcome separately.","receipts":facts});
+    if facts.get("source_branch").is_some() {
+        history["branch_guidance"] = json!(source_branch::GUIDANCE);
+    }
     if role == "Coder"
         && facts
             .pointer("/tool_observation/unchanged_after_edit")
@@ -432,7 +461,7 @@ pub(crate) fn observer_prefix(packet: &Value) -> String {
         .pointer("/receipts/tool_observation/output_comparison")
         .is_some()
     {
-        prefix.push_str("Use output_comparison as the measurement for this input: observed is what stdout returned, target is what the assertion expects. For a read, identify the unresolved branch or value the read will distinguish. For a source edit addressing a named field, trace the failing input through the proposed change. Distinguish stored input values from returned output. Include output_effect with comparison_call_id, field, observed and predicted integer. If the output would stay the same or the branch is unknown, choose a discriminating observation. The original check measures the result after the edit.\n");
+        prefix.push_str("Use output_comparison as the measurement for this input: observed is what stdout returned, target is what the assertion expects. For a read, identify the unresolved branch or value the read will distinguish. For a source edit addressing a named field, trace the failing input through the proposed change. Distinguish stored input values from returned output. Include output_effect with comparison_call_id, field, observed and predicted JSON values (integer or null). If the output would stay the same or the branch is unknown, choose a discriminating observation. The original check measures the result after the edit.\n");
     }
     if history
         .pointer("/receipts/tool_observation/unchanged_after_edit")

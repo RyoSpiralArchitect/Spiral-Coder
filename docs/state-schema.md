@@ -333,6 +333,10 @@ Request context compression:
   Older rows use their complete stdout when available. Both paths check the
   command and bound control values. A later edit, executed command or tool
   result with ambiguous attribution marks the measurement as historical.
+  The optional `directory_references` array samples up to four literal JSON
+  pointers in other fixture files whose values name a parent directory of
+  the varied input. Each entry names the file, pointer and directory observed
+  on the control.
   A directory entry added or removed by the control or variant makes the
   fixture experiment inconclusive. The ordinary exec freshness rules
   still apply to prior verification because the originating test may build code.
@@ -341,10 +345,16 @@ Request context compression:
   and Observer see its path, the call identifying the source, SHA-256 of the
   reconstructed bytes, the changed line from that revision and the edit that
   replaced it. `failure.exact_failure_call_id` identifies a failed native run.
-  A source-bound numerical comparison on those bytes can also provide its
-  input label, call ID and observed and target values. When the old receipt
-  lacks these values, a subsequent measurement has its own call ID in
-  `later_measurement`.
+  A source-bound comparison on those bytes can also provide its input label,
+  call ID and observed and target values. After an edit, a failed rerun and
+  the required diagnostic read, `post_edit_comparison` can identify the fresh
+  failure call and its registered focused check. On a work turn an eligible
+  Observer proposal to restore the exact old bytes or reread the reconstructed
+  source can forward this check to the Coder. The reread requires a current
+  byte-for-byte match on disk. The Coder can accept, defer, or override.
+  A subsequent labelled capture has its own call ID and field values in
+  `later_measurement`. Both inputs remain available. Rerunning the original
+  check retires the measurement of the preceding failure.
   The runtime follows up to 96 correlated results in the same task. A complete
   native read anchors replay of write, patch and diff operations using their
   native result fingerprints. Up to four tested revisions of a bounded
@@ -357,17 +367,38 @@ Request context compression:
   identifies a recorded edit that already did so. A deliberate rollback uses
   the usual edit and verification path. Verification credit still comes from
   executing the original check.
+- A single unittest failure can also yield `diagnostic_followup.process_rejection`
+  after a complete native read of the failing method. It binds a retained
+  `0 == 0` failure to a subprocess call and a nonzero-exit assertion at the
+  traceback line. Both roles receive the bounded setup and any following
+  stream assertions. A previous assertion may be quoted when its subprocess
+  uses the same local and executable operand. The program binding, subcommand
+  and fixture still determine whether it supplies a positive control. Only the failing return code
+  is an observation. The source excerpts describe what the check requires.
+  The original check stays pending after the edit.
 - When the comparison of decoded JSON stdout contains unambiguous paired
-  integer fields, both roles see the public values and the comparison targets.
+  integer or null fields, both roles see the public values and the comparison targets.
   A fresh comparison can ground an Observer source edit addressing one of
   these fields. Its primary suggestion carries an optional `output_effect`
   with `comparison_call_id`, `field`, `observed` and `predicted`. The
   validator checks the observed value and that the prediction moves toward
-  the target. Identical search and replacement text cannot effect a change.
+  the target. A transition involving null requires the exact target value.
+  Disposable numeric fixture probes still require integer fields throughout.
+  Both roles can also receive `receipts.source_branch` for a declared Rust
+  source file from a complete native read in the current task. A later edit
+  or potentially mutating command retires that read. An intervening uncorrelated
+  tool result also breaks the source history. The projection uses
+  the recorded bytes and can run without opening the workspace. It pairs
+  the comparison and its input label with the local guard definition and the
+  two arms assigning a same-named field. Up to three assignments sharing
+  one guard are quoted with line numbers. A current registered fixture
+  observation can supply the control after its diagnostic exec. These are
+  source locations for a hypothesis. A post-edit check measures the effect.
+  Identical search and replacement text cannot effect a change.
   A changed file, a potentially mutating command or another run of the
   original check retires the prediction basis. The Coder receives the
   prediction with the advice and the original check measures the outcome.
-  A newly executed numeric capture yields the coupled Coder slice to the
+  A newly executed integer or null capture yields the coupled Coder slice to the
   Observer before the next edit, using the existing request budget when
   an Observer turn, a Coder work turn and a report can still fit. Historical
   receipts on resume do not trigger another yield. The trace records
@@ -1098,6 +1129,15 @@ they do not establish that an Observer suggestion ran. TUI projection in
 the primary suggested `tool`, exact JSON `arguments`, every `matching_call_ids`
 entry, and nullable `executed` / `succeeded`. Old receipts deserialize the absent
 field as null. Advice without a tool also has no execution projection.
+
+When native routing selects a different executable action, the delivered
+envelope carries the authored action in `runtime_replaced_proposal`. Only the
+runtime sets this field. The assist receipt matches `suggestion_execution` to
+the authored action and `runtime_selected_execution` to the delivered action.
+The Coder's decision refers to the delivered advice. Older receipts have no
+runtime selection recorded. A substituted unittest comparison uses its
+registered command and working directory, including with providers that need
+explicit exec arguments.
 
 Matching requires identical tool and complete JSON argument values; object key
 order is irrelevant. Equivalent path spellings, argument subsets and implicit

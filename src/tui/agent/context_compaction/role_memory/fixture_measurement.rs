@@ -19,6 +19,8 @@ pub(crate) struct ResultBody {
     records_after: usize,
     other_changed_integers: Vec<ChangedInteger>,
     additional_changes_clipped: bool,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    directory_references: Vec<DirectoryReference>,
 }
 
 #[derive(Deserialize, Serialize)]
@@ -26,6 +28,37 @@ struct ChangedInteger {
     pointer: String,
     control: serde_json::Number,
     variant: serde_json::Number,
+}
+
+#[derive(Deserialize, Serialize)]
+struct DirectoryReference {
+    file: String,
+    pointer: String,
+    directory: String,
+}
+
+impl DirectoryReference {
+    fn matches(&self, varied: &str) -> bool {
+        let relative = |s: &str| {
+            !s.is_empty()
+                && s.len() <= 240
+                && !s.contains('\\')
+                && !s.chars().any(char::is_control)
+                && !std::path::Path::new(s).is_absolute()
+                && s.split('/').all(|p| !matches!(p, "" | "." | ".."))
+        };
+        relative(&self.file)
+            && self.file != varied
+            && self.file.ends_with(".json")
+            && relative(&self.directory)
+            && varied
+                .strip_prefix(&self.directory)
+                .is_some_and(|suffix| suffix.starts_with('/'))
+            && self.pointer.starts_with('/')
+            && self.pointer.len() <= 960
+            && self.pointer.chars().count() <= 240
+            && !self.pointer.chars().any(char::is_control)
+    }
 }
 
 fn registered(
@@ -72,6 +105,11 @@ impl ResultBody {
             || self.array.is_empty()
             || self.array.len() > 256
             || self.other_changed_integers.len() > 8
+            || self.directory_references.len() > 4
+            || !self
+                .directory_references
+                .iter()
+                .all(|r| r.matches(&self.file))
             || !self.other_changed_integers.iter().all(|field| {
                 let integer = |v: &serde_json::Number| v.is_i64() || v.is_u64();
                 field.pointer.starts_with('/')
@@ -118,23 +156,21 @@ pub(super) fn latest(task: &[Value], results: &[Receipt<'_>], root: Option<&str>
     }
     .validated(&probe)?;
     let later = &results[i + 1..];
-    let tool_rows = task[r.index + 1..]
-        .iter()
-        .filter(|row| row["role"] == "tool")
-        .count();
     // Reused IDs or orphan results cannot prove the workspace stayed unchanged.
-    let predates_later_work = tool_rows != later.len()
+    let predates_later_work = !super::complete_tool_history_after(task, results, r.index)
         || later.iter().any(|r| {
             r.row["content"].as_str().is_none_or(|s| {
                 file_edit_succeeded(&r.call.name, s)
                     || (r.call.name == "exec" && crate::execution_evidence::exec_may_have_run(s))
             })
         });
-    Some(
-        json!({"call_id":r.call.id, "comparison_call_id":probe.comparison_call_id,
+    let mut measurement = json!({"call_id":r.call.id, "comparison_call_id":probe.comparison_call_id,
         "input_label":probe.input_label, "file":data.file, "array":data.array,
         "records_before":data.records_before,"records_after":data.records_after,
         "control":data.control,"variant":data.variant,"other_changed_integers":data.other_changed_integers,
-        "additional_changes_clipped":data.additional_changes_clipped,"predates_later_work":predates_later_work}),
-    )
+        "additional_changes_clipped":data.additional_changes_clipped,"predates_later_work":predates_later_work});
+    if !data.directory_references.is_empty() {
+        measurement["directory_references"] = json!(data.directory_references);
+    }
+    Some(measurement)
 }

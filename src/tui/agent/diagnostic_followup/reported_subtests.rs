@@ -84,7 +84,7 @@ impl ReportedSubtests {
             return None;
         }
         let super::unittest_comparison::Diagnosis::Subtests(previous) =
-            super::unittest_comparison::project(check, failure_path, output, root)?
+            super::unittest_comparison::project(check, failure_path, output, root, None)?
         else {
             return None;
         };

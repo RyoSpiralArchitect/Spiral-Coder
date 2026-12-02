@@ -1,13 +1,33 @@
-//! Numeric leaves from a complete, source-bound unittest difference. Names
+//! Integer and null leaves from a complete, source-bound unittest difference. Names
 //! identify changed lines in this capture, not paths in the entire JSON object.
+use crate::tui::suggestion::OutputValue;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::BTreeMap;
 
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize)]
 pub(crate) struct FieldChange {
-    pub observed: i64,
-    pub target: i64,
+    pub observed: OutputValue,
+    pub target: OutputValue,
+}
+
+impl FieldChange {
+    pub(crate) fn integers(&self) -> Option<(i64, i64)> {
+        match (self.observed, self.target) {
+            (OutputValue::Integer(observed), OutputValue::Integer(target)) => {
+                Some((observed, target))
+            }
+            _ => None,
+        }
+    }
+
+    pub(crate) fn advances_to(&self, predicted: OutputValue) -> bool {
+        if predicted == self.target {
+            return true;
+        }
+        matches!((self.integers(), predicted), (Some((a, b)), OutputValue::Integer(n))
+            if n != a && (a.min(b)..=a.max(b)).contains(&n))
+    }
 }
 
 #[derive(Debug, Deserialize, Serialize)]
@@ -16,7 +36,7 @@ pub(crate) struct OutputComparison {
     pub fields: BTreeMap<String, FieldChange>,
 }
 
-fn integer_line(line: &str) -> Option<(&str, &str, i64, &str)> {
+fn scalar_line(line: &str) -> Option<(&str, &str, OutputValue, &str)> {
     let text = line.trim_start_matches(' ');
     let text = text
         .strip_prefix('{')
@@ -33,8 +53,8 @@ fn integer_line(line: &str) -> Option<(&str, &str, i64, &str)> {
         return None;
     }
     let rest = rest.strip_prefix(':')?.trim_start();
-    let digits = rest.trim_end_matches([',', '}', ']']);
-    Some((prefix, field, digits.parse().ok()?, &rest[digits.len()..]))
+    let scalar = rest.trim_end_matches([',', '}', ']']);
+    Some((prefix, field, scalar.parse().ok()?, &rest[scalar.len()..]))
 }
 
 impl OutputComparison {
@@ -58,8 +78,8 @@ impl OutputComparison {
         }
         let mut fields = BTreeMap::new();
         for (left, right) in observed.iter().zip(targets) {
-            let (indent, field, observed, suffix) = integer_line(left.as_str()?)?;
-            let (other_indent, other_field, target, other_suffix) = integer_line(right.as_str()?)?;
+            let (indent, field, observed, suffix) = scalar_line(left.as_str()?)?;
+            let (other_indent, other_field, target, other_suffix) = scalar_line(right.as_str()?)?;
             if (indent, field, suffix) != (other_indent, other_field, other_suffix)
                 || observed == target
                 || fields
@@ -82,7 +102,27 @@ mod tests {
     use serde_json::json;
 
     #[test]
-    fn only_aligned_unclipped_unique_integer_rows_bind() {
+    fn a_prediction_requires_both_explicit_operands_including_null() {
+        use crate::tui::suggestion::OutputPrediction;
+        let row = json!({"comparison_call_id":"c","field":"n","observed":1,"predicted":null});
+        assert_eq!(
+            serde_json::from_value::<OutputPrediction>(row.clone())
+                .unwrap()
+                .predicted,
+            OutputValue::Null
+        );
+        for key in ["observed", "predicted"] {
+            let mut missing = row.clone();
+            missing.as_object_mut().unwrap().remove(key);
+            assert!(
+                serde_json::from_value::<OutputPrediction>(missing).is_err(),
+                "{key}"
+            );
+        }
+    }
+
+    #[test]
+    fn only_aligned_unclipped_unique_scalar_rows_bind() {
         let read = |first: &[&str], second: &[&str]| {
             OutputComparison::from_binding(
                 "call",
@@ -98,12 +138,23 @@ mod tests {
             json!({"x":{"observed":-5,"target":5},"y":{"observed":8,"target":3}})
         );
         assert!(read(&["{'value': 12}"], &["{'value': 10}"]).is_some());
+        let nullable = read(&["'x': 0,", "'y': None}"], &["'x': None,", "'y': 3}"]).unwrap();
+        assert_eq!(
+            json!(nullable.fields),
+            json!({"x":{"observed":0,"target":null},"y":{"observed":null,"target":3}})
+        );
+        assert!(nullable.fields["x"].advances_to(OutputValue::Null));
+        assert!(!nullable.fields["x"].advances_to(OutputValue::Integer(1)));
+        assert!(!nullable.fields["y"].advances_to(OutputValue::Integer(0)));
+        assert!(nullable.fields["y"].advances_to(OutputValue::Integer(3)));
         for (a, b) in [
             (vec![" 'x': 2,"], vec!["  'x': 3,"]),
             (vec!["'x': 2,"], vec!["'y': 3,"]),
             (vec!["'x': 2,", "'x': 4,"], vec!["'x': 3,", "'x': 5,"]),
             (vec!["'x': 2, [operand clipped]"], vec!["'x': 3,"]),
             (vec!["'x': 2.0,"], vec!["'x': 3,"]),
+            (vec!["'x': 'None',"], vec!["'x': 3,"]),
+            (vec!["'x': None,"], vec!["'x': None,"]),
             (vec!["'x': 2,"], vec!["'x': 2,"]),
             (vec!["'x': 2,"], vec!["'x': 3,", "'y': 4,"]),
         ] {

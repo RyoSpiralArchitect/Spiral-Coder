@@ -72,6 +72,17 @@ class FixtureInputProbe(unittest.TestCase):
                 self.assertNotEqual(run.returncode, 0)
                 self.assertIn(why, run.stdout)
 
+    def test_fixture_reference_names_the_input_pointer_and_only_its_literal_directory(self):
+        source = SOURCE.replace("            (root / 'set.json')", """            (root / 'batch').mkdir()
+            (root / 'index.json').write_text(json.dumps({'route/key': 'batch', 'other': 'unrelated'}))
+            (root / 'batch' / 'set.json')""")
+        run = self.invoke("print(json.dumps({'total':2}))", source=source)
+        self.assertEqual(run.returncode, 0, run.stdout)
+        result = json.loads(run.stdout.split('Fixture input probe: ', 1)[1])
+        self.assertEqual(result['directory_references'],
+                         [{'file':'index.json','pointer':'/route~1key','directory':'batch'}])
+        self.assertEqual(result['control'], result['variant'])
+
     def test_changed_source_ambiguous_inputs_and_wrong_control_are_inconclusive(self):
         for changes, reason in [
             ({'sha':'0'*64}, 'source changed'),

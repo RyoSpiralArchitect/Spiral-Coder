@@ -2467,6 +2467,7 @@ pub(crate) fn build_observer_suggestion_soft_hint(
         return None;
     }
     let action = observer_suggested_action(primary);
+    let source = env.action_source();
     let edit_scope = if primary.suggested_tool.as_deref() == Some("patch_file") {
         "Compare the literal search and replacement with the failed checks. If you choose a different edit first, say override or defer and identify the work still pending.\n"
     } else {
@@ -2481,7 +2482,7 @@ pub(crate) fn build_observer_suggestion_soft_hint(
     let prediction = primary.output_effect.as_ref().filter(|_| primary.kind == suggestion::ObserverSuggestionKind::Edit).map(|e|
         format!("Observer prediction for {}: stdout {} {} -> {} after this edit. Re-run the original check to measure it.\n", e.comparison_call_id, e.field, e.observed, e.predicted)).unwrap_or_default();
     Some(format!(
-        "<observer_advisory priority=\"soft\" source=\"external_observer\">\n\
+        "<observer_advisory priority=\"soft\" source=\"{source}\">\n\
 [Observer advisory — soft hint only]\n\
 Stay within the current intent anchor and task scope.\n\
 If you are still stuck, prefer this next step before widening search:\n\
@@ -2506,6 +2507,7 @@ pub(crate) fn build_observer_response_contract(
 pub(crate) fn build_observer_response_contract_message(
     env: &suggestion::ObserverSuggestionEnvelope,
 ) -> String {
+    let source = env.action_source();
     let focus = if env.response_contract.focus_axes.is_empty() {
         "current blocker".to_string()
     } else {
@@ -2521,9 +2523,9 @@ pub(crate) fn build_observer_response_contract_message(
         env.response_contract.note.clone()
     };
     format!(
-        "<observer_response_contract required=\"true\" source=\"external_observer\">\n\
+        "<observer_response_contract required=\"true\" source=\"{source}\">\n\
 [Observer response contract]\n\
-On this coder turn, explicitly address the latest high-confidence observer suggestion before finishing.\n\
+On this coder turn, explicitly address the delivered action before finishing.\n\
 Choose one: accept | override | defer.\n\
 If you accept, follow this next step: {quickest}\n\
 If you override, justify the divergence briefly and keep scope narrow.\n\
@@ -3058,6 +3060,7 @@ mod tests {
     #[test]
     fn build_observer_suggestion_soft_hint_requires_high_confidence() {
         let low = suggestion::ObserverSuggestionEnvelope {
+            runtime_replaced_proposal: None,
             summary: "Need a better next step.".to_string(),
             primary_blocker: "missing_concrete_next_step".to_string(),
             scores: suggestion::ObserverScoreVector::default(),
@@ -3078,6 +3081,7 @@ mod tests {
         assert!(build_observer_suggestion_soft_hint(&low).is_none());
 
         let high = suggestion::ObserverSuggestionEnvelope {
+            runtime_replaced_proposal: None,
             summary: "The next step is clear.".to_string(),
             primary_blocker: "missing_concrete_next_step".to_string(),
             scores: suggestion::ObserverScoreVector {
@@ -3159,6 +3163,7 @@ mod tests {
             None,
         );
         app.active_observer_advice = Some(suggestion::ObserverSuggestionEnvelope {
+            runtime_replaced_proposal: None,
             summary: "Read the prefs file next.".to_string(),
             primary_blocker: "missing_concrete_next_step".to_string(),
             scores: suggestion::ObserverScoreVector {

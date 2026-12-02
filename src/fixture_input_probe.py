@@ -42,6 +42,10 @@ def measured(output, fields):
     return result
 
 
+def json_pointer(path):
+    return '/' + '/'.join(key.replace('~', '~0').replace('/', '~1') for key in path)
+
+
 def other_integer_changes(control, variant, fields):
     """Report changed public values at the same JSON pointer on both sides."""
     def compare_values(before, after, path=(), field=None):
@@ -50,7 +54,7 @@ def other_integer_changes(control, variant, fields):
         if type(before) is int and type(after) is int:
             if (before != after and field not in fields
                     and max(before.bit_length(), after.bit_length()) <= 64):
-                pointer = '/' + '/'.join(key.replace('~', '~0').replace('/', '~1') for key in path)
+                pointer = json_pointer(path)
                 if len(pointer) <= 240:
                     yield {'pointer': pointer, 'control': before, 'variant': after}
         elif isinstance(before, dict) and isinstance(after, dict):
@@ -109,6 +113,40 @@ def record_array(files, output):
     return choices[0][1:]
 
 
+def directory_references(files, varied_file):
+    """Sample literal references to the varied file's parent directories on the control."""
+    def display_path(path):
+        return (len(path.encode()) <= 240 and path.isprintable()
+                and '\\' not in path and not Path(path).is_absolute())
+    parents = {p.as_posix() for p in varied_file.parents if p != Path('.') and display_path(p.as_posix())}
+    if not parents:
+        return []
+
+    def matches(value, path):
+        if len(path) > 12:
+            return
+        if isinstance(value, str) and path and value in parents:
+            pointer = json_pointer(path)
+            if len(pointer) <= 240 and pointer.isprintable():
+                yield pointer, value
+        elif isinstance(value, dict):
+            for key, item in value.items():
+                yield from matches(item, (*path, key))
+        elif isinstance(value, list):
+            for index, item in enumerate(value):
+                yield from matches(item, (*path, str(index)))
+
+    found = []
+    for rel in sorted(files):
+        if rel == varied_file or rel.suffix != '.json' or files[rel] is None or not display_path(rel.as_posix()):
+            continue
+        for pointer, directory in matches(json.loads(files[rel]), ()):
+            found.append({'file':rel.as_posix(), 'pointer':pointer, 'directory':directory})
+            if len(found) == 4:
+                return found
+    return found
+
+
 def compare(argv, root, original, fields, scratch, run):
     frozen = inputs(root)
     relative, key = record_array(frozen, original)
@@ -142,10 +180,14 @@ def compare(argv, root, original, fields, scratch, run):
     if inputs(copy) != changed:
         raise Unavailable('command modified the variant')
     others, more = other_integer_changes(control, variant, fields)
-    return {'file':relative.as_posix(), 'array':key, 'removed_index':count-1,
+    result = {'file':relative.as_posix(), 'array':key, 'removed_index':count-1,
             'records_before':count, 'records_after':count-1,
             'control':measured(control, fields), 'variant':measured(variant, fields),
             'other_changed_integers':others, 'additional_changes_clipped':more}
+    references = directory_references(frozen, relative)
+    if references and len(json.dumps({**result, 'directory_references':references})) <= 12_288:
+        result['directory_references'] = references
+    return result
 
 
 def execute(method, line, label, local, source_hash, fields):

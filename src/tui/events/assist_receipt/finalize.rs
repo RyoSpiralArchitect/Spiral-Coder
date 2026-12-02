@@ -63,16 +63,24 @@ pub(in crate::tui::events) fn finish(app: &mut App) {
     } else {
         env.response_contract.focus_axes.join(", ")
     };
-    let note = match decision {
-        suggestion::ObserverResponseMode::Accept => {
-            "(observer contract) coder accepted the latest observer suggestion."
+    let note = if env.runtime_replaced_proposal.is_some() {
+        format!(
+            "(observer contract) coder decision on the runtime-selected action: {}.",
+            decision.label()
+        )
+    } else {
+        match decision {
+            suggestion::ObserverResponseMode::Accept => {
+                "(observer contract) coder accepted the latest observer suggestion."
+            }
+            suggestion::ObserverResponseMode::Override => {
+                "(observer contract) coder overrode the latest observer suggestion."
+            }
+            suggestion::ObserverResponseMode::Defer => {
+                "(observer contract) coder deferred the latest observer suggestion."
+            }
         }
-        suggestion::ObserverResponseMode::Override => {
-            "(observer contract) coder overrode the latest observer suggestion."
-        }
-        suggestion::ObserverResponseMode::Defer => {
-            "(observer contract) coder deferred the latest observer suggestion."
-        }
+        .to_owned()
     };
     if let Some(session) = app.coder_session.as_ref() {
         let evidence =
@@ -88,7 +96,8 @@ pub(in crate::tui::events) fn finish(app: &mut App) {
         } else {
             Some(actions.iter().all(|a| a.succeeded == Some(true)))
         };
-        let suggestion_execution = super::project(suggestion::primary_suggestion(&env), &actions);
+        let (suggestion_execution, runtime_selected_execution) =
+            super::action_receipts(&env, &actions);
         let suggestion_executed = suggestion_execution
             .as_ref()
             .and_then(|receipt| receipt.executed);
@@ -105,6 +114,7 @@ pub(in crate::tui::events) fn finish(app: &mut App) {
             completed: app.coder_completed,
             pending_exact_checks: evidence.pending_exact_checks,
             suggestion_execution,
+            runtime_selected_execution,
         };
         if let Err(error) = app.work_budget.record_assist(receipt) {
             app.coder
