@@ -40,7 +40,7 @@ mod recovery_snapshot;
 
 pub(super) use baseline_failure::is_prescribed_formatter;
 pub(crate) use diagnostic_followup::DiagnosticFollowup;
-pub(super) use recovery_integration::RecoveryWorkspace;
+pub(super) use recovery_integration::{latest_read_needs_diagnosis, RecoveryWorkspace};
 use recovery_location::*;
 pub(super) use recovery_snapshot::correlated_results;
 pub(super) use recovery_snapshot::protected_call_ids;

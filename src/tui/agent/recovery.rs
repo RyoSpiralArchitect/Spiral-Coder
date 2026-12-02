@@ -35,6 +35,11 @@ impl RecoveryGovernor {
         check: Option<&str>,
     ) {
         self.focus = super::recovery_focus::RecoveryFocus::from_messages(messages, root, check);
+        if self.focus.is_configured_suite(check)
+            && super::recovery_focus::latest_read_needs_diagnosis(messages, root, check)
+        {
+            self.stage = Some(RecoveryStage::Diagnose);
+        }
         if let Some((stage, _)) = self.focus.restored_edit_diagnosis(messages, root, check) {
             self.stage = Some(stage);
         } else if self.focus.is_pending()
@@ -365,9 +370,6 @@ fn last_tool_looks_failed(messages: &[serde_json::Value]) -> bool {
             .flat_map(|msg| msg["tool_calls"].as_array().into_iter().flatten())
             .find(|call| call["id"].as_str() == Some(id))
             .and_then(|call| call["function"]["name"].as_str());
-        if name == Some("read_file") && content.starts_with("ERROR") {
-            return true;
-        }
         if let Some(name) =
             name.filter(|name| crate::execution_evidence::file_edit_succeeded(name, content))
         {

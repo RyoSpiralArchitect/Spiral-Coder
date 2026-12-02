@@ -521,6 +521,9 @@ Action required: obtain a complete read of current contents before write_file. F
     if let Some(floor) = review_floor {
         message["recovery_focus"]["test_review"] = json!({"floor":floor, "path":path});
     }
+    if absent_artifact {
+        message["recovery_focus"]["absent_declared_artifact"] = json!(true);
+    }
     if let Some(observation) = observer_observation.filter(|_| !is_error) {
         observation.record_read_result(tc, &mut message);
     }

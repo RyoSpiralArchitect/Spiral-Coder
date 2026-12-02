@@ -3,6 +3,8 @@ use super::{FailureFocus, LocationEvidence, Observation, RecoveryFocus};
 use crate::file_tools::read_range;
 use crate::streaming::ToolCallData;
 use serde_json::Value;
+#[path = "recovery_integration_manifest.rs"]
+mod manifest;
 
 #[derive(PartialEq)]
 enum CargoTest<'a> {
@@ -84,6 +86,9 @@ fn integration_target<'a>(failure: &'a FailureFocus, messages: &[Value]) -> Opti
     // A complete native read for this failure can identify a test defined in
     // the conventional target. A helper's filename alone cannot do that.
     let name = conventional_target(failure)?;
+    if !manifest::has_default_targets(messages, &failure.check) {
+        return None;
+    }
     let cases: Vec<_> = failure
         .diagnostic
         .split(" | ")
@@ -134,6 +139,12 @@ fn integration_target<'a>(failure: &'a FailureFocus, messages: &[Value]) -> Opti
 }
 
 impl RecoveryFocus {
+    pub(in crate::tui::agent) fn is_configured_suite(&self, configured: Option<&str>) -> bool {
+        configured.is_some_and(|command| {
+            self.check_matches(command) && cargo_test(command) == Some(CargoTest::Suite)
+        })
+    }
+
     pub(in crate::tui::agent) fn integration_probe<'a>(
         &self,
         pending: &'a [String],
@@ -143,8 +154,7 @@ impl RecoveryFocus {
         let focus = self.pending.as_ref()?;
         if focus.observation != Observation::RepairAttempted
             || focus.location != LocationEvidence::Current
-            || configured?.trim() != focus.check
-            || cargo_test(&focus.check)? != CargoTest::Suite
+            || !self.is_configured_suite(configured)
             || pending.iter().any(|cmd| self.check_matches(cmd))
         {
             return None;
@@ -197,4 +207,43 @@ impl RecoveryWorkspace<'_> {
         let canonical_root = crate::exec::execution_cwd(Some(root)).ok().flatten();
         note.is_none() && canonical_root.is_some() && cwd == canonical_root
     }
+}
+
+pub(in crate::tui::agent) fn latest_read_needs_diagnosis(
+    messages: &[Value],
+    root: Option<&str>,
+    configured: Option<&str>,
+) -> bool {
+    let Some((call, message)) = super::correlated_results(messages)
+        .filter(|(_, m)| {
+            m["content"]
+                .as_str()
+                .is_some_and(crate::execution_evidence::exec_may_have_run)
+        })
+        .last()
+    else {
+        return false;
+    };
+    let output = message["content"].as_str().unwrap_or_default();
+    if call.name != "read_file"
+        || !output.starts_with("ERROR")
+        || message["recovery_focus"]["absent_declared_artifact"] == true
+    {
+        return false;
+    }
+    let Some(path) = super::argument_path(&call) else {
+        return true;
+    };
+    if root.is_some() {
+        return !crate::tui::agent::requirement_proof::absent_declared_artifact(
+            messages, configured, &path, root,
+        );
+    }
+    // Older reads have no exemption marker. A native missing-file error on a
+    // still-declared output retains the historical creation path during projection.
+    !(output.contains("No such file or directory")
+        && crate::tui::agent::requirement_proof::project(messages, configured)
+            .pending_artifact_paths
+            .iter()
+            .any(|p| p.trim_start_matches("./") == path.trim_start_matches("./")))
 }

@@ -225,7 +225,7 @@ pub(crate) fn project_advisory(
         .collect();
     let integration_probe =
         focus.integration_probe(&evidence.pending_exact_checks, test_cmd, messages);
-    let check_integration_advice = integration_probe.is_some();
+    let check_integration_advice = focus.is_configured_suite(test_cmd);
     if let Some(command) = integration_probe.filter(|_| {
         super::advisory_observation::recovery(messages, test_cmd, None, &edits).stage
             == Some(super::RecoveryStage::Verify)

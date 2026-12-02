@@ -137,6 +137,15 @@ fn declared_integration_test_can_diagnose_a_failed_suite_after_repair() {
             .any(|hint| hint.contains("own successful recheck"))
     );
     assert!(observer(args.clone(), &interrupted).is_some());
+    let mut expected_absence = interrupted.clone();
+    expected_absence.last_mut().unwrap()["recovery_focus"]["absent_declared_artifact"] =
+        json!(true);
+    assert!(
+        agent::task_obligations::project_advisory(&expected_absence, Some(SUITE), Some(root))
+            .pending_recovery
+            .iter()
+            .any(|hint| hint.contains("own successful recheck"))
+    );
     for wrong in [
         json!({"command":"cargo test --test unrelated","cwd":root}),
         json!({"command":TARGET,"cwd":path.join("tests")}),
@@ -185,6 +194,16 @@ fn declared_integration_test_can_diagnose_a_failed_suite_after_repair() {
     focus.record_result(&scoped, &pass, Some(root), Some(SUITE), &context);
     append(&mut messages, &scoped, focus.tool_message(&scoped, pass));
     assert!(RecoveryFocus::from_messages(&messages, Some(root), Some(SUITE)).check_matches(SUITE));
+    assert!(observer(json!({"command":TARGET,"cwd":root}), &messages).is_some());
+    assert!(observer(
+        json!({"command":"cargo test --test unrelated","cwd":root}),
+        &messages
+    )
+    .is_some());
+    assert_eq!(
+        observer(json!({"command":SUITE,"cwd":root}), &messages),
+        None
+    );
     assert!(
         agent::advisory_observation::block(
             &messages,
@@ -218,7 +237,7 @@ fn legacy_panic_needs_a_correlated_test_declaration_in_the_target() {
         deferred: Vec::new(),
     };
     let target = vec!["cargo test --test support".into()];
-    let probe = |source: &str| {
+    let probe = |source: &str, manifest: &str| {
         let read = call("receipt", "read_file", json!({"path":path}));
         let text = format!(
             "[{path}] ({} lines, {} bytes)\n{source}",
@@ -226,14 +245,34 @@ fn legacy_panic_needs_a_correlated_test_declaration_in_the_target() {
             source.len()
         );
         let mut history = Vec::new();
+        let manifest_read = call("manifest", "read_file", json!({"path":"Cargo.toml"}));
+        let text_manifest = format!(
+            "[Cargo.toml] ({} lines, {} bytes)\n{manifest}",
+            manifest.lines().count(),
+            manifest.len()
+        );
+        append(
+            &mut history,
+            &manifest_read,
+            focus.tool_message(&manifest_read, text_manifest),
+        );
         append(&mut history, &read, focus.tool_message(&read, text));
         focus
             .integration_probe(&target, Some(SUITE), &history)
             .is_some()
     };
-    assert!(!probe("fn assert_cli() {}\n"));
-    assert!(!probe("#[test]\nfn other_test() {}\n"));
-    assert!(probe("#[test]\nfn cli_behavior() {}\n"));
+    let conventional = "[package]\nname = 'crate'\nedition = '2021'\n";
+    let matched = "#[test]\nfn cli_behavior() {}\n";
+    assert!(!probe("fn assert_cli() {}\n", conventional));
+    assert!(!probe("#[test]\nfn other_test() {}\n", conventional));
+    assert!(probe(matched, conventional));
+    for sections in [
+        "autotests = false\n",
+        "[[test]]\nname='cli'\npath='tests/support.rs'\n",
+        "[workspace]\n",
+    ] {
+        assert!(!probe(matched, &format!("{conventional}{sections}")));
+    }
 
     let mut conflict = focus;
     let f = conflict.pending.as_mut().unwrap();
