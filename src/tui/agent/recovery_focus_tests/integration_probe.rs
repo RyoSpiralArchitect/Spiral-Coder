@@ -10,7 +10,7 @@ fn integration_probe_requires_a_current_target_and_an_exact_declared_test() {
     let mut failure = FailureFocus {
         check: "cargo test --locked -q".into(),
         path: "tests/report/main.rs".into(),
-        diagnostic: "report failed".into(),
+        diagnostic: "error: test failed, to rerun pass `--test report` | report failed".into(),
         observation: Observation::RepairAttempted,
         location: LocationEvidence::Current,
     };
@@ -20,7 +20,7 @@ fn integration_probe_requires_a_current_target_and_an_exact_declared_test() {
             deferred: Vec::new(),
         };
         focus
-            .integration_probe(&[command.into()], Some(&failure.check))
+            .integration_probe(&[command.into()], Some(&failure.check), &[])
             .is_some()
     };
     const DECLARED: &str = "cargo test --locked --test report -q";
@@ -36,8 +36,11 @@ fn integration_probe_requires_a_current_target_and_an_exact_declared_test() {
     failure.location = LocationEvidence::LastConfirmed;
     assert!(!probe(&failure, DECLARED));
     failure.location = LocationEvidence::Current;
-    failure.path = "tests/report/helper.rs".into();
-    assert!(!probe(&failure, DECLARED));
+    failure.path = "tests/common.rs".into();
+    assert!(probe(&failure, DECLARED));
+    assert!(!probe(&failure, "cargo test --test common"));
+    failure.diagnostic = "thread 'report' panicked at tests/common.rs:1:1:".into();
+    assert!(!probe(&failure, "cargo test --test common"));
     failure.path = "tests/report.rs".into();
     failure.check = "cargo test --lib".into();
     assert!(!probe(&failure, DECLARED));
@@ -59,7 +62,7 @@ fn declared_integration_test_can_diagnose_a_failed_suite_after_repair() {
     };
     observe(
         call("edit", "apply_diff", json!({"path":SOURCE})),
-        format!("OK: applied 1/1 hunk(s) to '{SOURCE}'\n[auto-test] ✗ FAILED (exit 101)\nthread 'duplicate_request_id' (7) panicked at {SOURCE}:1:5:\nassertion failed: !output.status.success()"),
+        format!("OK: applied 1/1 hunk(s) to '{SOURCE}'\n[auto-test] ✗ FAILED (exit 101)\nthread 'duplicate_request_id' (7) panicked at {SOURCE}:1:5:\nassertion failed: !output.status.success()\nerror: test failed, to rerun pass `--test coupled_status`"),
     );
     observe(
         call("read", "read_file", json!({"path":SOURCE})),
@@ -86,6 +89,54 @@ fn declared_integration_test_can_diagnose_a_failed_suite_after_repair() {
         .pending_recovery
         .iter()
         .any(|line| line.contains(TARGET) && line.contains("own successful recheck")));
+    let observer = |args: Value, history: &[Value]| {
+        let raw = json!({"suggestions":[{"kind":"verify","confidence":0.95,"suggested_tool":"exec","suggested_args":args}]});
+        crate::observer_action::resolve_advice(
+            &raw.to_string(),
+            history,
+            Some(SUITE),
+            Some(root),
+            None,
+        )
+        .issue
+    };
+    assert_eq!(observer(args.clone(), &messages), None);
+    assert_eq!(
+        observer(json!({"command":TARGET,"cwd":"./"}), &messages),
+        None
+    );
+    assert!(observer(
+        json!({"command":"cargo test --test unrelated","cwd":root}),
+        &messages
+    )
+    .is_some());
+    #[cfg(unix)]
+    {
+        let other = tempfile::tempdir().unwrap();
+        let alias = other.path().join("alias");
+        std::os::unix::fs::symlink(path, &alias).unwrap();
+        assert_eq!(
+            observer(json!({"command":TARGET,"cwd":alias}), &messages),
+            None
+        );
+    }
+    let mut interrupted = messages.clone();
+    let bad_read = call("unrelated-read", "read_file", json!({"path":"missing.rs"}));
+    append(
+        &mut interrupted,
+        &bad_read,
+        focus.tool_message(
+            &bad_read,
+            "ERROR reading 'missing.rs': file not found".into(),
+        ),
+    );
+    assert!(
+        !agent::task_obligations::project_advisory(&interrupted, Some(SUITE), Some(root))
+            .pending_recovery
+            .iter()
+            .any(|hint| hint.contains("own successful recheck"))
+    );
+    assert!(observer(args.clone(), &interrupted).is_some());
     for wrong in [
         json!({"command":"cargo test --test unrelated","cwd":root}),
         json!({"command":TARGET,"cwd":path.join("tests")}),
@@ -110,12 +161,12 @@ fn declared_integration_test_can_diagnose_a_failed_suite_after_repair() {
     .is_some());
     assert!(
         focus
-            .integration_probe(&[TARGET.into(), SUITE.into()], Some(SUITE))
+            .integration_probe(&[TARGET.into(), SUITE.into()], Some(SUITE), &messages)
             .is_none(),
         "prioritize a required exact rerun"
     );
     assert!(focus
-        .integration_probe(&[TARGET.into()], Some("cargo test --lib"))
+        .integration_probe(&[TARGET.into()], Some("cargo test --lib"), &messages)
         .is_none());
 
     let scoped = call("probe", "exec", args);
@@ -149,4 +200,46 @@ fn declared_integration_test_can_diagnose_a_failed_suite_after_repair() {
     let pass = exec_output("OK (exit_code: 0)", path);
     focus.record_result(&full, &pass, Some(root), Some(SUITE), &context);
     assert!(!focus.is_pending());
+}
+
+#[test]
+fn legacy_panic_needs_a_correlated_test_declaration_in_the_target() {
+    let path = "tests/support.rs";
+    let diagnostic = "thread 'cli_behavior' (7) panicked at tests/support.rs:2:1:";
+    let failure = FailureFocus {
+        path: path.into(),
+        check: SUITE.into(),
+        diagnostic: diagnostic.into(),
+        observation: Observation::RepairAttempted,
+        location: LocationEvidence::Current,
+    };
+    let focus = RecoveryFocus {
+        pending: Some(failure),
+        deferred: Vec::new(),
+    };
+    let target = vec!["cargo test --test support".into()];
+    let probe = |source: &str| {
+        let read = call("receipt", "read_file", json!({"path":path}));
+        let text = format!(
+            "[{path}] ({} lines, {} bytes)\n{source}",
+            source.lines().count(),
+            source.len()
+        );
+        let mut history = Vec::new();
+        append(&mut history, &read, focus.tool_message(&read, text));
+        focus
+            .integration_probe(&target, Some(SUITE), &history)
+            .is_some()
+    };
+    assert!(!probe("fn assert_cli() {}\n"));
+    assert!(!probe("#[test]\nfn other_test() {}\n"));
+    assert!(probe("#[test]\nfn cli_behavior() {}\n"));
+
+    let mut conflict = focus;
+    let f = conflict.pending.as_mut().unwrap();
+    f.diagnostic = super::super::recovery_integration::suite_diagnostic(
+        SUITE, "error: test failed, to rerun pass `--test cli`\nerror: test failed, to rerun pass `--test support`", diagnostic.into());
+    assert!(conflict
+        .integration_probe(&target, Some(SUITE), &[])
+        .is_none());
 }

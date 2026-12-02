@@ -582,11 +582,15 @@ Localized verification failures:
   repair marks previously observed deferred failures as needing verification,
   without erasing unread diagnoses. Completion remains blocked while any check
   is unresolved.
-  When a configured `cargo test` suite reports a failure in a conventional
-  integration target (`tests/<name>.rs` or `tests/<name>/main.rs`), a repair
-  attempt unlocks that target's exact pending `cargo test --test <name>`
-  command at the workspace root. Both roles see the command in their shared
-  recovery obligations. A passing target earns its own check receipt and the
+  In Verify, the governor can admit a declared integration target after a
+  repair to a failed `cargo test` suite. It retains Cargo's rerun selector
+  in the failure diagnostic. For an older snapshot that lacks the selector,
+  it needs a complete, correlated read of `tests/<name>.rs` or
+  `tests/<name>/main.rs` that declares the reported failing test functions.
+  Both roles see the exact pending command in their shared obligations. The
+  Observer checks high-confidence exec advice against the recovery gate before
+  forwarding it. The Coder runs the command from the workspace root using
+  normal exec directory resolution. A passing target earns its own receipt and the
   full suite still requires a successful rerun. If the suite itself is a
   pending declared command, the governor directs the Coder to that rerun first.
   On resume, `recovery_progress.rs` excludes an older managed failure from the

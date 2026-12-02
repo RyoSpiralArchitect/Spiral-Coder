@@ -203,6 +203,19 @@ pub(crate) fn resolve_advice(
             {
                 ground_failed_revision(env, work, tool_root);
             }
+            if issue.is_none() && work.check_integration_advice {
+                if let Some(action) = suggestion::primary_suggestion(env)
+                    .filter(|s| s.confidence >= 0.75 && s.suggested_tool.as_deref() == Some("exec"))
+                {
+                    issue = agent::advisory_observation::block(
+                        messages,
+                        test_command,
+                        tool_root,
+                        "exec",
+                        &action.suggested_args,
+                    );
+                }
+            }
             if let (Some(original), Some(delivered)) =
                 (authored, suggestion::primary_suggestion(env))
             {

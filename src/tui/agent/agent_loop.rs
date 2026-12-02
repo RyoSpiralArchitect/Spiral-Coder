@@ -1415,6 +1415,7 @@ Execute this minimal action instead: {}",
                     pending_checks: &pending_checks,
                     root: tool_root_abs.as_deref(),
                     cwd: cur_cwd.as_deref(),
+                    messages: &messages,
                 },
             )
             .filter(|_| {
