@@ -20,6 +20,18 @@ struct Receipt<'a> {
     index: usize,
 }
 
+fn complete_tool_history_after(task: &[Value], receipts: &[Receipt<'_>], index: usize) -> bool {
+    let rows = task[index + 1..]
+        .iter()
+        .filter(|row| row["role"] == "tool")
+        .count();
+    rows == receipts
+        .iter()
+        .rev()
+        .take_while(|r| r.index > index)
+        .count()
+}
+
 fn receipts(task: &[Value]) -> Vec<Receipt<'_>> {
     // A short ID in this view has to identify exactly one call and result.
     let mut counts = BTreeMap::<&str, (usize, usize, usize)>::new();
@@ -148,6 +160,10 @@ fn comparison(task: &[Value], results: &[Receipt<'_>], root: Option<&str>) -> Op
     let original = earlier
         .iter()
         .find(|r| r.call.id == source.latest_failure_call_id)?;
+    // A new read cannot remeasure operands captured before an unaccounted edit.
+    if !complete_tool_history_after(task, results, original.index) {
+        return None;
+    }
     let read = earlier
         .iter()
         .find(|r| r.call.id == source.diagnostic_read_call_id)?;

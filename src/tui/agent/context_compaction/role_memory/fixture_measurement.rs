@@ -156,12 +156,8 @@ pub(super) fn latest(task: &[Value], results: &[Receipt<'_>], root: Option<&str>
     }
     .validated(&probe)?;
     let later = &results[i + 1..];
-    let tool_rows = task[r.index + 1..]
-        .iter()
-        .filter(|row| row["role"] == "tool")
-        .count();
     // Reused IDs or orphan results cannot prove the workspace stayed unchanged.
-    let predates_later_work = tool_rows != later.len()
+    let predates_later_work = !super::complete_tool_history_after(task, results, r.index)
         || later.iter().any(|r| {
             r.row["content"].as_str().is_none_or(|s| {
                 file_edit_succeeded(&r.call.name, s)

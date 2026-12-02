@@ -78,6 +78,16 @@ fn declared_branch_requires_a_matching_native_read_and_current_comparison() {
         t.messages
             .push(json!({"role":"tool","tool_call_id":id,"content":"OK: patched 'src/value.rs'"}));
         assert!(packet(&t).is_none(), "ambiguous edit after the read: {id}");
+        std::fs::write(
+            t.path.join(path),
+            code.replace("let selected = input", "let selected = !input"),
+        )
+        .unwrap();
+        read_source(&mut t, "fresh-branch", json!({"path":path}));
+        assert!(
+            packet(&t).is_none(),
+            "a later read cannot refresh older operands: {id}"
+        );
         t.messages.clone_from(&clean);
     }
 
