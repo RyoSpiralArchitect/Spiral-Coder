@@ -182,6 +182,9 @@ pub struct ObserverSuggestion {
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ObserverSuggestionEnvelope {
+    /// Set by native routing after model input has been parsed.
+    #[serde(skip_deserializing, skip_serializing_if = "Option::is_none")]
+    pub runtime_replaced_proposal: Option<ObserverSuggestion>,
     #[serde(default, deserialize_with = "display_text")]
     pub summary: String,
     #[serde(default, deserialize_with = "display_text")]
@@ -260,6 +263,12 @@ pub(crate) fn validation_issue_for_raw(raw: &str) -> Option<String> {
 
 pub fn format_observer_suggestion_envelope(env: &ObserverSuggestionEnvelope) -> String {
     let mut out = String::new();
+    if let Some(authored) = &env.runtime_replaced_proposal {
+        out.push_str(&format!(
+            "Observer proposed {}. Runtime selected the delivered action.\n",
+            render_suggestion_line(authored)
+        ));
+    }
     let blocker = if env.summary.is_empty() {
         env.primary_blocker.as_str()
     } else {
@@ -411,6 +420,16 @@ pub fn primary_suggestion(env: &ObserverSuggestionEnvelope) -> Option<&ObserverS
         .filter(|suggestion| action::usable(suggestion))
 }
 
+impl ObserverSuggestionEnvelope {
+    pub(crate) fn action_source(&self) -> &'static str {
+        if self.runtime_replaced_proposal.is_some() {
+            "runtime_selection"
+        } else {
+            "external_observer"
+        }
+    }
+}
+
 fn render_suggestion_line(suggestion: &ObserverSuggestion) -> String {
     if let Some(tool) = suggestion.suggested_tool.as_deref() {
         let rendered_args = render_tool_args(&suggestion.suggested_args);
@@ -558,6 +577,7 @@ observer note
     #[test]
     fn format_observer_suggestion_envelope_renders_tool_preview() {
         let env = ObserverSuggestionEnvelope {
+            runtime_replaced_proposal: None,
             summary: "Need one concrete read step.".to_string(),
             primary_blocker: "missing_concrete_next_step".to_string(),
             scores: ObserverScoreVector {

@@ -73,6 +73,14 @@ fn declared_branch_requires_a_matching_native_read_and_current_comparison() {
     std::fs::remove_file(t.path.join(path)).unwrap();
     assert_eq!(packet(&t).as_ref(), Some(&branch));
 
+    let clean = t.messages.clone();
+    for id in ["orphan-edit", "branch-read"] {
+        t.messages
+            .push(json!({"role":"tool","tool_call_id":id,"content":"OK: patched 'src/value.rs'"}));
+        assert!(packet(&t).is_none(), "ambiguous edit after the read: {id}");
+        t.messages.clone_from(&clean);
+    }
+
     t.fail_with_clipping("next-failure", "0.04");
     assert!(packet(&t).is_none());
 }

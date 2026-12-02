@@ -142,8 +142,20 @@ fn a_fresh_failure_offers_a_comparison_before_undo_and_keeps_both_inputs_after_c
     assert!(!revision.covers_read(&json!({"path":SOURCE,"start_line":50}), t.root()));
     let action = response(&t, &revert, 0.95);
     assert!(action.issue.is_none(), "{:?}", action.issue);
-    let action = action.envelope.unwrap().suggestions.remove(0);
-    assert_eq!(action.suggested_args, json!({"check_id":pending.check_id}));
+    let envelope = action.envelope.unwrap();
+    assert_eq!(
+        envelope.runtime_replaced_proposal.unwrap().suggested_args,
+        revert
+    );
+    let action = &envelope.suggestions[0];
+    assert_eq!(
+        action.suggested_args,
+        json!({"command":pending.command,"cwd":t.root()})
+    );
+    assert!(t
+        .view()
+        .unwrap()
+        .matches_unittest_comparison(&action.suggested_args));
     assert!(action.reason.contains("sample=active") && action.reason.contains("new-failure"));
     assert_eq!(
         response(&t, &revert, 0.5).envelope.unwrap().suggestions[0].suggested_args,

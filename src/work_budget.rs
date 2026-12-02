@@ -64,6 +64,10 @@ pub(crate) struct AssistReceipt {
     /// Historical receipts and suggestions without a tool have no projection.
     #[serde(default)]
     pub suggestion_execution: Option<SuggestedActionReceipt>,
+    /// A substituted tool selected by native routing. The authored proposal
+    /// keeps its own execution evidence in suggestion_execution.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub runtime_selected_execution: Option<SuggestedActionReceipt>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

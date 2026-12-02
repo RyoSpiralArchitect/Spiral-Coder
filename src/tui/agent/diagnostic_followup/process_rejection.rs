@@ -30,7 +30,24 @@ fn process_call(line: &str, process: &str) -> bool {
     })
 }
 
-fn earlier_acceptance(lines: &[&str], before: usize, process: &str) -> Option<SourceWindow> {
+fn executable_operand(line: &str) -> Option<&str> {
+    let (_, rhs) = line.split_once('=')?;
+    let args = rhs.trim_start().strip_prefix("subprocess.run([")?;
+    let first = args.split_once([',', ']'])?.0.trim();
+    let value = first.trim_matches(['\'', '"']);
+    (!value.is_empty()
+        && value
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b"_./-".contains(&b)))
+    .then_some(first)
+}
+
+fn earlier_acceptance(
+    lines: &[&str],
+    before: usize,
+    process: &str,
+    executable: &str,
+) -> Option<SourceWindow> {
     for i in (before.saturating_sub(32)..before).rev() {
         let line = lines[i].trim();
         if line.starts_with("def ") || line.starts_with("async def ") || line.starts_with("class ")
@@ -52,6 +69,7 @@ fn earlier_acceptance(lines: &[&str], before: usize, process: &str) -> Option<So
             || i == 0
             || lines[i].len() > 320
             || !process_call(lines[i - 1], process)
+            || executable_operand(lines[i - 1]) != Some(executable)
         {
             continue;
         }
@@ -167,7 +185,8 @@ pub(super) fn project(
         source_start_line: start + 1,
         source: lines[start..=index].join("\n"),
         following_assertions,
-        earlier_acceptance_source: earlier_acceptance(&lines, start, process),
-        guidance: "The original check reached the quoted assertion and the process returned zero. Identify what changed in this input and where the program accepts it. Compare its setup with each case covered by the earlier success assertion, when present. Choose a condition that rejects the altered input and accepts those valid variants. The later assertions are requirements from the source. Rerun the original check after editing to measure the exit and streams.",
+        earlier_acceptance_source: executable_operand(call)
+            .and_then(|executable| earlier_acceptance(&lines, start, process, executable)),
+        guidance: "The original check reached the quoted assertion and the process returned zero. Identify the altered input and where the program accepts it. An earlier excerpt shows the same executable expression in source. Check its runtime binding, subcommand and setup before using that assertion as a positive control. The following stream assertions describe expected behavior. Rerun the original check after editing to measure the exit and streams.",
     })
 }

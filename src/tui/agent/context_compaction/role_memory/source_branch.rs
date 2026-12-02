@@ -206,7 +206,16 @@ pub(super) fn project(
         super::requirement_proof::parse(crate::task_origin::root_user_text(task)).ok()??;
     let check = obs["check"].as_str()?;
     let mut seen = BTreeSet::new();
+    let mut end = task.len();
     for receipt in results.iter().rev().take(96) {
+        // An uncorrelated tool result can conceal an edit after the read.
+        if task[receipt.index + 1..end]
+            .iter()
+            .any(|m| m["role"] == "tool")
+        {
+            break;
+        }
+        end = receipt.index;
         let output = receipt.row["content"].as_str().unwrap_or_default();
         let registered = receipt.call.id == comparison.call_id
             || fixture.is_some_and(|f| f["call_id"] == receipt.call.id);

@@ -371,8 +371,9 @@ Request context compression:
   after a complete native read of the failing method. It binds a retained
   `0 == 0` failure to a subprocess call and a nonzero-exit assertion at the
   traceback line. Both roles receive the bounded setup and any following
-  stream assertions. An earlier success assertion for the same local in the
-  method can supply its neighboring input cases. Only the failing return code
+  stream assertions. A previous assertion may be quoted when its subprocess
+  uses the same local and executable operand. The program binding, subcommand
+  and fixture still determine whether it supplies a positive control. Only the failing return code
   is an observation. The source excerpts describe what the check requires.
   The original check stays pending after the edit.
 - When the comparison of decoded JSON stdout contains unambiguous paired
@@ -385,7 +386,8 @@ Request context compression:
   Disposable numeric fixture probes still require integer fields throughout.
   Both roles can also receive `receipts.source_branch` for a declared Rust
   source file from a complete native read in the current task. A later edit
-  or potentially mutating command retires that read. The projection uses
+  or potentially mutating command retires that read. An intervening uncorrelated
+  tool result also breaks the source history. The projection uses
   the recorded bytes and can run without opening the workspace. It pairs
   the comparison and its input label with the local guard definition and the
   two arms assigning a same-named field. Up to three assignments sharing
@@ -1127,6 +1129,15 @@ they do not establish that an Observer suggestion ran. TUI projection in
 the primary suggested `tool`, exact JSON `arguments`, every `matching_call_ids`
 entry, and nullable `executed` / `succeeded`. Old receipts deserialize the absent
 field as null. Advice without a tool also has no execution projection.
+
+When native routing selects a different executable action, the delivered
+envelope carries the authored action in `runtime_replaced_proposal`. Only the
+runtime sets this field. The assist receipt matches `suggestion_execution` to
+the authored action and `runtime_selected_execution` to the delivered action.
+The Coder's decision refers to the delivered advice. Older receipts have no
+runtime selection recorded. A substituted unittest comparison uses its
+registered command and working directory, including with providers that need
+explicit exec arguments.
 
 Matching requires identical tool and complete JSON argument values; object key
 order is irrelevant. Equivalent path spellings, argument subsets and implicit

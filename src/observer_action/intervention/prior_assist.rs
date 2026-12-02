@@ -18,6 +18,8 @@ struct RetainedMatch<'a> {
 pub(crate) struct PreviousAssist<'a> {
     assist_id: u64,
     decision: &'a str,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    decision_on_runtime_tool: Option<&'a str>,
     tool: &'a str,
     target: Option<&'a str>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -54,6 +56,10 @@ pub(crate) fn previous_assist<'a>(
     Some(PreviousAssist {
         assist_id: receipt.assist_id,
         decision: &receipt.decision,
+        decision_on_runtime_tool: receipt
+            .runtime_selected_execution
+            .as_ref()
+            .map(|r| r.tool.as_str()),
         tool: &suggested.tool,
         target: target(&suggested.arguments),
         read_lines: read_lines(&suggested.tool, &suggested.arguments),

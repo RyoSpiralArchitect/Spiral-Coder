@@ -34,6 +34,8 @@ pub(crate) struct FailedRevision {
 pub(crate) struct PendingComparison {
     pub(crate) failure_call_id: String,
     pub(crate) check_id: String,
+    #[serde(skip)]
+    pub(crate) command: String,
 }
 
 #[derive(Debug, Serialize)]
@@ -283,9 +285,11 @@ pub(crate) fn project(
                 && state.failure.exact_failure_call_id.as_ref() == Some(&f.latest_failure_call_id)
         })
         .and_then(|f| {
+            let check = f.comparison_check()?;
             Some(PendingComparison {
                 failure_call_id: f.latest_failure_call_id.clone(),
-                check_id: f.comparison_check()?.id,
+                check_id: check.id,
+                command: check.command,
             })
         });
     Some(FailedRevision {
@@ -322,7 +326,7 @@ impl FailedRevision {
                 == Some(self.last_source.as_str())
     }
 
-    pub(crate) const GUIDANCE: &str = "The prior_failed_revision records a file version and its failure. A new failure at the same assertion can concern a different input. When post_edit_comparison is present, select its check_id with exec to identify the current input and operands before undoing the edit. Compare the two labelled observations and trace the relevant branch. A deliberate rollback is available. Use the original check to measure the repair.";
+    pub(crate) const GUIDANCE: &str = "The prior_failed_revision records a file version and its failure. A new failure at the same assertion can concern a different input. When post_edit_comparison is present, use its check_id if offered or the command and cwd in diagnostic_followup.unittest_comparison.arguments. Measure the current input and operands before undoing the edit. Compare the two labelled observations and trace the relevant branch. A deliberate rollback is available. Use the original check to measure the repair.";
 
     pub(crate) fn handoff(&self, tool: &str, args: &Value, root: Option<&str>) -> Option<String> {
         let editing = matches!(tool, "patch_file" | "write_file" | "apply_diff");

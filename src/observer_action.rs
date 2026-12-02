@@ -127,6 +127,10 @@ pub(crate) fn resolve_advice(
     remaining: Option<usize>,
 ) -> ResolvedAdvice {
     let mut envelope = suggestion::parse_observer_suggestion_envelope(raw);
+    let authored = envelope
+        .as_ref()
+        .and_then(suggestion::primary_suggestion)
+        .cloned();
     let test_recipe_retained = envelope.as_mut().is_some_and(|env| {
         test_recipe::keep_as_advice(env, messages, test_command, tool_root, remaining)
     });
@@ -199,6 +203,17 @@ pub(crate) fn resolve_advice(
             {
                 ground_failed_revision(env, work, tool_root);
             }
+            if let (Some(original), Some(delivered)) =
+                (authored, suggestion::primary_suggestion(env))
+            {
+                if issue.is_none()
+                    && delivered.suggested_tool.is_some()
+                    && (original.suggested_tool != delivered.suggested_tool
+                        || original.suggested_args != delivered.suggested_args)
+                {
+                    env.runtime_replaced_proposal = Some(original);
+                }
+            }
         }
     }
     ResolvedAdvice {
@@ -225,18 +240,23 @@ fn ground_failed_revision(
         return;
     };
     // For an edit, handoff exists only when applying it would restore the exact old bytes.
-    if let Some(check) = revision.post_edit_comparison.as_ref().filter(|_| {
-        (matches!(tool, "patch_file" | "write_file" | "apply_diff")
-            || tool == "read_file" && revision.covers_read(&action.suggested_args, root))
-            && work.required_diagnostic_read.is_none()
-            && work.required_recheck.is_none()
-            && work.report_repair.is_none()
-    }) {
+    if let Some((check, cwd)) = revision
+        .post_edit_comparison
+        .as_ref()
+        .zip(root)
+        .filter(|_| {
+            (matches!(tool, "patch_file" | "write_file" | "apply_diff")
+                || tool == "read_file" && revision.covers_read(&action.suggested_args, root))
+                && work.required_diagnostic_read.is_none()
+                && work.required_recheck.is_none()
+                && work.report_repair.is_none()
+        })
+    {
         action.kind = suggestion::ObserverSuggestionKind::Verify;
         action.suggested_tool = Some("exec".into());
-        action.suggested_args = json!({"check_id":check.check_id});
+        action.suggested_args = json!({"command":check.command, "cwd":cwd});
         action.output_effect = None;
-        action.reason = format!("{note} The edit was followed by exact failure {}. Use {} to identify its input and operands before deciding which branch to change.", check.failure_call_id, check.check_id);
+        action.reason = format!("{note} The edit was followed by exact failure {}. Runtime selected the registered comparison to identify the input and operands before the next edit.", check.failure_call_id);
         env.summary =
             "Measure the current failing input before restoring the previous source.".into();
         env.primary_blocker.clear();

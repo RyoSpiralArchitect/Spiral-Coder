@@ -235,6 +235,7 @@ fn observer_can_distinguish_accepted_advice_from_its_blocked_exact_read() {
         succeeded: Some(false),
         completed: Some(false),
         pending_exact_checks: vec![],
+        runtime_selected_execution: None,
         suggestion_execution: Some(SuggestedActionReceipt {
             tool: "read_file".into(),
             arguments: args,

@@ -21,4 +21,9 @@ The expanded integration suite finished with four passes and two failures. Chang
 
 ## Reconstruct the candidate
 
+O's native report contains 28 new tool results. The extract retains their
+order, commands, execution status, automatic test outcomes and final report
+header. The independent integration log retains both failed assertions.
+[Native tool results](O-actions.jsonl) · [Independent integration log](O-integration.log)
+
 Apply the first patch to the benchmark candidate prepared from `7ad8be4dca4bea603d717a3801837cb689f560ab` with the status fixtures. Apply the second patch on top to reconstruct the blocked terminal. The result manifest gives the SHA-256 of each of the six task-owned files after each patch and the ordered exit codes for each independent run. These patches are evaluation artifacts. [Benchmark setup](../../../benchmarks/self-dogfood-v2/coupled-status/README.md) · [First six passes](first-six.patch) · [Subsequent test edits](after-first-six.patch)

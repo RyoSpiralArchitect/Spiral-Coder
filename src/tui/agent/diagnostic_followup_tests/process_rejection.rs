@@ -107,3 +107,13 @@ fn process_rejection_needs_the_matching_assertion_and_subprocess_source() {
             .is_none_or(|f| json!(f)["process_rejection"].is_null()));
     }
 }
+
+#[test]
+fn subprocess_rejection_does_not_associate_a_fixture_generator_with_the_cli() {
+    let mut trace = Trace::new();
+    let source = EXAMPLE.replace("[program, good]", "[generator, good]");
+    observe(&mut trace, "0 == 0", &source);
+    let receipt = json!(trace.view().unwrap());
+    assert_eq!(receipt["process_rejection"]["observed_returncode"], 0);
+    assert!(receipt["process_rejection"]["earlier_acceptance_source"].is_null());
+}
