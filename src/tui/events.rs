@@ -2554,7 +2554,7 @@ pub(crate) fn build_observer_response_contract_message(
     let mut details = String::new();
     if !env.response_contract.focus_axes.is_empty() {
         details.push_str(&format!(
-            "Focus: {}\n",
+            "Focus axes: {}\n",
             env.response_contract.focus_axes.join(", ")
         ));
     }
