@@ -9,6 +9,7 @@ pub(crate) struct Closeout<'a> {
     pub(crate) task_outcome: &'a mut outcome::TaskOutcome,
     pub(crate) observer_handoff: Option<crate::tui::coder_yield::CoderYieldReason>,
     pub(crate) blocked_terminal: bool,
+    pub(crate) dispatch_refused: bool,
     pub(crate) state: AgentState,
     pub(crate) root_user_text: &'a str,
     pub(crate) tool_root_abs: &'a Option<String>,
@@ -35,6 +36,7 @@ pub(crate) struct Closeout<'a> {
 }
 
 pub(crate) async fn run_closeout(c: Closeout<'_>) -> AgenticEndState {
+    let may_complete = c.observer_handoff.is_none() && !c.blocked_terminal && !c.dispatch_refused;
     if let Some(final_text) = done_gate::maybe_build_verified_action_closeout_text(
         c.root_user_text,
         c.tool_root_abs.as_deref(),
@@ -47,7 +49,7 @@ pub(crate) async fn run_closeout(c: Closeout<'_>) -> AgenticEndState {
         c.last_mutation_step,
         *c.last_verify_ok_step,
     )
-    .filter(|_| c.observer_handoff.is_none() && !c.blocked_terminal)
+    .filter(|_| may_complete)
     {
         c.task_outcome.finalized(&final_text);
         let final_text = enrich_text_final_handoff(
@@ -134,7 +136,7 @@ pub(crate) async fn run_closeout(c: Closeout<'_>) -> AgenticEndState {
         c.tx,
         "agent_outcome",
         json!({
-            "completed": !c.blocked_terminal && c.observer_handoff.is_none() && c.task_outcome.completed(c.messages),
+            "completed": may_complete && c.task_outcome.completed(c.messages),
             "state": format!("{:?}", c.state).to_ascii_lowercase(),
             "yield_reason": if c.blocked_terminal { Some(super::super::coder_yield::CoderYieldReason::Blocked) } else { c.observer_handoff },
         }),

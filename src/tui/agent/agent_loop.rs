@@ -177,6 +177,7 @@ Fix: use --provider openai-compatible (or --provider mistral).",
     let mut first_observer_observation = observer_continuation::current();
     let mut source_read_selection_repaired = false;
     let mut first_dispatch = observer_continuation::current_dispatch();
+    let mut dispatch_refused = false;
     for iter in 0..max_iters
         .saturating_add(repair_iterations)
         .saturating_add(GOVERNOR_BLOCK_ITER_RELIEF)
@@ -594,7 +595,6 @@ This is the LAST model call for this run.\n\
         .await;
 
         let dispatch = first_dispatch.take();
-        let offered_menu = dispatch.as_ref().map(|_| tools_clone.clone());
         let turn = turn_stream::request_turn_stream(
             &client,
             cfg,
@@ -611,6 +611,7 @@ This is the LAST model call for this run.\n\
         let stream_error = turn.error;
 
         if stream_error.is_some() {
+            dispatch_refused = dispatch.is_some();
             let _ = tx
                 .send(StreamToken::Delta(
                     "\n[agent] aborted due to stream error; session can be resumed.\n".to_string(),
@@ -620,15 +621,13 @@ This is the LAST model call for this run.\n\
         }
 
         let mut selected = false;
-        if let (Some(dispatch), Some(menu), Some((text, raw))) =
-            (dispatch, offered_menu, turn.dispatch_input)
-        {
+        if let (Some(dispatch), Some((text, raw))) = (dispatch, turn.dispatch_input) {
             let fresh_id = observer_continuation::fresh_id(&messages, &raw);
             match dispatch.select(
                 &text,
                 &raw,
-                &menu,
-                &turn.finish_reason,
+                &turn.delivery.offered_tools,
+                &turn.delivery.finish_reason,
                 &cfg.base_url,
                 &fresh_id,
             ) {
@@ -650,12 +649,15 @@ This is the LAST model call for this run.\n\
                 }
                 Ok(None) => {}
                 Err(hint) => {
+                    dispatch_refused = true;
+                    let assistant_index = messages.len();
                     provider_turn::retain_rejected_calls(
                         &mut messages,
                         &assistant_text,
                         &raw,
                         hint,
                     );
+                    messages[assistant_index]["observer_dispatch_issue"] = json!(hint);
                     emit_telemetry_event(&tx, "observer_dispatch_refused", json!({"reason":hint}))
                         .await;
                     let _ = tx
@@ -1679,6 +1681,7 @@ Execute this minimal action instead: {}",
         messages: &mut messages,
         task_outcome: &mut task_outcome,
         observer_handoff,
+        dispatch_refused,
         blocked_terminal,
         state,
         root_user_text: &root_user_text,

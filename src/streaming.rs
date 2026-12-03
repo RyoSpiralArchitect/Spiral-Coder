@@ -377,6 +377,12 @@ pub async fn stream_openai_compat_json(
         .map(|_| ())
 }
 
+#[derive(Default)]
+pub(crate) struct CompletedDelivery {
+    pub(crate) finish_reason: String,
+    pub(crate) offered_tools: serde_json::Value,
+}
+
 pub(crate) async fn stream_chat(
     client: &reqwest::Client,
     cfg: &RunConfig,
@@ -384,7 +390,7 @@ pub(crate) async fn stream_chat(
     tools: Option<&serde_json::Value>,
     observer_action: Option<crate::observer_action::diagnostic::Output>,
     tx: mpsc::Sender<StreamToken>,
-) -> Result<String> {
+) -> Result<CompletedDelivery> {
     let provider_messages = provider_metadata::prepare_messages(messages, &cfg.base_url);
     let prepared_messages: Vec<serde_json::Value> = match cfg.provider {
         ProviderKind::Mistral => normalize_mistral_messages(&provider_messages),
@@ -418,6 +424,7 @@ pub(crate) async fn stream_chat(
     // this isn't a chat model.
     let mut last_err: Option<anyhow::Error> = None;
     let mut want_completions = false;
+    let mut offered_tools = serde_json::Value::Null;
 
     let mut resp: Option<reqwest::Response> = None;
     let mut request_meter: Option<accounting::RequestMeter> = None;
@@ -483,6 +490,10 @@ pub(crate) async fn stream_chat(
                 meter.status(&format!("http_{}", status.as_u16()));
             }
             if status.is_success() {
+                offered_tools = payload_try
+                    .get_mut("tools")
+                    .map(serde_json::Value::take)
+                    .unwrap_or_default();
                 resp = Some(r);
                 break;
             }
@@ -679,7 +690,10 @@ pub(crate) async fn stream_chat(
                 }
                 drop(request_meter.take());
                 let _ = tx.send(StreamToken::Done).await;
-                return Ok(last_finish_reason);
+                return Ok(CompletedDelivery {
+                    finish_reason: last_finish_reason,
+                    offered_tools,
+                });
             }
 
             let v: serde_json::Value = match serde_json::from_str(&data) {
@@ -745,7 +759,10 @@ pub(crate) async fn stream_chat(
     }
     drop(request_meter.take());
     let _ = tx.send(StreamToken::Done).await;
-    Ok(last_finish_reason)
+    Ok(CompletedDelivery {
+        finish_reason: last_finish_reason,
+        offered_tools,
+    })
 }
 
 /// Send streaming tokens from the Anthropic provider.

@@ -14,7 +14,7 @@ pub(super) struct StreamedTurn {
     pub assistant_text: String,
     /// Unmodified provider content and calls only on the one eligible handoff.
     pub dispatch_input: Option<(String, Vec<ToolCallData>)>,
-    pub finish_reason: String,
+    pub delivery: crate::streaming::CompletedDelivery,
     pub tool_calls: Vec<ToolCallData>,
     pub error: Option<String>,
 }
@@ -114,7 +114,7 @@ async fn delivery(
         request_cursor,
         assistant_text: String::new(),
         dispatch_input: capture_dispatch.then(Default::default),
-        finish_reason: String::new(),
+        delivery: Default::default(),
         tool_calls: Vec::new(),
         error: None,
     };
@@ -164,7 +164,7 @@ async fn delivery(
 
     match stream_task.await {
         Err(error) => turn.error = Some(format!("stream task panicked: {error}")),
-        Ok(Ok(reason)) => turn.finish_reason = reason,
+        Ok(Ok(delivery)) => turn.delivery = delivery,
         Ok(Err(error)) if turn.error.is_none() => turn.error = Some(format!("{error:#}")),
         _ => {}
     }

@@ -305,3 +305,84 @@ async fn selected_native_read_is_first_and_once_with_omitted_wrong_or_parallel_c
             .all(|m| m.get("observer_dispatch").is_none()));
     }
 }
+
+#[tokio::test]
+async fn accepted_text_completion_without_tools_cannot_dispatch_or_finalize() {
+    let server = MockServer::start();
+    let chat = server.mock(|when, then| {
+        when.method(POST)
+            .path("/chat/completions")
+            .body_contains("read_file");
+        then.status(400).body("not a chat model");
+    });
+    let completion = server.mock(|when, then| {
+        when.method(POST).path("/completions").matches(|r| {
+            serde_json::from_slice::<Value>(r.body.as_deref().unwrap())
+                .unwrap()
+                .get("tools")
+                .is_none()
+        });
+        then.status(200)
+            .header("content-type", "text/event-stream")
+            .body(response(ACCEPT, &[read("unoffered", "other.txt")]));
+    });
+    let dir = tempfile::tempdir().unwrap();
+    let start = agent::AgenticStartState {
+        messages: vec![json!({"role":"user","content":"Inspect selected.txt."})],
+        checkpoint: None,
+        cur_cwd: None,
+        observation_cache: None,
+        session_bridge: None,
+        create_checkpoint: false,
+    };
+    let (tx, mut rx) = tokio::sync::mpsc::channel(512);
+    let cfg = agent::check_catalog_tests::mock_config(&server);
+    let result = super::super::scope(
+        None,
+        Some(offer()),
+        Box::pin(agent::run_agentic_json(
+            start,
+            &cfg,
+            dir.path().to_str(),
+            2,
+            tx,
+            None,
+            None,
+            None,
+            true,
+            Some(agent::RealizePreset::Off),
+            None,
+            &crate::approvals::AutoApprover,
+        )),
+    )
+    .await
+    .unwrap();
+    chat.assert_hits(1);
+    completion.assert_hits(1);
+    assert!(result.messages.iter().any(|m| m["observer_dispatch_issue"]
+        .as_str()
+        .is_some_and(|s| s.contains("unavailable"))));
+    assert!(!result
+        .messages
+        .iter()
+        .any(|m| m.get("observer_dispatch").is_some()));
+    assert!(result
+        .messages
+        .iter()
+        .any(|m| m["tool_call_id"] == "unoffered"
+            && m["content"]
+                .as_str()
+                .is_some_and(|s| s.contains("No tool in this response was executed."))));
+    let mut completed = None;
+    while let Ok(token) = rx.try_recv() {
+        if let crate::streaming::StreamToken::Telemetry(event) = token {
+            if event.event == "agent_outcome" {
+                completed = event.data["completed"].as_bool();
+            }
+        }
+    }
+    assert_eq!(completed, Some(false));
+    assert!(crate::task_origin::provider_messages(&result.messages)
+        .iter()
+        .all(|m| m.get("observer_dispatch_issue").is_none()));
+}
