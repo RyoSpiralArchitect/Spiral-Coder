@@ -1,6 +1,6 @@
 //! Relate pending deliverables to retained read receipts and the known request floor.
 use crate::file_tools::read_range;
-use crate::tui::agent::evidence_packet::ACTION_RESULT_CHAR_LIMIT;
+use crate::tui::agent::evidence_packet::result_reaches_excerpt_limit;
 use serde_json::{json, Value};
 
 fn sample(rows: &[Value], project: impl Fn(&Value) -> Option<Value>) -> Value {
@@ -37,17 +37,10 @@ pub(in crate::observer_action) fn current_read(packet: &Value, path: &str) -> Va
             )
         } else {
             let output = a["result"].as_str()?;
-            let lines = if output.chars().nth(ACTION_RESULT_CHAR_LIMIT - 1).is_some() {
-                // A cap-sized prefix can look like a valid EOF even when the
-                // complete tool result was invalid. Require a full-result receipt.
-                let last = &packet["execution_evidence"]["last_observed_read"];
-                if last["call_id"] != id
-                    || last["path"] != argument
-                    || last["freshness"] != "current"
-                {
-                    return None;
-                }
-                serde_json::from_value::<read_range::ObservedLines>(last.clone()).ok()?
+            let lines = if result_reaches_excerpt_limit(output) {
+                // Only this call's validated full tool result can certify a cap-sized prefix.
+                serde_json::from_value::<read_range::ObservedLines>(a.get("read_extent")?.clone())
+                    .ok()?
             } else {
                 read_range::observed_lines(args, output)?
             };
@@ -144,6 +137,7 @@ pub(crate) fn focused_task_outlook(packet: &Value) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::tui::agent::evidence_packet::ACTION_RESULT_CHAR_LIMIT;
     use crate::tui::agent::{evidence_packet, task_obligations};
 
     fn packet(messages: &[Value]) -> Value {
@@ -206,8 +200,10 @@ mod tests {
                 json!({"role":"user","content":"Inspect the rows."}),
                 json!({"role":"assistant","tool_calls":[{"id":"read","function":{"name":"read_file","arguments":args.to_string()}}]}),
                 json!({"role":"tool","tool_call_id":"read","content":result}),
+                json!({"role":"assistant","tool_calls":[{"id":"later","function":{"name":"read_file","arguments":r#"{"path":"other"}"#}}]}),
+                json!({"role":"tool","tool_call_id":"later","content":"[other] (1 lines, 1 bytes)\nx"}),
             ];
-            current_read(&packet(&messages), "rows")
+            current_read(&packet(&messages), args["path"].as_str().unwrap())
         };
         let native_read = || {
             let (output, failed) = read_range::execute_args(&args, dir.path().to_str());
@@ -240,6 +236,35 @@ mod tests {
             "no_confirmed_current_read"
         );
 
+        let json_path = "rows.json";
+        let json_body = json!({"items":[],"label":"z".repeat(2070)}).to_string();
+        std::fs::write(dir.path().join(json_path), &json_body).unwrap();
+        let json_args = json!({"path":json_path});
+        let (with_guidance, failed) = read_range::execute_args(&json_args, dir.path().to_str());
+        assert!(!failed && with_guidance.chars().count() > ACTION_RESULT_CHAR_LIMIT);
+        assert!(with_guidance
+            .chars()
+            .take(ACTION_RESULT_CHAR_LIMIT)
+            .collect::<String>()
+            .contains(&json_body));
+        assert_eq!(
+            receipt(&json_args, &with_guidance),
+            json!({"call_id":"read","native_excerpt":"full_file","complete_lines":[1,1]})
+        );
+
+        let cache_header = "[rows] (1 lines, 0000 bytes)";
+        let cache_headers =
+            format!("{cache_header} [⚡ cached — unchanged since last read]\n{cache_header}\n");
+        let body = "界".repeat(ACTION_RESULT_CHAR_LIMIT - cache_headers.chars().count());
+        let cached_at_limit = format!(
+            "{}{body}",
+            cache_headers.replace("0000", &body.len().to_string())
+        );
+        assert_eq!(cached_at_limit.chars().count(), ACTION_RESULT_CHAR_LIMIT);
+        assert_eq!(
+            receipt(&json!({"path":"rows"}), &cached_at_limit),
+            json!({"call_id":"read","native_excerpt":"full_file","complete_lines":[1,1]})
+        );
         let cached = "[rows] (1 lines, 2 bytes) [⚡ cached — unchanged since last read]\n[rows] (1 lines, 2 bytes)\nx\n";
         assert_eq!(
             receipt(&json!({"path":"rows"}), cached),

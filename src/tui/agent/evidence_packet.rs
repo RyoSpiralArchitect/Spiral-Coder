@@ -5,6 +5,11 @@ use serde::{Deserialize, Serialize};
 
 pub(crate) const ACTION_RESULT_CHAR_LIMIT: usize = 2400;
 
+pub(crate) fn result_reaches_excerpt_limit(text: &str) -> bool {
+    text.len() >= ACTION_RESULT_CHAR_LIMIT
+        && text.chars().nth(ACTION_RESULT_CHAR_LIMIT - 1).is_some()
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub(crate) struct ActionEvidence {
     pub call_id: String,
@@ -13,6 +18,9 @@ pub(crate) struct ActionEvidence {
     pub result: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub read_excerpt: Option<crate::file_tools::read_range::ReadExcerpt>,
+    /// At the excerpt limit, equal coverage still needs a receipt from the full tool result.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub read_extent: Option<crate::file_tools::read_range::ObservedLines>,
     /// Runtime execution directory from the full correlated result.
     #[serde(skip)]
     pub(crate) exec_cwd: Option<String>,
@@ -155,6 +163,7 @@ pub(crate) fn project(messages: &[serde_json::Value], test_cmd: Option<&str>) ->
                             .unwrap_or(serde_json::Value::Null),
                         result: None,
                         read_excerpt: None,
+                        read_extent: None,
                         exec_cwd: None,
                         cargo_inputs: None,
                         executed: None,
@@ -261,7 +270,9 @@ pub(crate) fn project(messages: &[serde_json::Value], test_cmd: Option<&str>) ->
         let action = &mut actions[index];
         let current = action.freshness == Freshness::Current;
         let excerpt_bytes = action.result.as_deref().map_or(0, str::len);
-        if last_observed_read.is_some() && (!current || excerpt_bytes == output.len()) {
+        let at_limit =
+            current && (excerpt_bytes < output.len() || result_reaches_excerpt_limit(output));
+        if last_observed_read.is_some() && !at_limit {
             continue;
         }
         let Some(path) = action.arguments["path"].as_str() else {
@@ -277,8 +288,12 @@ pub(crate) fn project(messages: &[serde_json::Value], test_cmd: Option<&str>) ->
         if let Some((lines, excerpt)) =
             crate::file_tools::read_range::observed_read(&action.arguments, output, excerpt_bytes)
         {
-            if current {
-                action.read_excerpt = excerpt;
+            if at_limit {
+                if excerpt.is_some() {
+                    action.read_excerpt = excerpt;
+                } else {
+                    action.read_extent = Some(lines.clone());
+                }
             }
             if last_observed_read.is_none() {
                 last_observed_read = Some(ObservedRead {

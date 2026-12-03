@@ -115,6 +115,7 @@ mod tests {
             arguments,
             result: None,
             read_excerpt: None,
+            read_extent: None,
             exec_cwd: None,
             cargo_inputs: None,
             executed,
