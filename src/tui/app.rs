@@ -217,6 +217,8 @@ pub struct App {
     pub active_observer_advice: Option<ObserverSuggestionEnvelope>,
     /// First observed native call (ID, tool, JSON arguments) after delivery.
     pub active_observer_first_tool: Option<(String, String, String)>,
+    /// Native selection can be refused before its ToolCall notification.
+    pub(crate) active_observer_selected_id: Option<String>,
     /// Running task handles used for Ctrl+K cancellation.
     pub(crate) coder_chunk_reserve: usize,
     pub(crate) coder_chunk_requests: Option<usize>,
@@ -329,6 +331,7 @@ impl App {
             last_observer_suggestion: None,
             active_observer_advice: None,
             active_observer_first_tool: None,
+            active_observer_selected_id: None,
             coder_chunk_reserve: 3,
             coder_chunk_requests: None,
             observer_assist_max_tokens: None,

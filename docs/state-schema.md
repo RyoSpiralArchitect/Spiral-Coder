@@ -2197,6 +2197,9 @@ The Observer's own source excerpt can be shorter.
 
 A new assist receipt can record `first_native_action` when the first observed
 native call in the continuation matches a unique call ID, tool and arguments.
+A selected call refused by a governor can be identified from its stamped
+assistant row and correlated refusal. A missing or ambiguous first attempt leaves
+its outcome unknown even if a later call reached dispatch.
 It records the target, disposition, known success and any file edit outcome at
 that time. Runtime selection can determine that call. The Observer's authored
 advice, the Coder's decision and the resulting native action have separate

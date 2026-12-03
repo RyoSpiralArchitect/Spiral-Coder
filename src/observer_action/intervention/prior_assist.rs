@@ -16,22 +16,27 @@ struct RetainedMatch<'a> {
 
 pub(crate) fn first_native_action(
     first: Option<&(String, String, String)>,
-    actions: &[&ActionEvidence],
+    actions: &[ActionEvidence],
+    selected: Option<&str>,
 ) -> Option<FirstNativeAction> {
-    let (id, tool, args) = first?;
-    let mut matching = actions.iter().filter(|a| a.call_id == *id);
-    let a = matching.next()?;
-    if matching.next().is_some()
-        || id.is_empty()
-        || id.len() > 240
-        || tool.len() > 120
-        || !a.matches_suggestion(tool, &serde_json::from_str(args).ok()?)
+    let (a, later) = actions.split_first()?;
+    // ToolCall notifications are emitted at dispatch. A governor can already
+    // have refused an earlier native attempt before the first notification.
+    let streamed = first.is_some_and(|(id, tool, args)| {
+        *id == a.call_id
+            && serde_json::from_str(args).is_ok_and(|args| a.matches_suggestion(tool, &args))
+    });
+    if a.call_id.is_empty()
+        || a.call_id.len() > 240
+        || a.tool.len() > 120
+        || later.iter().any(|other| other.call_id == a.call_id)
+        || (!streamed && selected != Some(a.call_id.as_str()))
     {
         return None;
     }
     Some(FirstNativeAction {
-        call_id: id.clone(),
-        tool: tool.clone(),
+        call_id: a.call_id.clone(),
+        tool: a.tool.clone(),
         target: target(&a.arguments).map(str::to_owned),
         disposition: disposition(a.executed, a.result.as_deref()),
         succeeded: a.succeeded,

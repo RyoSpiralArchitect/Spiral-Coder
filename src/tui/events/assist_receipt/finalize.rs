@@ -1,6 +1,61 @@
 //! Record the delivered advice independently of its optional response contract.
 use super::super::{agent, suggestion, App, Role};
 
+/// The filtered accounting list can omit a reused old ID. Attribute a first
+/// action only if the retained prefix accounts for the whole start boundary.
+fn bound_first_action(
+    env: &suggestion::ObserverSuggestionEnvelope,
+    messages: &[serde_json::Value],
+    all: &[agent::evidence_packet::ActionEvidence],
+    prior: &std::collections::BTreeSet<String>,
+    first_tool: Option<&(String, String, String)>,
+    selected_id: Option<&str>,
+) -> Option<crate::work_budget::FirstNativeAction> {
+    let (before, after) = all.split_at_checked(prior.len())?;
+    if !before
+        .iter()
+        .map(|a| &a.call_id)
+        .collect::<std::collections::BTreeSet<_>>()
+        .into_iter()
+        .eq(prior.iter())
+        || after.iter().any(|a| prior.contains(&a.call_id))
+    {
+        return None;
+    }
+    let first = after.first()?;
+    let task = crate::task_origin::current_task_messages(messages);
+    if task
+        .iter()
+        .filter(|row| row["role"] == "tool" && row["tool_call_id"] == first.call_id)
+        .take(2)
+        .count()
+        != 1
+    {
+        return None;
+    }
+    let selected = task.iter().find_map(|row| {
+        let stamp = row.get("observer_dispatch")?;
+        let [call] = row["tool_calls"].as_array()?.as_slice() else {
+            return None;
+        };
+        let offer = suggestion::primary_suggestion(env)?;
+        (row["role"] == "assistant"
+            && call["id"] == first.call_id
+            && call["function"]["name"] == first.tool
+            && stamp["selected_call_id"] == first.call_id
+            && stamp["selected_tool"] == first.tool
+            && stamp["source"] == env.action_source()
+            && first.matches_suggestion(offer.suggested_tool.as_deref()?, &offer.suggested_args))
+        .then_some(first.call_id.as_str())
+    });
+    // If the selected attempt was pruned, the first remaining read may still
+    // match the first dispatch notification. Its position is unconfirmed.
+    if selected_id.is_some() && selected != selected_id {
+        return None;
+    }
+    crate::observer_action::intervention::first_native_action(first_tool, after, selected)
+}
+
 fn tool_call_matches_observer_suggestion(
     call_name: &str,
     call_args_json: &str,
@@ -27,6 +82,7 @@ fn tool_call_matches_observer_suggestion(
 
 pub(in crate::tui::events) fn finish(app: &mut App) {
     let first_tool = app.active_observer_first_tool.take();
+    let selected_id = app.active_observer_selected_id.take();
     let assist_id = app
         .active_assist_id
         .take()
@@ -55,9 +111,14 @@ pub(in crate::tui::events) fn finish(app: &mut App) {
         (Some(_), Some(_)) => Some(suggestion::ObserverResponseMode::Override),
         _ => None,
     };
-    let decision = explicit
-        .or(inferred)
-        .unwrap_or(suggestion::ObserverResponseMode::Defer);
+    // Selection is emitted only for the Coder's explicit acceptance of this offer.
+    let decision = if selected_id.is_some() {
+        suggestion::ObserverResponseMode::Accept
+    } else {
+        explicit
+            .or(inferred)
+            .unwrap_or(suggestion::ObserverResponseMode::Defer)
+    };
     let focus = if env.response_contract.focus_axes.is_empty() {
         "current blocker".to_string()
     } else {
@@ -115,9 +176,13 @@ pub(in crate::tui::events) fn finish(app: &mut App) {
             pending_exact_checks: evidence.pending_exact_checks,
             suggestion_execution,
             runtime_selected_execution,
-            first_native_action: crate::observer_action::intervention::first_native_action(
+            first_native_action: bound_first_action(
+                &env,
+                &session.messages,
+                &evidence.actions,
+                &app.active_observer_start,
                 first_tool.as_ref(),
-                &actions,
+                selected_id.as_deref(),
             ),
         };
         if let Err(error) = app.work_budget.record_assist(receipt) {

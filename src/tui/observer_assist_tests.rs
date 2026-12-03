@@ -416,3 +416,95 @@ fn observer_knows_only_complete_received_lines_and_their_freshness() {
     ]);
     assert_eq!(brief(&messages)["last_observed_read"]["freshness"], "before_mutation");
 }
+
+#[test]
+fn assist_records_a_selected_governor_refusal_before_a_later_dispatched_read() {
+    let args = json!({"path":"selected.txt","search":"old","replace":"new"});
+    let env: crate::tui::suggestion::ObserverSuggestionEnvelope = serde_json::from_value(
+        json!({"suggestions":[{"kind":"edit","suggested_tool":"patch_file",
+            "suggested_args":args,"confidence":0.95}]}),
+    )
+    .unwrap();
+    let selected = crate::tui::agent::observer_continuation::Dispatch::from_advice(&env)
+        .unwrap()
+        .select(
+            "[Observer response]\ndecision: accept",
+            &[],
+            &json!([crate::tui::agent::patch_file_tool_def()]),
+            "stop",
+            "",
+            "selected",
+        )
+        .unwrap()
+        .unwrap();
+    let later = crate::streaming::ToolCallData {
+        id: "later".into(),
+        name: "read_file".into(),
+        arguments: json!({"path":"selected.txt"}).to_string(),
+        thought_signature: None,
+    };
+    let history = vec![
+        json!({"role":"user","content":"Repair selected.txt"}),
+        json!({"role":"assistant","tool_calls":[selected.call.to_json()],"observer_dispatch":selected.receipt}),
+        json!({"role":"tool","tool_call_id":"selected","content":"GOVERNOR BLOCKED\n[Evidence Gate] requires a read"}),
+        json!({"role":"assistant","tool_calls":[later.to_json()]}),
+        json!({"role":"tool","tool_call_id":"later","content":"[selected.txt] (1 lines, 3 bytes)\nold"}),
+    ];
+    for control in [
+        "selected",
+        "no stamp",
+        "wrong stamp",
+        "no first result",
+        "reused start id",
+        "pruned selection",
+        "ordinary refusal",
+    ] {
+        let (mut app, _root) = interaction_app();
+        let mut m = history.clone();
+        match control {
+            "ordinary refusal" | "no stamp" => {
+                m[1].as_object_mut().unwrap().remove("observer_dispatch");
+            }
+            "wrong stamp" => m[1]["observer_dispatch"]["selected_call_id"] = json!("later"),
+            "no first result" => {
+                m.remove(2);
+            }
+            "pruned selection" => {
+                m.drain(1..3);
+            }
+            "reused start id" => {
+                m.splice(1..1, history[1..3].iter().cloned());
+                app.active_observer_start.insert("selected".into());
+            }
+            _ => {}
+        }
+        app.coder_session = Some(crate::agent_session::AgentSession::new(
+            None, None, None, None, m,
+        ));
+        app.active_observer_advice = Some(env.clone());
+        if control != "ordinary refusal" {
+            handle_coder_token(
+                StreamToken::Telemetry(crate::streaming::TelemetryEvent {
+                    event: "observer_dispatch_selected".into(),
+                    data: selected.receipt.clone(),
+                }),
+                &mut app,
+            );
+        }
+        handle_coder_token(StreamToken::ToolCall(later.clone()), &mut app);
+        assist_receipt::finalize::finish(&mut app);
+        let state = app.work_budget.snapshot();
+        let receipt = state.assists.last().unwrap();
+        let recorded = json!(&receipt.first_native_action);
+        if control != "ordinary refusal" {
+            assert_eq!(receipt.decision, "accept");
+        }
+        if control == "selected" {
+            assert_eq!(recorded["call_id"], "selected");
+            assert_eq!(recorded["disposition"], "other_governor");
+            assert_eq!(recorded["succeeded"], false);
+        } else {
+            assert!(recorded.is_null(), "{control}: {recorded}");
+        }
+    }
+}

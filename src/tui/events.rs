@@ -1704,7 +1704,10 @@ fn handle_coder_token(token: StreamToken, app: &mut App) {
             app.coder_realize_state = Some(s);
         }
         StreamToken::Telemetry(event) => {
-            if event.event == "report_closeout_refused" && app.report_closeout_attempted {
+            if event.event == "observer_dispatch_selected" && app.active_observer_advice.is_some() {
+                app.active_observer_selected_id =
+                    event.data["selected_call_id"].as_str().map(str::to_owned);
+            } else if event.event == "report_closeout_refused" && app.report_closeout_attempted {
                 app.pending_report_correction = event.data["request_cursor"]
                     .as_u64()
                     .and_then(|cursor| usize::try_from(cursor).ok())

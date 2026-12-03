@@ -146,16 +146,16 @@ mod tests {
             None,
         );
         row.result = Some("Awaiting approval".into());
-        let result = first_native_action(Some(&first), &[&row]).unwrap();
+        let result = first_native_action(Some(&first), std::slice::from_ref(&row), None).unwrap();
         assert_eq!(
             json!(result),
             json!({"call_id":"actual","tool":"exec","target":"cargo test","disposition":"awaiting_approval","succeeded":null})
         );
-        assert!(first_native_action(Some(&first), &[&row, &row]).is_none());
-        assert!(first_native_action(None, &[&row]).is_none());
-        assert!(first_native_action(Some(&first), &[]).is_none());
+        assert!(first_native_action(Some(&first), &[row.clone(), row.clone()], None).is_none());
+        assert!(first_native_action(None, std::slice::from_ref(&row), None).is_none());
+        assert!(first_native_action(Some(&first), &[], None).is_none());
         row.arguments = json!({"command":"cargo check"});
-        assert!(first_native_action(Some(&first), &[&row]).is_none());
+        assert!(first_native_action(Some(&first), std::slice::from_ref(&row), None).is_none());
     }
     #[test]
     fn an_executed_runtime_comparison_is_not_an_executed_observer_rollback() {
