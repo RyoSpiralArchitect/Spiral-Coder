@@ -1,4 +1,5 @@
 mod buffered_chat;
+mod observer_offers;
 mod work_context;
 use anyhow::{anyhow, Context, Result};
 use clap::Parser;
@@ -284,6 +285,7 @@ struct AppState {
     defaults: PartialConfig,
     pending_edits: crate::pending_edits::PendingEditStore,
     pending_commands: crate::pending_commands::PendingCommandStore,
+    observer_offers: observer_offers::Offers,
     workspace_root: PathBuf,
 }
 
@@ -320,6 +322,7 @@ pub async fn run(args: ServeArgs, defaults: PartialConfig) -> Result<()> {
         defaults,
         pending_edits: crate::pending_edits::PendingEditStore::new(),
         pending_commands: crate::pending_commands::PendingCommandStore::new(),
+        observer_offers: Default::default(),
         workspace_root,
     };
 
@@ -449,15 +452,43 @@ async fn handle_connection(mut stream: TcpStream, state: AppState) -> Result<()>
                 api_chat_tools_stream(&mut stream, state, &req.body).await
             }
             ("POST", "/api/observer_action") => {
-                match serde_json::from_slice::<crate::observer_action::Request>(&req.body) {
-                    Ok(request) => {
-                        write_json(
-                            &mut stream,
-                            200,
-                            "OK",
-                            &crate::observer_action::evaluate(request),
-                        )
-                        .await
+                #[derive(Deserialize)]
+                struct ActionRequest {
+                    #[serde(flatten)]
+                    action: crate::observer_action::Request,
+                    observer_reply_id: Option<String>,
+                }
+                match serde_json::from_slice::<ActionRequest>(&req.body) {
+                    Ok(ActionRequest {
+                        action: request,
+                        observer_reply_id,
+                    }) => {
+                        let reply = request
+                            .response
+                            .as_deref()
+                            .map(observer_offers::reply_digest);
+                        let mut response = crate::observer_action::evaluate(request);
+                        if let (Some(id), Some(reply), Some(ctx)) = (
+                            observer_reply_id,
+                            reply,
+                            crate::work_budget::current()
+                                .filter(|ctx| matches!(ctx.role, "observer" | "observer_repair")),
+                        ) {
+                            let dispatch = response
+                                .envelope
+                                .as_ref()
+                                .filter(|_| response.issue.is_none() && response.hint.is_some())
+                                .and_then(
+                                    crate::tui::agent::observer_continuation::Dispatch::from_advice,
+                                );
+                            response.dispatch_ticket = state.observer_offers.resolve(
+                                &ctx.budget.snapshot(),
+                                &id,
+                                reply,
+                                dispatch,
+                            );
+                        }
+                        write_json(&mut stream, 200, "OK", &response).await
                     }
                     Err(error) => {
                         write_json(
@@ -777,6 +808,7 @@ async fn api_chat_tools_stream(stream: &mut TcpStream, state: AppState, body: &[
         max_tokens: Option<u32>,
         timeout_seconds: Option<u64>,
         tool_root: Option<String>,
+        observer_dispatch_ticket: Option<String>,
     }
 
     let req: Req = match serde_json::from_slice(body) {
@@ -798,6 +830,26 @@ async fn api_chat_tools_stream(stream: &mut TcpStream, state: AppState, body: &[
         }
     };
 
+    let offer = if let Some(id) = &req.observer_dispatch_ticket {
+        let dispatch = crate::work_budget::current()
+            .filter(|ctx| ctx.role == "coder")
+            .and_then(|ctx| state.observer_offers.take(&ctx.budget.snapshot(), id));
+        let Some(dispatch) = dispatch else {
+            return write_json(
+                stream,
+                409,
+                "Conflict",
+                &ApiError {
+                    error: "Observer advice expired after task progress. Request fresh advice."
+                        .into(),
+                },
+            )
+            .await;
+        };
+        Some((id, dispatch))
+    } else {
+        None
+    };
     let base_url = req.base_url.trim_end_matches('/').to_string();
 
     // Project context + AGENTS.md injection for web UI path.
@@ -894,6 +946,7 @@ async fn api_chat_tools_stream(stream: &mut TcpStream, state: AppState, body: &[
     let mut want_completions = false;
     let mut resp: Option<reqwest::Response> = None;
     let mut wire_request: Option<crate::work_budget::RequestGuard> = None;
+    let mut offered_tools = serde_json::Value::Null;
 
     const MAX_CONNECT_RETRIES: usize = 3;
 
@@ -956,6 +1009,10 @@ async fn api_chat_tools_stream(stream: &mut TcpStream, state: AppState, body: &[
 
             let status = r.status();
             if status.is_success() {
+                offered_tools = payload_try
+                    .get_mut("tools")
+                    .map(serde_json::Value::take)
+                    .unwrap_or_default();
                 resp = Some(r);
                 break;
             }
@@ -1185,6 +1242,7 @@ async fn api_chat_tools_stream(stream: &mut TcpStream, state: AppState, body: &[
 
     let mut tool_calls = crate::streaming::tool_calls::ToolCallAccumulator::default();
     let mut finish_reason = String::new();
+    let mut decision_text = String::new();
     let mut buf: Vec<u8> = Vec::new();
     let mut done = false;
 
@@ -1255,6 +1313,9 @@ async fn api_chat_tools_stream(stream: &mut TcpStream, state: AppState, body: &[
                 .or_else(|| v.pointer("/choices/0/text").and_then(|x| x.as_str()))
                 .unwrap_or("");
             if !delta_text.is_empty() {
+                if offer.is_some() {
+                    decision_text.push_str(delta_text);
+                }
                 let d = serde_json::to_string(&json!({"delta": delta_text}))?;
                 write_sse_event(stream, "delta", &d).await?;
             }
@@ -1275,16 +1336,52 @@ async fn api_chat_tools_stream(stream: &mut TcpStream, state: AppState, body: &[
     }
 
     // Emit finish event with accumulated tool calls.
-    let tc_json: Vec<serde_json::Value> = tool_calls
-        .drain()
+    let mut calls = tool_calls.drain();
+    let mut selection_receipt = None;
+    let mut selection_issue = None;
+    if let Some((id, dispatch)) = offer {
+        let fresh_id = format!("call_{id}");
+        let prior_id = req
+            .messages
+            .iter()
+            .flat_map(|m| m["tool_calls"].as_array().into_iter().flatten())
+            .any(|call| call["id"] == fresh_id);
+        let finished = if done || buf.iter().all(u8::is_ascii_whitespace) {
+            finish_reason.as_str()
+        } else {
+            ""
+        };
+        match dispatch.select(
+            &decision_text,
+            &calls,
+            &offered_tools,
+            finished,
+            &base_url,
+            if prior_id { "" } else { &fresh_id },
+        ) {
+            Ok(Some(selection)) => {
+                selection_receipt = Some(selection.receipt);
+                calls = vec![selection.call];
+            }
+            Ok(None) => {}
+            Err(issue) => {
+                selection_issue = Some(issue);
+                calls.clear();
+            }
+        }
+    }
+    let tc_json: Vec<_> = calls
         .iter()
         .map(crate::streaming::ToolCallData::to_json)
         .collect();
-
-    let finish_data = serde_json::to_string(&json!({
-        "finish_reason": finish_reason,
-        "tool_calls": tc_json,
-    }))?;
+    let mut finish = json!({"finish_reason":finish_reason,"tool_calls":tc_json});
+    if let Some(receipt) = selection_receipt {
+        finish["observer_dispatch"] = receipt;
+    }
+    if let Some(issue) = selection_issue {
+        finish["observer_dispatch_issue"] = json!(issue);
+    }
+    let finish_data = serde_json::to_string(&finish)?;
     write_sse_event(stream, "finish", &finish_data).await?;
     if let Some(meter) = &wire_request {
         meter.status("completed");
@@ -3534,6 +3631,12 @@ async fn api_chat(stream: &mut TcpStream, state: AppState, body: &[u8]) -> Resul
     let bot = ChatBot::new(provider);
 
     let cot_str = req.cot.as_deref().unwrap_or("brief");
+    let observer = crate::work_budget::current()
+        .filter(|ctx| matches!(ctx.role, "observer" | "observer_repair"))
+        .map(|ctx| {
+            let before = ctx.budget.snapshot().requests.len();
+            (ctx, before)
+        });
     let resp = match bot
         .run(
             &req.input,
@@ -3556,11 +3659,18 @@ async fn api_chat(stream: &mut TcpStream, state: AppState, body: &[u8]) -> Resul
         }
     };
 
+    let observer_reply_id = observer.and_then(|(ctx, before)| {
+        state
+            .observer_offers
+            .delivered(&ctx.budget.snapshot(), before, ctx.role, &resp.content)
+    });
+
     write_json(
         stream,
         200,
         "OK",
         &ApiChatResponse {
+            observer_reply_id,
             content: resp.content,
             model: resp.model,
         },
@@ -3733,6 +3843,8 @@ struct ApiMessage {
 
 #[derive(Serialize)]
 struct ApiChatResponse {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    observer_reply_id: Option<String>,
     content: String,
     model: String,
 }

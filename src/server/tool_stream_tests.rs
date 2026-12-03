@@ -42,6 +42,7 @@ async fn check_one_wire_attempt(streamed: bool, completion_fallback: bool) {
                 defaults: PartialConfig::default(),
                 pending_edits: crate::pending_edits::PendingEditStore::new(),
                 pending_commands: crate::pending_commands::PendingCommandStore::new(),
+                observer_offers: Default::default(),
                 workspace_root: PathBuf::new(),
             };
             if streamed {
@@ -92,6 +93,7 @@ async fn a_bounded_web_post_cannot_follow_an_unmetered_redirect() {
         defaults: PartialConfig::default(),
         pending_edits: crate::pending_edits::PendingEditStore::new(),
         pending_commands: crate::pending_commands::PendingCommandStore::new(),
+        observer_offers: Default::default(),
         workspace_root: PathBuf::new(),
     };
     let url = provider.url("/chat/completions");
@@ -240,6 +242,7 @@ async fn native_and_web_streams_keep_late_signature_on_original_call() {
             defaults: PartialConfig::default(),
             pending_edits: crate::pending_edits::PendingEditStore::new(),
             pending_commands: crate::pending_commands::PendingCommandStore::new(),
+            observer_offers: Default::default(),
             workspace_root: PathBuf::new(),
         };
         api_chat_tools_stream(&mut socket, state, &body)
@@ -265,5 +268,187 @@ async fn native_and_web_streams_keep_late_signature_on_original_call() {
         finish,
         json!({"finish_reason":"tool_calls","tool_calls":[original]})
     );
+    mock.assert_hits(2);
+}
+
+#[tokio::test]
+async fn browser_claims_only_its_current_observer_offer_once_before_normal_tool_dispatch() {
+    async fn post(state: &AppState, route: &str, body: Value) -> (reqwest::StatusCode, String) {
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let url = format!("http://{}{route}", listener.local_addr().unwrap());
+        let server = state.clone();
+        let serve = tokio::spawn(async move {
+            let (socket, _) = listener.accept().await.unwrap();
+            handle_connection(socket, server).await.unwrap();
+        });
+        let response = reqwest::Client::new()
+            .post(url)
+            .json(&body)
+            .send()
+            .await
+            .unwrap();
+        let status = response.status();
+        let wire = response.text().await.unwrap();
+        serve.await.unwrap();
+        (status, wire)
+    }
+    let provider = MockServer::start();
+    let model_reply = json!({"choices":[{"delta":{"content":"[Observer response]\ndecision: accept\nreason: inspect the target"},
+        "finish_reason":"stop"}]});
+    let mock = provider.mock(|when, then| {
+        when.method(POST)
+            .path("/chat/completions")
+            .json_body_partial(r#"{"model":"mock"}"#);
+        then.status(200)
+            .body(format!("data: {model_reply}\n\ndata: [DONE]\n\n"));
+    });
+    let directory = tempfile::tempdir().unwrap();
+    let state = AppState {
+        client: reqwest::Client::new(),
+        bounded_client: bounded_provider_client().unwrap(),
+        defaults: PartialConfig::default(),
+        pending_edits: crate::pending_edits::PendingEditStore::new(),
+        pending_commands: crate::pending_commands::PendingCommandStore::new(),
+        observer_offers: Default::default(),
+        workspace_root: directory.path().to_owned(),
+    };
+    let budget = |id: &str, role: &str| json!({"task_id":id,"role":role,"root":"inspect the source","limit":12});
+    let envelope = json!({"summary":"inspect","suggestions":[{"kind":"read","reason":"read the target","confidence":0.95,
+        "suggested_tool":"read_file","suggested_args":{"path":"src/lib.rs"},"based_on":["execution_evidence"]}]});
+    let observer_model = provider.mock(|when, then| {
+        when.method(POST).path("/chat/completions").json_body_partial(r#"{"model":"observer-model"}"#);
+        then.status(200).json_body(json!({"model":"observer-model","choices":[{"message":{"content":envelope.to_string()},"finish_reason":"stop"}]}));
+    });
+    let mut resolving = json!({"work_budget":budget("original","observer"),"packet":{},"response":envelope.to_string()});
+    let observer = |role| {
+        json!({"work_budget":budget("original",role),"provider":"openai-compatible","mode":"Observer","lang":"en",
+        "input":"Return the next action.","model":"observer-model","base_url":provider.base_url()})
+    };
+    let advisory = |s: &str| serde_json::from_str::<Value>(s).unwrap();
+    let (status, raw) = post(&state, "/api/observer_action", resolving.clone()).await;
+    assert!(status.is_success(), "{raw}");
+    assert!(advisory(&raw)["hint"].is_string());
+    assert!(advisory(&raw)["dispatch_ticket"].is_null());
+
+    let (status, raw) = post(&state, "/api/chat", observer("observer")).await;
+    assert!(status.is_success(), "{raw}");
+    let first = advisory(&raw);
+    assert_eq!(first["content"], envelope.to_string());
+    resolving["observer_reply_id"] = first["observer_reply_id"].clone();
+    assert!(resolving["observer_reply_id"].is_string());
+    let (_, raw) = post(&state, "/api/chat", observer("observer_repair")).await;
+    let second = advisory(&raw);
+    assert_ne!(first["observer_reply_id"], second["observer_reply_id"]);
+    let (_, stale) = post(&state, "/api/observer_action", resolving.clone()).await;
+    assert!(advisory(&stale)["dispatch_ticket"].is_null());
+    resolving["observer_reply_id"] = second["observer_reply_id"].clone();
+    let mut changed = resolving.clone();
+    changed["response"] = json!(envelope.to_string().replace("src/lib.rs", "other.rs"));
+    let (_, fabricated) = post(&state, "/api/observer_action", changed).await;
+    assert!(advisory(&fabricated)["dispatch_ticket"].is_null());
+    let (_, raw) = post(&state, "/api/observer_action", resolving.clone()).await;
+    let resolved = advisory(&raw);
+    let ticket = resolved["dispatch_ticket"].as_str().expect(&raw);
+    let (_, duplicate) = post(&state, "/api/observer_action", resolving.clone()).await;
+    assert!(advisory(&duplicate)["dispatch_ticket"].is_null());
+    let mut input = json!({"work_budget":budget("other","coder"),"messages":[],"model":"mock","base_url":provider.base_url(),
+        "observer_dispatch_ticket":ticket, "tools":[{"type":"function","function":{"name":"read_file","parameters":{
+            "type":"object","properties":{"path":{"type":"string"}},"required":["path"]}}}]});
+    assert_eq!(
+        post(&state, "/api/chat_tools_stream", input.clone())
+            .await
+            .0
+            .as_u16(),
+        409
+    );
+    input["work_budget"] = budget("original", "coder");
+    let (status, sse) = post(&state, "/api/chat_tools_stream", input.clone()).await;
+    assert!(status.is_success(), "{sse}");
+    let data = sse
+        .split("event: finish\n")
+        .nth(1)
+        .unwrap()
+        .lines()
+        .find_map(|l| l.strip_prefix("data: "))
+        .unwrap();
+    let finish: Value = serde_json::from_str(data).unwrap();
+    assert_eq!(finish["observer_dispatch"]["provider_call_count"], 0);
+    assert_eq!(finish["tool_calls"][0]["function"]["name"], "read_file");
+    let args: Value = serde_json::from_str(
+        finish["tool_calls"][0]["function"]["arguments"]
+            .as_str()
+            .unwrap(),
+    )
+    .unwrap();
+    assert_eq!(args, json!({"path":"src/lib.rs"}));
+    assert_eq!(
+        post(&state, "/api/chat_tools_stream", input.clone())
+            .await
+            .0
+            .as_u16(),
+        409
+    );
+
+    let (_, latest) = post(&state, "/api/chat", observer("observer")).await;
+    resolving["observer_reply_id"] = advisory(&latest)["observer_reply_id"].clone();
+    let (_, next) = post(&state, "/api/observer_action", resolving.clone()).await;
+    let fresh = advisory(&next);
+    assert!(fresh["dispatch_ticket"].is_string(), "{next}");
+    input
+        .as_object_mut()
+        .unwrap()
+        .remove("observer_dispatch_ticket");
+    assert!(post(&state, "/api/chat_tools_stream", input.clone())
+        .await
+        .0
+        .is_success());
+    input["observer_dispatch_ticket"] = fresh["dispatch_ticket"].clone();
+    assert_eq!(
+        post(&state, "/api/chat_tools_stream", input.clone())
+            .await
+            .0
+            .as_u16(),
+        409
+    );
+    // The compatibility fallback sends a prompt without tools on its actual wire request.
+    let (_, latest) = post(&state, "/api/chat", observer("observer")).await;
+    resolving["observer_reply_id"] = advisory(&latest)["observer_reply_id"].clone();
+    let (_, latest) = post(&state, "/api/observer_action", resolving).await;
+    input["observer_dispatch_ticket"] = advisory(&latest)["dispatch_ticket"].clone();
+    assert!(input["observer_dispatch_ticket"].is_string());
+    let legacy = MockServer::start();
+    let chat = legacy.mock(|when, then| {
+        when.method(POST).path("/chat/completions");
+        then.status(400).body("not a chat model");
+    });
+    let completion = legacy.mock(|when, then| {
+        when.method(POST).path("/completions").matches(|r| {
+            serde_json::from_slice::<Value>(r.body.as_deref().unwrap())
+                .unwrap()
+                .get("tools")
+                .is_none()
+        });
+        then.status(200)
+            .body(format!("data: {model_reply}\n\ndata: [DONE]\n\n"));
+    });
+    input["base_url"] = json!(legacy.base_url());
+    let (status, wire) = post(&state, "/api/chat_tools_stream", input).await;
+    assert!(status.is_success(), "{wire}");
+    let finish = advisory(
+        wire.split("event: finish\ndata: ")
+            .nth(1)
+            .unwrap()
+            .lines()
+            .next()
+            .unwrap(),
+    );
+    assert!(finish["observer_dispatch_issue"]
+        .as_str()
+        .unwrap()
+        .contains("unavailable"));
+    assert_eq!(finish["tool_calls"], json!([]));
+    chat.assert_hits(1);
+    completion.assert_hits(1);
+    observer_model.assert_hits(4);
     mock.assert_hits(2);
 }
