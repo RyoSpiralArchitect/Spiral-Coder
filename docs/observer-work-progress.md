@@ -135,3 +135,5 @@ When the Coder explicitly accepts a delivered edit, read, search or verification
 The session records which tool the provider proposed first, whether its arguments matched the delivered suggestion, and which call the runtime selected. The subsequent tool result records execution. An accepted suggestion can therefore have a blocked or pending outcome. Google tool calls that require signing must match the provider's own call. Expired browser advice requires a fresh Observer handoff.
 
 The Coder can start its response with the single decision line `decision: accept` or use the Observer response block. Quoting that decision or giving conflicting decisions does not activate the suggestion. The decision and the literal action travel together on the first Coder request. The response contract refers to the paired advisory, so verbatim patch arguments appear once across those two messages.
+
+The [three-checkpoint handoff study](evals/2026-12-04-observer-handoff/README.md) records the Coder's original choice, the selected call and what the tool actually executed.

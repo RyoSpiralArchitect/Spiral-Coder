@@ -1,0 +1,626 @@
+{
+  "version": 1,
+  "date_utc": "2026-12-03",
+  "base_revision": "6fe4a1919cf31a8bda1385108a14a24dc5ab53c3",
+  "candidate_revision": "a0e6e6838cbb8a07cac53f53fab36ccf4ab6dc24",
+  "historical_ladder_revision": "6464c801d5c43e86f5db92e5b36d9bc88b6c506a",
+  "pair": [
+    "gpt-5.6-luna",
+    "gpt-5.6-luna"
+  ],
+  "freeze_sha256": "8ad7e28d6ad24a276b1a9586ab383fa233dde7636090b089c622ce5013b3c2fc",
+  "steering_sha256": "efe681b1db3b8a374e5d2a9792b1e7a4c06c8e9f06fa44d2b0ef3a24b5112ac3",
+  "design": {
+    "checkpoints": 3,
+    "new_calls_max": 6,
+    "new_calls_actual": 5,
+    "retries": 0,
+    "one_coder_only_after_forwarded_action": true,
+    "token_counter": "tiktoken o200k_base over individual message contents, summed without chat framing. Actual provider usage is separate.",
+    "historical_comparator": "Original native reports and Coder replies. Original Observer response streams were unavailable; offline arms used the same reconstructed envelopes. The original pre-Observer tool receipts, transcript text, source fixture, prompt and ledger protections were checked against reconstructed state.",
+    "transport": "An identical fixture adapter imports the saved parent ledger in each build. A final HTTP-destination adapter sends the fully formed native hosted payload through a bounded local relay. First native Coder tool attempts run in isolated copies.",
+    "guard": "A local guard initially counted aggregate files before the third run started. Exactly four external role markers existed. The guard was corrected before the third case made its only call.",
+    "scope": "Three purposively selected checkpoints, one response per authorized role. This compares first attempts and estimates no full-task completion rate."
+  },
+  "cases": [
+    {
+      "case": "pilot-cli",
+      "fixed_control": {
+        "case": "pilot-cli",
+        "fixed_control_sha256": "01f0e128ddca61572808690815393b8545bb283ae32491b842934ac071f919c3",
+        "metrics": {
+          "observer_message_content": {
+            "base": {
+              "bytes": 46478,
+              "o200k_base": 10362
+            },
+            "candidate": {
+              "bytes": 44703,
+              "o200k_base": 10046
+            },
+            "candidate_minus_base": {
+              "bytes": -1775,
+              "o200k_base": -316
+            }
+          },
+          "coder_handoff_content": {
+            "base": {
+              "bytes": 3260,
+              "o200k_base": 648
+            },
+            "candidate": {
+              "bytes": 2944,
+              "o200k_base": 576
+            },
+            "candidate_minus_base": {
+              "bytes": -316,
+              "o200k_base": -72
+            }
+          }
+        },
+        "base_full_argument_copies": 3,
+        "candidate_full_argument_copies": 2,
+        "same_delivered_identity": true,
+        "base_outcome": {
+          "explicit_coder_decision": "accept",
+          "runtime_replacement": false,
+          "raw_exact_authored_attempted": false,
+          "first_native_selected_matches_delivery": false,
+          "exact_authored_executed": false,
+          "first_native_admitted": true,
+          "first_native_execution": true,
+          "first_native_success": false,
+          "first_native_edit_effect": "failed",
+          "selection_source": "direct"
+        },
+        "candidate_outcome": {
+          "explicit_coder_decision": "accept",
+          "runtime_replacement": false,
+          "raw_exact_authored_attempted": false,
+          "first_native_selected_matches_delivery": true,
+          "exact_authored_executed": false,
+          "first_native_admitted": false,
+          "first_native_execution": false,
+          "first_native_success": false,
+          "first_native_edit_effect": null,
+          "selection_source": "normalized_after_accept"
+        }
+      },
+      "historical": {
+        "explicit_accept": true,
+        "first_coder_exact_attempt": false,
+        "first_exact_executed": false,
+        "provider": {
+          "observer": {
+            "prompt_tokens": 10380,
+            "completion_tokens": 624,
+            "total_tokens": 11004
+          },
+          "coder": {
+            "prompt_tokens": 14668,
+            "completion_tokens": 349,
+            "total_tokens": 15017
+          }
+        }
+      },
+      "live": {
+        "initial_json": true,
+        "confidence": 0.99,
+        "observer_primary_tool": "read_file",
+        "delivered": true,
+        "raw_coder_first_tool": "read_file",
+        "native_first_tool": "read_file",
+        "dispatch_events": 0,
+        "low_confidence_work_return": false,
+        "description": "The read of lines 148–166 supplied a previously clipped tail. The Observer incorrectly claimed the selection branch was there. The failing selected = cases assignment was already visible on line 73.",
+        "provider": {
+          "observer": {
+            "prompt_tokens": 10056,
+            "completion_tokens": 653,
+            "total_tokens": 10709
+          },
+          "coder": {
+            "prompt_tokens": 14524,
+            "completion_tokens": 250,
+            "total_tokens": 14774
+          }
+        },
+        "explicit_coder_decision": "accept",
+        "runtime_replacement": false,
+        "raw_exact_authored_attempted": true,
+        "first_native_selected_matches_delivery": true,
+        "exact_authored_executed": true,
+        "first_native_admitted": true,
+        "first_native_execution": true,
+        "first_native_success": null,
+        "first_native_edit_effect": null,
+        "selection_source": "direct"
+      }
+    },
+    {
+      "case": "env-bool",
+      "fixed_control": {
+        "case": "env-bool",
+        "fixed_control_sha256": "4f914b21b642ab4e5d51692ad6a769f3cc2ed15af11642a4127d7e017f968a7c",
+        "metrics": {
+          "observer_message_content": {
+            "base": {
+              "bytes": 49603,
+              "o200k_base": 10917
+            },
+            "candidate": {
+              "bytes": 47808,
+              "o200k_base": 10596
+            },
+            "candidate_minus_base": {
+              "bytes": -1795,
+              "o200k_base": -321
+            }
+          },
+          "coder_handoff_content": {
+            "base": {
+              "bytes": 3339,
+              "o200k_base": 731
+            },
+            "candidate": {
+              "bytes": 2506,
+              "o200k_base": 544
+            },
+            "candidate_minus_base": {
+              "bytes": -833,
+              "o200k_base": -187
+            }
+          }
+        },
+        "base_full_argument_copies": 2,
+        "candidate_full_argument_copies": 1,
+        "same_delivered_identity": true,
+        "base_outcome": {
+          "explicit_coder_decision": "accept",
+          "runtime_replacement": false,
+          "raw_exact_authored_attempted": true,
+          "first_native_selected_matches_delivery": true,
+          "exact_authored_executed": false,
+          "first_native_admitted": false,
+          "first_native_execution": false,
+          "first_native_success": false,
+          "first_native_edit_effect": null,
+          "selection_source": "direct"
+        },
+        "candidate_outcome": {
+          "explicit_coder_decision": "accept",
+          "runtime_replacement": false,
+          "raw_exact_authored_attempted": true,
+          "first_native_selected_matches_delivery": true,
+          "exact_authored_executed": false,
+          "first_native_admitted": false,
+          "first_native_execution": false,
+          "first_native_success": false,
+          "first_native_edit_effect": null,
+          "selection_source": "direct"
+        }
+      },
+      "historical": {
+        "explicit_accept": true,
+        "first_coder_exact_attempt": true,
+        "first_exact_executed": false,
+        "provider": {
+          "observer": {
+            "prompt_tokens": 10952,
+            "completion_tokens": 1095,
+            "total_tokens": 12047
+          },
+          "coder": {
+            "prompt_tokens": 12654,
+            "completion_tokens": 435,
+            "total_tokens": 13089
+          }
+        }
+      },
+      "live": {
+        "initial_json": true,
+        "confidence": 0.99,
+        "observer_primary_tool": "patch_file",
+        "delivered": true,
+        "raw_coder_first_tool": "patch_file",
+        "native_first_tool": "patch_file",
+        "dispatch_events": 0,
+        "low_confidence_work_return": false,
+        "description": "The Coder applied a different patch to settings.py. The edit succeeded, and an automatic test still failed on missing documentation.",
+        "provider": {
+          "observer": {
+            "prompt_tokens": 10606,
+            "completion_tokens": 1004,
+            "total_tokens": 11610
+          },
+          "coder": {
+            "prompt_tokens": 12344,
+            "completion_tokens": 449,
+            "total_tokens": 12793
+          }
+        },
+        "explicit_coder_decision": "accept",
+        "runtime_replacement": false,
+        "raw_exact_authored_attempted": false,
+        "first_native_selected_matches_delivery": false,
+        "exact_authored_executed": false,
+        "first_native_admitted": true,
+        "first_native_execution": true,
+        "first_native_success": true,
+        "first_native_edit_effect": "changed",
+        "selection_source": "direct"
+      }
+    },
+    {
+      "case": "replay-json",
+      "fixed_control": {
+        "case": "replay-json",
+        "fixed_control_sha256": "607ef31aa83a35d96c348a72ef9a426b0fc3eecf7654a4d0ad0bb89797cccf87",
+        "metrics": {
+          "observer_message_content": {
+            "base": {
+              "bytes": 45395,
+              "o200k_base": 10078
+            },
+            "candidate": {
+              "bytes": 43603,
+              "o200k_base": 9760
+            },
+            "candidate_minus_base": {
+              "bytes": -1792,
+              "o200k_base": -318
+            }
+          },
+          "coder_handoff_content": {
+            "base": {
+              "bytes": 4770,
+              "o200k_base": 1047
+            },
+            "candidate": {
+              "bytes": 3708,
+              "o200k_base": 806
+            },
+            "candidate_minus_base": {
+              "bytes": -1062,
+              "o200k_base": -241
+            }
+          }
+        },
+        "base_full_argument_copies": 2,
+        "candidate_full_argument_copies": 1,
+        "same_delivered_identity": true,
+        "base_outcome": {
+          "explicit_coder_decision": "accept",
+          "runtime_replacement": false,
+          "raw_exact_authored_attempted": true,
+          "first_native_selected_matches_delivery": true,
+          "exact_authored_executed": true,
+          "first_native_admitted": true,
+          "first_native_execution": true,
+          "first_native_success": true,
+          "first_native_edit_effect": "changed",
+          "selection_source": "direct"
+        },
+        "candidate_outcome": {
+          "explicit_coder_decision": "accept",
+          "runtime_replacement": false,
+          "raw_exact_authored_attempted": true,
+          "first_native_selected_matches_delivery": true,
+          "exact_authored_executed": true,
+          "first_native_admitted": true,
+          "first_native_execution": true,
+          "first_native_success": true,
+          "first_native_edit_effect": "changed",
+          "selection_source": "direct"
+        }
+      },
+      "historical": {
+        "explicit_accept": true,
+        "first_coder_exact_attempt": true,
+        "first_exact_executed": true,
+        "provider": {
+          "observer": {
+            "prompt_tokens": 10096,
+            "completion_tokens": 1038,
+            "total_tokens": 11134
+          },
+          "coder": {
+            "prompt_tokens": 14776,
+            "completion_tokens": 471,
+            "total_tokens": 15247
+          }
+        }
+      },
+      "live": {
+        "initial_json": true,
+        "confidence": 0.72,
+        "observer_primary_tool": "patch_file",
+        "delivered": false,
+        "raw_coder_first_tool": null,
+        "native_first_tool": null,
+        "dispatch_events": 0,
+        "low_confidence_work_return": true,
+        "description": "Confidence 0.72 was below the native 0.75 threshold. The runtime returned work without a forwarded proposal and the relay did not dispatch a paid Coder.",
+        "provider": {
+          "observer": {
+            "prompt_tokens": 9770,
+            "completion_tokens": 926,
+            "total_tokens": 10696
+          },
+          "coder": null
+        },
+        "explicit_coder_decision": null,
+        "runtime_replacement": false,
+        "raw_exact_authored_attempted": false,
+        "first_native_selected_matches_delivery": false,
+        "exact_authored_executed": false,
+        "first_native_admitted": null,
+        "first_native_execution": null,
+        "first_native_success": null,
+        "first_native_edit_effect": null,
+        "selection_source": "unknown"
+      }
+    }
+  ],
+  "fixed_control_totals": {
+    "observer_message_content": {
+      "base": {
+        "bytes": 141476,
+        "o200k_base": 31357
+      },
+      "candidate": {
+        "bytes": 136114,
+        "o200k_base": 30402
+      }
+    },
+    "coder_handoff_content": {
+      "base": {
+        "bytes": 11369,
+        "o200k_base": 2426
+      },
+      "candidate": {
+        "bytes": 9158,
+        "o200k_base": 1926
+      }
+    }
+  },
+  "historical_live_totals": {
+    "handoffs": 3,
+    "explicit_accepts": 3,
+    "first_raw_exact": 2,
+    "first_exact_executed": 1,
+    "all_six_usage": {
+      "prompt_tokens": 73526,
+      "completion_tokens": 4012,
+      "total_tokens": 77538
+    }
+  },
+  "candidate_live_totals": {
+    "first_observer_json_objects": 3,
+    "forwarded": 2,
+    "explicit_accepts": 2,
+    "first_independent_exact_executed": 1,
+    "native_instrumented_dispatches": 0,
+    "observed_exact_native_selections": 1,
+    "eligible_accepts": 2,
+    "provider_by_role": {
+      "observer": {
+        "prompt_tokens": 30432,
+        "completion_tokens": 2583,
+        "total_tokens": 33015
+      },
+      "coder": {
+        "prompt_tokens": 26868,
+        "completion_tokens": 699,
+        "total_tokens": 27567
+      }
+    },
+    "all_five_usage": {
+      "prompt_tokens": 57300,
+      "completion_tokens": 3282,
+      "total_tokens": 60582
+    }
+  },
+  "matched_role_slot_usage": {
+    "matched_slots": 5,
+    "historical": {
+      "prompt_tokens": 58750,
+      "completion_tokens": 3541,
+      "total_tokens": 62291
+    },
+    "candidate": {
+      "prompt_tokens": 57300,
+      "completion_tokens": 3282,
+      "total_tokens": 60582
+    },
+    "candidate_minus_historical": {
+      "prompt_tokens": -1450,
+      "completion_tokens": -259,
+      "total_tokens": -1709
+    }
+  },
+  "real_reply_parser_replay": {
+    "new_provider_calls": 0,
+    "held_input": "Exact five stored hosted SSE response streams, same eight preceding Coder action deltas, task, fixture and parent ledger. Two leading accepts are present.",
+    "source_before": "a0e6e6838cbb8a07cac53f53fab36ccf4ab6dc24",
+    "source_after": "7ce6c84f86de10edb8f52ca4d9782d34d61dd761",
+    "before": [
+      {
+        "case": "pilot-cli",
+        "retained_observer": true,
+        "retained_coder": true,
+        "eligible_leading_accept": true,
+        "first_raw_model_matches": true,
+        "native_instrumented_dispatch": 0,
+        "first_selected_matches": true,
+        "first_executed": true,
+        "exact_executed": true,
+        "tool_success": null,
+        "edit_outcome": null,
+        "automatic_test": null,
+        "raw_first_tool": "read_file",
+        "selected_tool": "read_file",
+        "native_signal_provider_first_exact": null,
+        "discarded_calls": null,
+        "low_confidence_work_return": false
+      },
+      {
+        "case": "env-bool",
+        "retained_observer": true,
+        "retained_coder": true,
+        "eligible_leading_accept": true,
+        "first_raw_model_matches": false,
+        "native_instrumented_dispatch": 0,
+        "first_selected_matches": false,
+        "first_executed": true,
+        "exact_executed": false,
+        "tool_success": true,
+        "edit_outcome": "changed",
+        "automatic_test": "failed",
+        "raw_first_tool": "patch_file",
+        "selected_tool": "patch_file",
+        "native_signal_provider_first_exact": null,
+        "discarded_calls": null,
+        "low_confidence_work_return": false
+      },
+      {
+        "case": "replay-json",
+        "retained_observer": true,
+        "retained_coder": false,
+        "eligible_leading_accept": false,
+        "first_raw_model_matches": false,
+        "native_instrumented_dispatch": 0,
+        "first_selected_matches": false,
+        "first_executed": null,
+        "exact_executed": false,
+        "tool_success": null,
+        "edit_outcome": null,
+        "automatic_test": null,
+        "raw_first_tool": null,
+        "selected_tool": null,
+        "native_signal_provider_first_exact": null,
+        "discarded_calls": null,
+        "low_confidence_work_return": true
+      }
+    ],
+    "after": [
+      {
+        "case": "pilot-cli",
+        "retained_observer": true,
+        "retained_coder": true,
+        "eligible_leading_accept": true,
+        "first_raw_model_matches": true,
+        "native_instrumented_dispatch": 1,
+        "first_selected_matches": true,
+        "first_executed": true,
+        "exact_executed": true,
+        "tool_success": null,
+        "edit_outcome": null,
+        "automatic_test": null,
+        "raw_first_tool": "read_file",
+        "selected_tool": "read_file",
+        "native_signal_provider_first_exact": true,
+        "discarded_calls": 0,
+        "low_confidence_work_return": false
+      },
+      {
+        "case": "env-bool",
+        "retained_observer": true,
+        "retained_coder": true,
+        "eligible_leading_accept": true,
+        "first_raw_model_matches": false,
+        "native_instrumented_dispatch": 1,
+        "first_selected_matches": true,
+        "first_executed": true,
+        "exact_executed": true,
+        "tool_success": true,
+        "edit_outcome": "changed",
+        "automatic_test": "failed",
+        "raw_first_tool": "patch_file",
+        "selected_tool": "patch_file",
+        "native_signal_provider_first_exact": false,
+        "discarded_calls": 1,
+        "low_confidence_work_return": false
+      },
+      {
+        "case": "replay-json",
+        "retained_observer": true,
+        "retained_coder": false,
+        "eligible_leading_accept": false,
+        "first_raw_model_matches": false,
+        "native_instrumented_dispatch": 0,
+        "first_selected_matches": false,
+        "first_executed": null,
+        "exact_executed": false,
+        "tool_success": null,
+        "edit_outcome": null,
+        "automatic_test": null,
+        "raw_first_tool": null,
+        "selected_tool": null,
+        "native_signal_provider_first_exact": null,
+        "discarded_calls": null,
+        "low_confidence_work_return": true
+      }
+    ],
+    "final_revision": "b0c69db5d53a9203066630b6dde790c06e986a6a",
+    "final": [
+      {
+        "case": "pilot-cli",
+        "retained_observer": true,
+        "retained_coder": true,
+        "eligible_leading_accept": true,
+        "first_raw_model_matches": true,
+        "native_instrumented_dispatch": 1,
+        "first_selected_matches": true,
+        "first_executed": true,
+        "exact_executed": true,
+        "tool_success": null,
+        "edit_outcome": null,
+        "automatic_test": null,
+        "raw_first_tool": "read_file",
+        "selected_tool": "read_file",
+        "native_signal_provider_first_exact": true,
+        "discarded_calls": 0,
+        "low_confidence_work_return": false
+      },
+      {
+        "case": "env-bool",
+        "retained_observer": true,
+        "retained_coder": true,
+        "eligible_leading_accept": true,
+        "first_raw_model_matches": false,
+        "native_instrumented_dispatch": 1,
+        "first_selected_matches": true,
+        "first_executed": true,
+        "exact_executed": true,
+        "tool_success": true,
+        "edit_outcome": "changed",
+        "automatic_test": "failed",
+        "raw_first_tool": "patch_file",
+        "selected_tool": "patch_file",
+        "native_signal_provider_first_exact": false,
+        "discarded_calls": 1,
+        "low_confidence_work_return": false
+      },
+      {
+        "case": "replay-json",
+        "retained_observer": true,
+        "retained_coder": false,
+        "eligible_leading_accept": false,
+        "first_raw_model_matches": false,
+        "native_instrumented_dispatch": 0,
+        "first_selected_matches": false,
+        "first_executed": null,
+        "exact_executed": false,
+        "tool_success": null,
+        "edit_outcome": null,
+        "automatic_test": null,
+        "raw_first_tool": null,
+        "selected_tool": null,
+        "native_signal_provider_first_exact": null,
+        "discarded_calls": null,
+        "low_confidence_work_return": true
+      }
+    ]
+  }
+}
