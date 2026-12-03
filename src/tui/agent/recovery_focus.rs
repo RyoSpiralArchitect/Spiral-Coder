@@ -122,6 +122,14 @@ impl RecoveryFocus {
         else {
             return false;
         };
+        if read.name == "done" {
+            return root
+                .and_then(|root| {
+                    super::deferred_edit::diagnosis::resumed_patch_read(messages, root, edit)
+                })
+                .and_then(native_snapshot)
+                .is_some_and(|snapshot| snapshot.pending == self.pending);
+        }
         if read.name != "read_file"
             || !native_snapshot(result).is_some_and(|snapshot| snapshot.pending == self.pending)
         {

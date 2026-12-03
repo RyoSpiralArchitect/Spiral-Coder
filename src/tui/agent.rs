@@ -63,6 +63,7 @@ mod closeout;
 pub(crate) mod context_compaction;
 pub(crate) mod current_evidence;
 mod deferred_edit;
+pub(crate) use deferred_edit::diagnosis::blocked_patch_read;
 mod done_gate;
 mod edit_failure;
 mod evaluator_loop;

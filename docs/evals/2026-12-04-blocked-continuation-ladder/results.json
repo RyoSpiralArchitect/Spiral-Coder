@@ -1,0 +1,315 @@
+{
+  "live_revision": "6464c801d5c43e86f5db92e5b36d9bc88b6c506a",
+  "original_fixture_revision": "f3ea17d17eb61992b3d9ed6f210a67abac183388",
+  "paid_arms": [
+    "improved"
+  ],
+  "paid_old_wire": 0,
+  "wire_cap": 54,
+  "usage_columns": [
+    "wire",
+    "task",
+    "framing",
+    "usage_reported",
+    "input_tokens",
+    "output_tokens",
+    "estimated_input_tokens",
+    "sum_request_ms"
+  ],
+  "usage_basis": "Actual provider input and output for each ledger request. The estimated input column is the runtime estimate. Sum request time measures delivery durations; external time spans the full case process.",
+  "matched_projection": {
+    "scope": "Loopback first Coder request with the actual parent-import adapter. Both variants restored the same saved blocked session in the same workspace. The changed system prose was the only request difference, with identical tools and request options. Before/after estimated input uses the native estimator.",
+    "before_product": "f3ea17d17eb61992b3d9ed6f210a67abac183388",
+    "after_product": "6464c801d5c43e86f5db92e5b36d9bc88b6c506a",
+    "provider_calls": 0,
+    "adapter_patch_sha256": "11aaf4ca7a4ff2a456f12c3599d2d2456f487ab837eb637ded7ca1d7819b0730",
+    "capture_manifest_sha256": "4e5430296781093afde4b93182a715fcaf3dfffaa47df9b7f51c10083287f075"
+  },
+  "original_reference_controls": {
+    "fixtures": 3,
+    "unmodified_failed": 3,
+    "reference_passed": 3
+  },
+  "totals": {
+    "usage": [39, 35, 4, 39, 480790, 12821, 571866, 196333],
+    "external_ms": 199824,
+    "strict_qualified": 1,
+    "native_completed": 1,
+    "independently_passed": 1,
+    "automatic_next_iterations": 2
+  },
+  "cases": [
+    {
+      "case": "env-bool",
+      "native_completed": true,
+      "independent_original_oracle_passed": true,
+      "strict_qualified": true,
+      "stop_reason": "completed",
+      "external_ms": 69426,
+      "usage": [13, 11, 2, 13, 162602, 4694, 195223, 67671],
+      "rounds": [
+        {
+          "iteration": 1,
+          "termination": "blocked",
+          "following_iteration": true,
+          "decision": "progress_per_native_manifest",
+          "changed_files": [
+            "settings.py"
+          ],
+          "newly_verified": [],
+          "user_refusal": false,
+          "wall_ms": 48487,
+          "usage": [9, 8, 1, 9, 100785, 3207, 121224, 47941],
+          "coder": [7, 6, 1, 7, 86549, 1773, 104020, 29262],
+          "observer": [2, 2, 0, 2, 14236, 1434, 17204, 18679]
+        },
+        {
+          "iteration": 2,
+          "termination": "completed",
+          "following_iteration": false,
+          "decision": "completed",
+          "changed_files": [
+            "docs/settings.md"
+          ],
+          "newly_verified": [
+            "python3 -B -S -m unittest discover -s tests -v"
+          ],
+          "user_refusal": false,
+          "wall_ms": 20256,
+          "usage": [4, 3, 1, 4, 61817, 1487, 73999, 19730],
+          "coder": [4, 3, 1, 4, 61817, 1487, 73999, 19730],
+          "observer": [0, 0, 0, 0, 0, 0, 0, 0]
+        }
+      ],
+      "handoffs": [
+        {
+          "from": 1,
+          "to": 2,
+          "blocked_report_to_next_coder_start_ms": 66,
+          "round_agent_end_to_next_coder_start_ms": 62,
+          "requests_started_in_between": []
+        }
+      ],
+      "terminal_changed_files": [
+        "docs/settings.md",
+        "settings.py"
+      ],
+      "out_of_scope": [],
+      "authored_report_fields": {
+        "all_artifacts_named": true,
+        "before_failed": true,
+        "after_passed": true,
+        "baseline_commands_named": true
+      },
+      "independent_checks": {
+        "supplied_files_preserved": true,
+        "candidate_artifacts_present": true,
+        "independent_check_0": true,
+        "original_test_count": true
+      },
+      "original_command_exits": [
+        {
+          "command": "python3 -B -S -m unittest discover -s tests -v",
+          "exit": 0
+        }
+      ],
+      "historical_unmatched": {
+        "wire": 16,
+        "external_ms": 91967,
+        "native_completed": true,
+        "strict_qualified": true,
+        "estimated_input_tokens": 209829,
+        "provider_token_coverage": 0
+      },
+      "matched_first_request_with_parent_import": {
+        "before_bytes": 43889,
+        "after_bytes": 43025,
+        "byte_delta": -864,
+        "before_estimated_input_tokens": 10946,
+        "after_estimated_input_tokens": 10730
+      },
+      "sha256": {
+        "sealed_result": "9f0805da347f66a343459b448829f40affa7137ab16626824afd3bb3080ada4d",
+        "native_iteration_manifest": "66f31bb7578eb333e16fe0ff8ffbb152ace86a4cb321fa15e7566a1931e933f6",
+        "independent_oracle": "c78d54d9c8d85805d887434c79f3d7c56752809d7bed4259ec6282880fdcf802",
+        "strict_assessment": "fe9c0f37ee4cfc58c9f82848bd3b8f4338b9f92aa87fc2d364978dd4d92b4377"
+      }
+    },
+    {
+      "case": "pilot-cli",
+      "native_completed": false,
+      "independent_original_oracle_passed": false,
+      "strict_qualified": false,
+      "stop_reason": "no_new_edit_or_verification",
+      "external_ms": 40538,
+      "usage": [9, 8, 1, 9, 106553, 2495, 126049, 40162],
+      "rounds": [
+        {
+          "iteration": 1,
+          "termination": "blocked",
+          "following_iteration": false,
+          "decision": "no_new_edit_or_verification",
+          "changed_files": [],
+          "newly_verified": [],
+          "user_refusal": false,
+          "wall_ms": 40515,
+          "usage": [9, 8, 1, 9, 106553, 2495, 126049, 40162],
+          "coder": [7, 6, 1, 7, 93116, 1538, 110079, 25711],
+          "observer": [2, 2, 0, 2, 13437, 957, 15970, 14451]
+        }
+      ],
+      "handoffs": [],
+      "terminal_changed_files": [],
+      "out_of_scope": [],
+      "authored_report_fields": {
+        "all_artifacts_named": false,
+        "before_failed": true,
+        "after_passed": false,
+        "baseline_commands_named": true
+      },
+      "independent_checks": {
+        "supplied_files_preserved": true,
+        "candidate_artifacts_present": true,
+        "independent_check_0": false,
+        "original_test_count": true,
+        "requested_documentation": false
+      },
+      "original_command_exits": [
+        {
+          "command": "python3 -S -m unittest discover -s tests -p test_coupled_pilot.py -v",
+          "exit": 1
+        }
+      ],
+      "historical_unmatched": {
+        "wire": 24,
+        "external_ms": 125456,
+        "native_completed": false,
+        "strict_qualified": false,
+        "estimated_input_tokens": 325385,
+        "provider_token_coverage": 0
+      },
+      "matched_first_request_with_parent_import": {
+        "before_bytes": 41687,
+        "after_bytes": 40823,
+        "byte_delta": -864,
+        "before_estimated_input_tokens": 10395,
+        "after_estimated_input_tokens": 10179
+      },
+      "sha256": {
+        "sealed_result": "1319f3c7e6bc07c281412320add1404dd51f91b932751490cd997f0ee0c3c102",
+        "native_iteration_manifest": "5869215b9b83e43a812d7f8339313242e5f6a7f48b299b828fce2f9c158128d1",
+        "independent_oracle": "760e9fab3b94ee2d0f6908adc3922e990d700982a3a981c5eb9bc097d490f9d2",
+        "strict_assessment": "497776d21c8a69c7e86baae250a1b85ff88717314e87746525f7f4900affa099"
+      }
+    },
+    {
+      "case": "replay-json",
+      "native_completed": false,
+      "independent_original_oracle_passed": false,
+      "strict_qualified": false,
+      "stop_reason": "iteration_limit",
+      "external_ms": 89860,
+      "usage": [17, 16, 1, 17, 211635, 5632, 250594, 88500],
+      "rounds": [
+        {
+          "iteration": 1,
+          "termination": "blocked",
+          "following_iteration": true,
+          "decision": "progress_per_native_manifest",
+          "changed_files": [
+            ".spiral-coder/tui_replay.json",
+            "docs/replay.md"
+          ],
+          "newly_verified": [],
+          "user_refusal": false,
+          "wall_ms": 44269,
+          "usage": [8, 8, 0, 8, 89009, 2859, 106196, 43698],
+          "coder": [6, 6, 0, 6, 75527, 1476, 90085, 27420],
+          "observer": [2, 2, 0, 2, 13482, 1383, 16111, 16278]
+        },
+        {
+          "iteration": 2,
+          "termination": "blocked",
+          "following_iteration": false,
+          "decision": "iteration_limit",
+          "changed_files": [],
+          "newly_verified": [
+            "python3 -S -m unittest discover -s tests -p test_replay_contract.py -v"
+          ],
+          "user_refusal": false,
+          "wall_ms": 45534,
+          "usage": [9, 8, 1, 9, 122626, 2773, 144398, 44802],
+          "coder": [7, 6, 1, 7, 109278, 1861, 128634, 33749],
+          "observer": [2, 2, 0, 2, 13348, 912, 15764, 11053]
+        }
+      ],
+      "handoffs": [
+        {
+          "from": 1,
+          "to": 2,
+          "blocked_report_to_next_coder_start_ms": 4545,
+          "round_agent_end_to_next_coder_start_ms": 66,
+          "requests_started_in_between": [
+            {
+              "role": "observer",
+              "charge": "task",
+              "input_tokens": 3386,
+              "output_tokens": 345
+            }
+          ]
+        }
+      ],
+      "terminal_changed_files": [
+        ".spiral-coder/tui_replay.json",
+        "docs/replay.md"
+      ],
+      "out_of_scope": [],
+      "authored_report_fields": {
+        "all_artifacts_named": true,
+        "before_failed": false,
+        "after_passed": false,
+        "baseline_commands_named": true
+      },
+      "independent_checks": {
+        "supplied_files_preserved": true,
+        "candidate_artifacts_present": true,
+        "independent_check_0": true,
+        "original_test_count": true,
+        "independent_check_1": false,
+        "preserved_existing_json": true,
+        "requested_documentation": true
+      },
+      "original_command_exits": [
+        {
+          "command": "python3 -S -m unittest discover -s tests -p test_replay_contract.py -v",
+          "exit": 0
+        },
+        {
+          "command": "spiral-coder --provider openai tui-replay --spec .spiral-coder/tui_replay.json",
+          "exit": 1
+        }
+      ],
+      "historical_unmatched": {
+        "wire": 15,
+        "external_ms": 72986,
+        "native_completed": true,
+        "strict_qualified": false,
+        "estimated_input_tokens": 181452,
+        "provider_token_coverage": 0
+      },
+      "matched_first_request_with_parent_import": {
+        "before_bytes": 42895,
+        "after_bytes": 41867,
+        "byte_delta": -1028,
+        "before_estimated_input_tokens": 10699,
+        "after_estimated_input_tokens": 10442
+      },
+      "sha256": {
+        "sealed_result": "e22c068771ed00e6da5ad68a6524cd5bafe115a14ac4064331af08aa746f9d79",
+        "native_iteration_manifest": "a96c4ae01680600c5fc72235406255e3ec0df8439550a948a34c7c93f917c7ad",
+        "independent_oracle": "6fc192a9c03a7301fe37c896e0d173584c593260348884b1cfa9d7e4347d689e",
+        "strict_assessment": "bfbafd7908972cac114c56f05a71c7a44540bfb66b9f34288b9860ff5689f01d"
+      }
+    }
+  ]
+}

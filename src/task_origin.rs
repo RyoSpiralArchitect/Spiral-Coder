@@ -76,6 +76,8 @@ pub fn provider_messages(messages: &[Value]) -> Vec<Value> {
         .collect()
 }
 
+pub(crate) const ITERATION_ALLOWANCE: &str = "[New iteration allowance]";
+
 pub fn continuation_prompt(lang: &str) -> &'static str {
     match lang.trim().to_ascii_lowercase().as_str() {
         "fr" => "Reprends la tâche inachevée depuis l’état précédent, en conservant les exigences initiales.",

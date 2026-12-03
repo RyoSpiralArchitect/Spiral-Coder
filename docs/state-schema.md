@@ -2053,12 +2053,27 @@ ordinary Coder delivery and its stream ends early, a chain with fresh progress,
 a saved session, and another declared iteration can carry that work forward.
 The interrupted row keeps its error in the child report and names the charged
 request in `continued_after_coder_stream_request`. The next child gets its
-own ledger. Approval barriers, refusals, other provider failures and rounds
-without progress still stop the chain. Before that stop, the first accepted
-blocked report of a round without progress can be returned once as work. The
+own ledger. Approval barriers, refusals and other provider failures still
+stop the chain. Within a round, the first accepted blocked report without
+progress can be returned once as work when the Coder has capacity. The
 child trace then records `blocked_report_returned_work`, and the session keeps
 the accepted report followed by a runtime-origin `[Blocked report returned]`
 message.
+
+Once per chain, a blocked round with zero Coder requests left can also open
+the next predeclared round after a confirmed diagnostic read. In the same
+round, an `apply_diff` hunk failed, the governor held a literal `patch_file`
+on that target, and the Coder read the exact line window the governor named.
+The bytes must still match uniquely and native recovery must allow a repair.
+The accepted blocked report must quote the proposed replacement in its next
+steps. The child records the read call ID in `iteration_progress.confirmed_patch_read`.
+If the driver opens the next round on this evidence, the manifest row records
+that ID in `continued_after_confirmed_patch_read`. The new round requires an
+ordinary governed edit and the original verification receipts for completion.
+If its first retry of the same patch has malformed evidence, the evidence
+gate rejects it. Recovery can retain the repair phase while the Coder
+corrects the evidence fields against that confirmed read. It rechecks the
+proposal, the current source window and the pending failure at the handoff.
 
 A version-1 `iteration_handoff` on the original human message stores the
 source task ID, up to 600 characters of an accepted terminal Observer

@@ -395,6 +395,7 @@ async fn stream_chat(
         "max_tokens": cfg.max_tokens,
         "stream": true,
     });
+    let requested_usage = provider_metadata::request_stream_usage(&mut payload, &cfg.base_url);
     apply_model_compat(&mut payload, cfg);
     if let Some(output) = observer_action {
         provider_metadata::set_observer_format(&mut payload, &cfg.base_url, output);
@@ -683,7 +684,9 @@ async fn stream_chat(
                 Err(_) => continue,
             };
 
-            if let Some(usage) = v.get("usage") {
+            if let Some(usage) =
+                provider_metadata::stream_usage(&v, requested_usage && !want_completions)
+            {
                 if let Some(meter) = request_meter.as_mut() {
                     meter.usage(usage);
                 }

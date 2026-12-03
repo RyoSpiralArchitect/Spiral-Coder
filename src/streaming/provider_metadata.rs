@@ -75,6 +75,29 @@ fn is_hosted_openai(base_url: &str) -> bool {
         .is_ok_and(|url| url.scheme() == "https" && url.host_str() == Some("api.openai.com"))
 }
 
+/// Only the hosted Chat Completions endpoint is asked for a terminal usage chunk.
+pub(super) fn request_stream_usage(payload: &mut Value, base_url: &str) -> bool {
+    let hosted = is_hosted_openai(base_url);
+    if hosted {
+        payload["stream_options"] = json!({"include_usage": true});
+    }
+    hosted
+}
+
+/// Preserve the full returned object, including optional cached/reasoning details.
+pub(super) fn stream_usage(chunk: &Value, requested: bool) -> Option<&Value> {
+    let usage = chunk.get("usage").filter(|value| !value.is_null())?;
+    if requested {
+        let totals = ["prompt_tokens", "completion_tokens", "total_tokens"];
+        if !chunk["choices"].as_array().is_some_and(Vec::is_empty)
+            || !totals.iter().all(|key| usage[key].as_u64().is_some())
+        {
+            return None;
+        }
+    }
+    Some(usage)
+}
+
 pub(crate) fn set_observer_format(
     payload: &mut Value,
     base_url: &str,

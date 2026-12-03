@@ -11,8 +11,8 @@ use std::path::Path;
 
 pub(super) fn restart_prompt(work: &WorkState) -> String {
     format!(
-        "[New iteration allowance]\nThis is a fresh, predeclared allowance for the SAME unfinished task: {} task requests, {} currently available to Coder, {} reserved for Observer. Prior blocked reports describe the previous iteration, not current budget exhaustion. Use the retained next step and current failure evidence to choose one concrete inspection, repair, or exact verification now. Do not repeat the old blocked report solely because the previous allowance ended. If a current approval barrier, user refusal, or genuine external blocker prevents work, report it honestly; no permission or completion rule is relaxed. The original task and acceptance conditions remain unchanged.",
-        work.request_limit, work.coder_remaining(), work.policy.observer_reserved_requests
+        "{}\nThis is a fresh, predeclared allowance for the SAME unfinished task: {} task requests, {} currently available to Coder, {} reserved for Observer. Prior blocked reports describe the previous iteration, not current budget exhaustion. Use the retained next step and current failure evidence to choose one concrete inspection, repair, or exact verification now. Do not repeat the old blocked report solely because the previous allowance ended. If a current approval barrier, user refusal, or genuine external blocker prevents work, report it honestly; no permission or completion rule is relaxed. The original task and acceptance conditions remain unchanged.",
+        crate::task_origin::ITERATION_ALLOWANCE, work.request_limit, work.coder_remaining(), work.policy.observer_reserved_requests
     )
 }
 
@@ -60,6 +60,10 @@ pub(super) struct Progress {
     newly_verified: BTreeSet<String>,
     #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
     newly_reproduced_baselines: BTreeSet<String>,
+    // This diagnostic can open one otherwise stopping blocked boundary only.
+    // It is deliberately excluded from advances() and stream-loss recovery.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    confirmed_patch_read: Option<String>,
     user_refusal: bool,
 }
 
@@ -147,13 +151,17 @@ pub(super) fn round_progress(
                 .new_test_baselines(messages, packet, root, old_calls)
         })
         .unwrap_or_default();
-    progress(
+    let mut out = progress(
         evidence,
         old_calls,
         old_checks,
         &obligations.required_exact_checks,
         baselines,
-    )
+    );
+    if !out.user_refusal && !out.advances() && obligations.previous_blocked_report.is_some() {
+        out.confirmed_patch_read = agent::blocked_patch_read(messages, root, old_calls);
+    }
+    out
 }
 
 /// An accepted blocked report in a round without progress stops the chain.
@@ -207,6 +215,15 @@ struct Receipt {
 impl Receipt {
     fn has_progress(&self) -> bool {
         self.iteration_progress.advances()
+    }
+
+    fn diagnostic_boundary(&self, available: bool) -> Option<&str> {
+        (available
+            && self.termination == "blocked"
+            && self.work.coder_remaining() == 0
+            && self.stop() == Some("no_new_edit_or_verification"))
+        .then_some(self.iteration_progress.confirmed_patch_read.as_deref())
+        .flatten()
     }
 
     fn interrupted_boundary(&self, error: &anyhow::Error) -> Option<usize> {
@@ -283,6 +300,43 @@ mod continuation_tests {
             .newly_reproduced_baselines
             .insert("test".into());
         assert_eq!(r.stop(), None);
+    }
+
+    #[test]
+    fn confirmed_source_read_only_opens_one_available_blocked_boundary() {
+        let mut r = receipt();
+        r.iteration_progress = Progress {
+            confirmed_patch_read: Some("read".into()),
+            ..Progress::default()
+        };
+        assert_eq!(r.diagnostic_boundary(true), None, "Coder work still fits");
+        let budget = crate::work_budget::WorkBudget::new("task", 1, None);
+        budget
+            .begin("coder", &Value::Null)
+            .unwrap()
+            .status("completed");
+        r.work = budget.snapshot();
+        assert_eq!(r.diagnostic_boundary(true), Some("read"));
+        assert_eq!(r.diagnostic_boundary(false), None, "spent or no next round");
+        assert!(
+            !r.has_progress(),
+            "the read earns no edit, check or stream-loss continuation"
+        );
+        r.iteration_progress.user_refusal = true;
+        assert_eq!(r.diagnostic_boundary(true), None);
+        r.iteration_progress.user_refusal = false;
+        for reason in [
+            "report_incomplete",
+            "budget_exhausted",
+            "interrupted",
+            "observer_unavailable",
+        ] {
+            r.termination = reason.into();
+            assert_eq!(r.diagnostic_boundary(true), None);
+        }
+        r.termination = "blocked".into();
+        r.completed = true;
+        assert_eq!(r.diagnostic_boundary(true), None);
     }
 
     #[test]
@@ -532,6 +586,7 @@ pub(super) async fn run(mut args: Args, roles: roles::ResolvedRoles) -> Result<(
     let mut rows = Vec::new();
     let mut task_used = 0;
     let mut wire_used = 0;
+    let mut used_diagnostic_boundary = false;
     let mut record = json!({"version":1,"max_iterations":args.iterations,"max_task_requests_per_iteration":args.max_requests,
         "max_task_requests":args.iterations as usize * args.max_requests,
         "max_wire_requests":args.iterations as usize * (args.max_requests + args.transport_repair_requests),
@@ -588,7 +643,13 @@ pub(super) async fn run(mut args: Args, roles: roles::ResolvedRoles) -> Result<(
             .err()
             .filter(|_| number < args.iterations && session.is_file())
             .and_then(|error| receipt.interrupted_boundary(error));
-        let reason = if boundary.is_some() {
+        let diagnostic = receipt.diagnostic_boundary(
+            !used_diagnostic_boundary
+                && number < args.iterations
+                && outcome.is_ok()
+                && session.is_file(),
+        );
+        let reason = if boundary.is_some() || diagnostic.is_some() {
             None
         } else if outcome.is_err() {
             Some("interrupted")
@@ -603,6 +664,10 @@ pub(super) async fn run(mut args: Args, roles: roles::ResolvedRoles) -> Result<(
             "task_requests":receipt.work.task_requests(),"wire_requests":receipt.work.requests.len(),"progress":receipt.iteration_progress});
         if let Some(id) = boundary {
             row["continued_after_coder_stream_request"] = json!(id);
+        }
+        if let Some(id) = diagnostic {
+            row["continued_after_confirmed_patch_read"] = json!(id);
+            used_diagnostic_boundary = true;
         }
         rows.push(row);
         record["iterations"] = json!(rows);
