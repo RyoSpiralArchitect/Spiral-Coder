@@ -9,6 +9,11 @@ from collections import Counter
 import json
 from pathlib import Path
 
+TERMINATIONS = ("completed", "blocked", "budget_exhausted", "observer_unavailable",
+                "report_incomplete", "interrupted")
+STOP_REASONS = TERMINATIONS + ("iteration_limit", "no_new_edit_or_verification",
+                               "user_refusal", "original_prompt_changed")
+
 
 def read(path):
     return json.loads(path.read_text(encoding="utf-8"))
@@ -22,8 +27,8 @@ def complete_sum(values):
 
 
 def provider_tokens(receipt, field):
-    usage = receipt.get("provider_usage") or {}
-    return usage.get(field)
+    usage = receipt.get("provider_usage")
+    return usage.get(field) if isinstance(usage, dict) else None
 
 
 def measure(requests):
@@ -34,7 +39,7 @@ def measure(requests):
     ) is not None]
     return {
         "wire_requests": len(requests),
-        "charges": dict(Counter(r.get("charge", "unknown") for r in requests)),
+        "charges": dict(Counter(r.get("charge", "task") for r in requests)),
         "requests_with_input_and_output": len(measured),
         "provider_input_tokens": complete_sum(provider_tokens(r, "prompt_tokens") for r in requests),
         "provider_output_tokens": complete_sum(provider_tokens(r, "completion_tokens") for r in requests),
@@ -43,31 +48,123 @@ def measure(requests):
     }
 
 
+def counts(row):
+    """Return the native manifest's (wire, task) counts, including unknown pairs."""
+    wire, task = row["wire_requests"], row["task_requests"]
+    if wire is None and task is None:
+        return None
+    if complete_sum((wire, task)) is None or task > wire:
+        raise ValueError("Invalid native manifest request counts")
+    return wire, task
+
+
+def iteration_records(manifest):
+    if manifest is None:
+        return [{}]
+    records = list(manifest["iterations"])
+    if any(not isinstance(row.get("task_id"), str) or not row["task_id"] for row in records):
+        raise ValueError("Missing finalized iteration identity")
+    if manifest.get("stop_reason") not in (None, *STOP_REASONS):
+        raise ValueError("Invalid native stop reason")
+    totals = [counts(row) for row in records]
+    if None in totals:
+        raise ValueError("Missing finalized iteration counts")
+    interrupted = manifest.get("interrupted_iteration")
+    active = manifest.get("active_iteration")
+    if interrupted is not None:
+        if active is not None:
+            raise ValueError("Iteration is both active and interrupted")
+        records.append(interrupted)
+        totals.append(counts(interrupted))
+    elif active is not None:
+        # An active round can already have receipts. Native manifest totals
+        # include those only after the finalized or interrupted row is written.
+        records.append({"directory": active})
+    expected = None if None in totals else (
+        sum(w for w, _ in totals), sum(t for _, t in totals)
+    )
+    if counts(manifest) != expected:
+        raise ValueError("Manifest totals disagree with its iteration counts")
+    if [row.get("directory") for row in records] != [
+        f"iteration-{i:02}" for i in range(1, len(records) + 1)
+    ]:
+        raise ValueError("Invalid native iteration sequence")
+    return records
+
+
+def work_receipts(work):
+    if not isinstance(work, dict) or not isinstance(work.get("task_id"), str):
+        raise ValueError("Invalid native work identity")
+    requests = work.get("requests")
+    if not isinstance(requests, list):
+        raise ValueError("Invalid native request ledger")
+    normalized = []
+    for index, request in enumerate(requests):
+        # Native begin() assigns the current length on every wire attempt.
+        if (not isinstance(request, dict) or type(request.get("id")) is not int
+                or request["id"] != index):
+            raise ValueError("Invalid native request ID sequence")
+        if (request.get("role") not in ("coder", "observer")
+                or request.get("charge", "task") not in ("task", "transport")):
+            raise ValueError("Invalid coupled-run role or charge")
+        # Older durable receipts omit default-valued fields reserialized by the report.
+        normalized.append({**request, "charge": request.get("charge", "task"),
+                           "transport_rejection": request.get("transport_rejection")})
+    return work["task_id"], normalized
+
+
+def iteration_requests(root, report, row):
+    snapshots = []
+    if report.get("work") is not None:
+        snapshots.append(work_receipts(report["work"]))
+    ledger = root / "state" / "tui-work.json"
+    if ledger.is_file():
+        snapshots.append(work_receipts(read(ledger)))
+    if not snapshots:
+        return None
+    task_id, requests = snapshots[0]
+    if len(snapshots) == 2:
+        # JSON number/boolean types must match too: Python considers 1 == True.
+        if json.dumps(snapshots[0], sort_keys=True) != json.dumps(snapshots[1], sort_keys=True):
+            raise ValueError("Report and durable request ledger disagree")
+    if "task_id" in row and row["task_id"] != task_id:
+        raise ValueError("Manifest task identity disagrees with its ledger")
+    if "role_requests" in report:
+        roles = Counter(r["role"] for r in requests)
+        reported = report["role_requests"]
+        if (not isinstance(reported, dict) or set(reported) != {"coder", "observer"}
+                or any(type(n) is not int or n != roles[role] for role, n in reported.items())):
+            raise ValueError("Report role counts disagree with its ledger")
+    if "wire_requests" in row:
+        expected = counts(row)
+        if expected is None:
+            return None  # Interrupted before native accounting could confirm its totals.
+        if expected != (len(requests), sum(r.get("charge", "task") == "task" for r in requests)):
+            raise ValueError("Manifest iteration counts disagree with its ledger")
+    return requests
+
+
 def report_metrics(directory):
     manifest_path = directory / "iterations.json"
-    manifest = read(manifest_path) if manifest_path.exists() else None
-    names = [None]
-    if manifest is not None:
-        names = [row["directory"] for row in manifest["iterations"]]
-        interrupted = manifest.get("interrupted_iteration") or {}
-        pending = interrupted.get("directory") or manifest.get("active_iteration")
-        if pending is not None:
-            names.append(pending)
-        if names != [f"iteration-{i:02}" for i in range(1, len(names) + 1)]:
-            raise ValueError("Invalid native iteration sequence")
-
+    manifest = read(manifest_path) if manifest_path.is_file() else None
     all_requests = []
     rows = []
     complete_ledgers = True
-    for name in names:
+    for row in iteration_records(manifest):
+        name = row.get("directory")
         root = directory / name if name else directory
         report_path = root / "report.json"
         report = read(report_path) if report_path.is_file() else {}
-        work = report.get("work")
-        ledger = root / "state" / "tui-work.json"
-        if work is None and ledger.is_file():
-            work = read(ledger)
-        requests = work.get("requests") if work is not None else None
+        if report.get("termination") not in (None, *TERMINATIONS):
+            raise ValueError("Invalid native termination")
+        if report.get("completed") is not None and type(report["completed"]) is not bool:
+            raise ValueError("Invalid native completion flag")
+        if report.get("wall_elapsed_ms") is not None and complete_sum([report["wall_elapsed_ms"]]) is None:
+            raise ValueError("Invalid native iteration duration")
+        if report and any(field in row and row[field] != report.get(field)
+                          for field in ("termination", "completed")):
+            raise ValueError("Manifest outcome disagrees with its report")
+        requests = iteration_requests(root, report, row)
         if requests is None:
             complete_ledgers = False
         else:
