@@ -360,6 +360,7 @@ pub(crate) async fn stream_observer_action(
         tx,
     )
     .await
+    .map(|_| ())
 }
 
 /// Agent use: accepts pre-built JSON messages so tool_call_id / tool_calls
@@ -371,17 +372,19 @@ pub async fn stream_openai_compat_json(
     tools: Option<&serde_json::Value>,
     tx: mpsc::Sender<StreamToken>,
 ) -> Result<()> {
-    stream_chat(client, cfg, messages, tools, None, tx).await
+    stream_chat(client, cfg, messages, tools, None, tx)
+        .await
+        .map(|_| ())
 }
 
-async fn stream_chat(
+pub(crate) async fn stream_chat(
     client: &reqwest::Client,
     cfg: &RunConfig,
     messages: &[serde_json::Value],
     tools: Option<&serde_json::Value>,
     observer_action: Option<crate::observer_action::diagnostic::Output>,
     tx: mpsc::Sender<StreamToken>,
-) -> Result<()> {
+) -> Result<String> {
     let provider_messages = provider_metadata::prepare_messages(messages, &cfg.base_url);
     let prepared_messages: Vec<serde_json::Value> = match cfg.provider {
         ProviderKind::Mistral => normalize_mistral_messages(&provider_messages),
@@ -676,7 +679,7 @@ async fn stream_chat(
                 }
                 drop(request_meter.take());
                 let _ = tx.send(StreamToken::Done).await;
-                return Ok(());
+                return Ok(last_finish_reason);
             }
 
             let v: serde_json::Value = match serde_json::from_str(&data) {
@@ -742,7 +745,7 @@ async fn stream_chat(
     }
     drop(request_meter.take());
     let _ = tx.send(StreamToken::Done).await;
-    Ok(())
+    Ok(last_finish_reason)
 }
 
 /// Send streaming tokens from the Anthropic provider.

@@ -36,8 +36,7 @@ use crate::config::{ProviderKind, RunConfig};
 use crate::exec;
 use crate::governor_contract;
 use crate::streaming::{
-    stream_openai_compat_json, GovernorState, RealizeState, ReflectionSummary, StreamToken,
-    TelemetryEvent, ToolCallData,
+    GovernorState, RealizeState, ReflectionSummary, StreamToken, TelemetryEvent, ToolCallData,
 };
 use crate::types::ChatMessage;
 use std::path::Path;

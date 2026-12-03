@@ -6,6 +6,10 @@ use crate::tui::suggestion::{
 };
 use serde_json::Value;
 
+mod dispatch;
+pub(crate) use dispatch::Dispatch;
+pub(super) use dispatch::{fresh_id, TranscriptReceipt};
+
 const ACCEPTED_READ: &str = "accepted_observer_read";
 
 pub(super) fn accepted_read_result(message: &Value) -> bool {
@@ -22,13 +26,56 @@ pub(crate) struct Observation {
 
 tokio::task_local! {
     static OBSERVATION: Option<Observation>;
+    static DISPATCH: Option<Dispatch>;
+    static TRANSCRIPT_RECEIPT: std::cell::RefCell<Option<TranscriptReceipt>>;
 }
 
 pub(crate) async fn scope<F: std::future::Future>(
     action: Option<Observation>,
+    dispatch: Option<Dispatch>,
     future: F,
 ) -> F::Output {
-    OBSERVATION.scope(action, future).await
+    OBSERVATION
+        .scope(
+            action,
+            DISPATCH.scope(
+                dispatch,
+                TRANSCRIPT_RECEIPT.scope(Default::default(), future),
+            ),
+        )
+        .await
+}
+
+pub(super) fn record_selection(receipt: TranscriptReceipt) {
+    let _ = TRANSCRIPT_RECEIPT.try_with(|stored| *stored.borrow_mut() = Some(receipt));
+}
+
+pub(super) fn stamp_selection(history: &mut [Value]) {
+    let _ = TRANSCRIPT_RECEIPT.try_with(|stored| {
+        let mut stored = stored.borrow_mut();
+        if let Some((receipt, index)) = stored.as_ref().and_then(|r| Some((r, r.row(history)?))) {
+            history[index]["observer_dispatch"] = receipt.data.clone();
+            *stored = None;
+        }
+    });
+}
+
+pub(super) fn autosave_history(history: &[Value]) -> std::borrow::Cow<'_, [Value]> {
+    let mut saved = std::borrow::Cow::Borrowed(history);
+    let _ = TRANSCRIPT_RECEIPT.try_with(|stored| {
+        if let Some(receipt) = stored.borrow().as_ref() {
+            if let Some(index) = receipt.row(history) {
+                if history[index].get("observer_dispatch").is_none() {
+                    saved.to_mut()[index]["observer_dispatch"] = receipt.data.clone();
+                }
+            }
+        }
+    });
+    saved
+}
+
+pub(super) fn current_dispatch() -> Option<Dispatch> {
+    DISPATCH.try_with(Clone::clone).ok().flatten()
 }
 
 pub(super) fn current() -> Option<Observation> {

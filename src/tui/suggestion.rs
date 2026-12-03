@@ -3,7 +3,7 @@ use serde_json::Value;
 
 mod action;
 mod framing;
-pub(crate) use action::tool_schemas_for;
+pub(crate) use action::{offered_args_match, tool_schemas_for};
 pub(crate) use framing::Recovery as FramingRecovery;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

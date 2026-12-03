@@ -176,10 +176,12 @@ Fix: use --provider openai-compatible (or --provider mistral).",
     let mut last_request_cursor: Option<usize> = None;
     let mut first_observer_observation = observer_continuation::current();
     let mut source_read_selection_repaired = false;
+    let mut first_dispatch = observer_continuation::current_dispatch();
     for iter in 0..max_iters
         .saturating_add(repair_iterations)
         .saturating_add(GOVERNOR_BLOCK_ITER_RELIEF)
     {
+        observer_continuation::stamp_selection(&mut messages);
         let observer_observation = first_observer_observation.take();
         let observed_blocked_turns = count_governor_blocked_tool_turns(&messages);
         let newly_blocked = observed_blocked_turns.saturating_sub(prev_blocked_turns);
@@ -591,11 +593,14 @@ This is the LAST model call for this run.\n\
         })
         .await;
 
+        let dispatch = first_dispatch.take();
+        let offered_menu = dispatch.as_ref().map(|_| tools_clone.clone());
         let turn = turn_stream::request_turn_stream(
             &client,
             cfg,
             msgs_for_call,
             tools_clone,
+            dispatch.is_some(),
             &tx,
             &mut last_request_cursor,
         )
@@ -612,6 +617,53 @@ This is the LAST model call for this run.\n\
                 ))
                 .await;
             break;
+        }
+
+        let mut selected = false;
+        if let (Some(dispatch), Some(menu), Some((text, raw))) =
+            (dispatch, offered_menu, turn.dispatch_input)
+        {
+            let fresh_id = observer_continuation::fresh_id(&messages, &raw);
+            match dispatch.select(
+                &text,
+                &raw,
+                &menu,
+                &turn.finish_reason,
+                &cfg.base_url,
+                &fresh_id,
+            ) {
+                Ok(Some(selection)) => {
+                    selected = true;
+                    emit_telemetry_event(
+                        &tx,
+                        "observer_dispatch_selected",
+                        selection.receipt.clone(),
+                    )
+                    .await;
+                    observer_continuation::record_selection(
+                        observer_continuation::TranscriptReceipt {
+                            start: messages.len(),
+                            data: selection.receipt,
+                        },
+                    );
+                    tool_calls = vec![selection.call];
+                }
+                Ok(None) => {}
+                Err(hint) => {
+                    provider_turn::retain_rejected_calls(
+                        &mut messages,
+                        &assistant_text,
+                        &raw,
+                        hint,
+                    );
+                    emit_telemetry_event(&tx, "observer_dispatch_refused", json!({"reason":hint}))
+                        .await;
+                    let _ = tx
+                        .send(StreamToken::Delta(format!("\n[GOVERNOR BLOCK] {hint}\n")))
+                        .await;
+                    break;
+                }
+            }
         }
 
         if let Some(hint) =
@@ -883,7 +935,7 @@ This is the LAST model call for this run.\n\
             }
         }
 
-        if tool_calls.len() == 1 {
+        if !selected && tool_calls.len() == 1 {
             if let Some((rewritten, original, repaired)) =
                 repair_truncated_patch_tool_call_from_recent_mismatch(
                     &messages,
@@ -1033,23 +1085,25 @@ This is the LAST model call for this run.\n\
                 .as_ref()
                 .is_some_and(|call| observation.matches_accepted_call(call, &assistant_text))
         });
-        tool_coercion::coerce_authored_tool_call(
-            &tool_coercion::CoercionCtx {
-                tx: &tx,
-                messages: &messages,
-                task_harness,
-                root_user_text: &root_user_text,
-                root_read_only,
-                observation_evidence: &observation_evidence,
-                active_plan: active_plan.as_ref(),
-                tool_root_abs: tool_root_abs.as_deref(),
-                recovery_stage: recovery.stage,
-                test_cmd: test_cmd.as_deref(),
-                reflection_ledger: &reflection_ledger,
-            },
-            &mut tool_call,
-        )
-        .await;
+        if !selected {
+            tool_coercion::coerce_authored_tool_call(
+                &tool_coercion::CoercionCtx {
+                    tx: &tx,
+                    messages: &messages,
+                    task_harness,
+                    root_user_text: &root_user_text,
+                    root_read_only,
+                    observation_evidence: &observation_evidence,
+                    active_plan: active_plan.as_ref(),
+                    tool_root_abs: tool_root_abs.as_deref(),
+                    recovery_stage: recovery.stage,
+                    test_cmd: test_cmd.as_deref(),
+                    reflection_ledger: &reflection_ledger,
+                },
+                &mut tool_call,
+            )
+            .await;
+        }
 
         if realize_cfg.enabled {
             let materialize_reason =
@@ -1186,6 +1240,7 @@ This is the LAST model call for this run.\n\
                 "tool_calls": [tc.to_json()],
                 "accepted_plan": plan_revision::snapshot(validated_plan_for_turn.as_ref(), &messages, &task_contract)
             }));
+            observer_continuation::stamp_selection(&mut messages);
         } else {
             let mut no_tool_ctx = no_tool_call::NoToolCtx {
                 tx: &tx,
@@ -1618,6 +1673,7 @@ Execute this minimal action instead: {}",
         }
     }
 
+    observer_continuation::stamp_selection(&mut messages);
     Ok(run_closeout(Closeout {
         tx: &tx,
         messages: &mut messages,
