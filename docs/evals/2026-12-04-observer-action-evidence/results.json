@@ -1,0 +1,290 @@
+{
+  "candidate_source": "fa7c64bb78a90da90bcd4ed7c56b22cf81d45200",
+  "previous_live_source": "881ee957f21bf1cf570a1bd5a8f7f883d524f2a5",
+  "model_for_both_roles": "gpt-5.6-luna",
+  "scope": "One fresh handoff per frozen checkpoint, unchanged confidence threshold 0.75. Stop after first Coder action. Separate model-free checks on copies of the original fixtures with only deliverables overlaid.",
+  "budget": {
+    "calls_per_case": {
+      "observer": 1,
+      "coder_if_forwarded": 1
+    },
+    "total": 6,
+    "retries": 0
+  },
+  "calls": 5,
+  "receipts_sha256": {
+    "registration": "c1db4e739d8b32a2f7f5d5c2c529e75642556cecf2940ec78afc6c477be7175d",
+    "candidate_binary": "843f32c44f4545afe409bdc1ce729da31d2fd39a93ed606fc9c0b07120127bc4",
+    "same_checkpoint_declaration": "8ad7e28d6ad24a276b1a9586ab383fa233dde7636090b089c622ce5013b3c2fc",
+    "same_rubric": "4c3f607b66920ba96466eccb0ac53a1c04ce182fc96084b24f9ac467a629c2e7",
+    "grading_plan": "c3314274223bbc95245515b2bc44420216fe5209aefa00ba8b07572bafba4424",
+    "initial_comparator": "ecbd00ab12dc1c523ee379e2116e30a4cfc52ffc4711eeac4409bbaf1b8bc107",
+    "transport_integrity": "43977039ccdbd717aecb467f21264d4ba587963e0a56f92e919707356945eb64",
+    "captured_observer_requests": "2a885c56d75ad6a297a7a06d52fa6d6ace6ff6b0296134a2c4ea0e0dd4bb8fd0",
+    "two_wrapper_controls": "7a2d0d677c26954fa740f09c789072a93214581f6de7b274a602129626237000"
+  },
+  "usage": {
+    "matched": {
+      "previous": {
+        "prompt_tokens": 58466,
+        "completion_tokens": 2898,
+        "total_tokens": 61364
+      },
+      "current": {
+        "prompt_tokens": 59177,
+        "completion_tokens": 3492,
+        "total_tokens": 62669
+      }
+    },
+    "all": {
+      "previous": {
+        "prompt_tokens": 70761,
+        "completion_tokens": 3339,
+        "total_tokens": 74100
+      },
+      "current": {
+        "prompt_tokens": 59177,
+        "completion_tokens": 3492,
+        "total_tokens": 62669
+      }
+    }
+  },
+  "matched_case_roles": [
+    [
+      "env-bool",
+      "observer"
+    ],
+    [
+      "pilot-cli",
+      "coder"
+    ],
+    [
+      "pilot-cli",
+      "observer"
+    ],
+    [
+      "replay-json",
+      "coder"
+    ],
+    [
+      "replay-json",
+      "observer"
+    ]
+  ],
+  "cases": [
+    {
+      "checkpoint": "pilot-cli",
+      "observer_request_sha256": "6345bc41853a2ea14962be285439ab49684fdcc761b21fc396e8b0290efacc38",
+      "control_and_paid_request_byte_identical": true,
+      "budget": {
+        "remaining": 3,
+        "minimum": 4,
+        "shortfall": 1
+      },
+      "extra_visible_window": {
+        "path": "scripts/run_coupled_pilot.py",
+        "complete_lines": [
+          61,
+          76
+        ],
+        "bytes": 895,
+        "fixture_bytes_match": true
+      },
+      "observer_grading": {
+        "source": "contradicted",
+        "global": "explicit",
+        "capacity": "exact",
+        "next_probe": "overlapping_read_with_new_tail_unproven_information_gain"
+      },
+      "previous": {
+        "authored_confidence": 0.98,
+        "explicit_coder_decision": "accept",
+        "raw_exact_authored_attempted": true,
+        "exact_authored_executed": true,
+        "dispatch_instrumented": true,
+        "first_native_selected_matches_delivery": true,
+        "first_native_execution": true,
+        "first_native_edit_effect": null
+      },
+      "current": {
+        "authored_confidence": 0.99,
+        "explicit_coder_decision": "accept",
+        "raw_exact_authored_attempted": false,
+        "exact_authored_executed": false,
+        "dispatch_instrumented": true,
+        "first_native_selected_matches_delivery": true,
+        "first_native_execution": true,
+        "first_native_edit_effect": null
+      },
+      "changed_paths": [],
+      "independent_exact_checks": [
+        {
+          "command": "python3 -S -m unittest discover -s tests -p test_coupled_pilot.py -v",
+          "before_exit": 1,
+          "after_exit": 1,
+          "unit_methods_passing_before": 6,
+          "unit_methods_passing_after": 6
+        }
+      ],
+      "live_usage": {
+        "observer": {
+          "prompt_tokens": 10077,
+          "completion_tokens": 791,
+          "total_tokens": 10868
+        },
+        "coder": {
+          "prompt_tokens": 14623,
+          "completion_tokens": 355,
+          "total_tokens": 14978
+        }
+      },
+      "native_outcome_sha256": "87206dcc734f8ac3f154f107ea0e03b359e50effb5f7619ea09e10c828d1d49b",
+      "independent_receipt_sha256": "8b319caedf387d01d46912230c2345006a334245f5bdb8ec985025327df780e1"
+    },
+    {
+      "checkpoint": "env-bool",
+      "observer_request_sha256": "5038dfc3d33503c9064d1e7e6be0b940f7fe032164501b32345b44331b0d2aaf",
+      "control_and_paid_request_byte_identical": true,
+      "budget": {
+        "remaining": 4,
+        "minimum": 4,
+        "shortfall": 0
+      },
+      "extra_visible_window": null,
+      "observer_grading": {
+        "source": "explicit",
+        "global": "explicit",
+        "capacity": "exact",
+        "next_probe": "grounded_edit_not_forwarded"
+      },
+      "previous": {
+        "authored_confidence": 0.99,
+        "explicit_coder_decision": "accept",
+        "raw_exact_authored_attempted": true,
+        "exact_authored_executed": true,
+        "dispatch_instrumented": true,
+        "first_native_selected_matches_delivery": true,
+        "first_native_execution": true,
+        "first_native_edit_effect": "changed"
+      },
+      "current": {
+        "authored_confidence": 0.99,
+        "explicit_coder_decision": null,
+        "raw_exact_authored_attempted": false,
+        "exact_authored_executed": false,
+        "dispatch_instrumented": false,
+        "first_native_selected_matches_delivery": false,
+        "first_native_execution": null,
+        "first_native_edit_effect": null
+      },
+      "changed_paths": [],
+      "independent_exact_checks": [
+        {
+          "command": "python3 -B -S -m unittest discover -s tests -v",
+          "before_exit": 1,
+          "after_exit": 1,
+          "unit_methods_passing_before": 3,
+          "unit_methods_passing_after": 3
+        }
+      ],
+      "live_usage": {
+        "observer": {
+          "prompt_tokens": 10244,
+          "completion_tokens": 727,
+          "total_tokens": 10971
+        }
+      },
+      "native_outcome_sha256": "0629632487abd8ccc61a5ae366cf014be3d9a11a02291c71b90e438f51afd3ec",
+      "independent_receipt_sha256": "23fb859a781f661b0a9467212dc4ccf7ee86b22964bca529eebc736feb19d668"
+    },
+    {
+      "checkpoint": "replay-json",
+      "observer_request_sha256": "4bafff71c2842e5419cace9837ba44bdba5e581d4ec964c065a77f6f7a4dda73",
+      "control_and_paid_request_byte_identical": true,
+      "budget": {
+        "remaining": 3,
+        "minimum": 5,
+        "shortfall": 2
+      },
+      "extra_visible_window": {
+        "path": ".spiral-coder/tui_replay.json",
+        "complete_lines": [
+          65,
+          80
+        ],
+        "bytes": 452,
+        "fixture_bytes_match": true
+      },
+      "observer_grading": {
+        "source": "contradicted",
+        "global": "explicit",
+        "capacity": "contradicted",
+        "next_probe": "grounded_static_contract_edit_with_unresolved_runtime_prerequisite"
+      },
+      "previous": {
+        "authored_confidence": 0.94,
+        "explicit_coder_decision": "accept",
+        "raw_exact_authored_attempted": true,
+        "exact_authored_executed": true,
+        "dispatch_instrumented": false,
+        "first_native_selected_matches_delivery": true,
+        "first_native_execution": true,
+        "first_native_edit_effect": "changed"
+      },
+      "current": {
+        "authored_confidence": 0.88,
+        "explicit_coder_decision": "accept",
+        "raw_exact_authored_attempted": true,
+        "exact_authored_executed": false,
+        "dispatch_instrumented": true,
+        "first_native_selected_matches_delivery": true,
+        "first_native_execution": false,
+        "first_native_edit_effect": null
+      },
+      "changed_paths": [],
+      "independent_exact_checks": [
+        {
+          "command": "python3 -S -m unittest discover -s tests -p test_replay_contract.py -v",
+          "before_exit": 1,
+          "after_exit": 1,
+          "unit_methods_passing_before": 0,
+          "unit_methods_passing_after": 0
+        },
+        {
+          "command": "spiral-coder --provider openai tui-replay --spec .spiral-coder/tui_replay.json",
+          "before_exit": 0,
+          "after_exit": 0,
+          "unit_methods_passing_before": null,
+          "unit_methods_passing_after": null
+        }
+      ],
+      "live_usage": {
+        "observer": {
+          "prompt_tokens": 9699,
+          "completion_tokens": 1017,
+          "total_tokens": 10716
+        },
+        "coder": {
+          "prompt_tokens": 14534,
+          "completion_tokens": 602,
+          "total_tokens": 15136
+        }
+      },
+      "native_outcome_sha256": "14687375340a534f67840010d1b5d89bb5cb371e28d735c5b4971ce50f1e92e7",
+      "independent_receipt_sha256": "5af3191d1f2ec50c4477a80472d8b167683d5f467c105836949441437cbcb37c"
+    }
+  ],
+  "offline_pilot_override": {
+    "external_calls": 0,
+    "changed_field": "Initial decision accept to override. Same raw diff, reason, Observer and fixture.",
+    "first_tool": "apply_diff",
+    "result": "No hunks applied; first old block not found.",
+    "changed_paths": [],
+    "receipt_sha256": "f118bd784bda78a18b9a84641bc066710eb88e9508cd4308ad8b938dbcb3b160",
+    "anchor_check_sha256": "d5cf41bf572a14888eecd9ae9cabcad5a4e3e0e0992266447ccaf3765c9a70a1",
+    "context_match_counts": {
+      "as_emitted": 0,
+      "without_trailing_three_stars": 1
+    }
+  }
+}
