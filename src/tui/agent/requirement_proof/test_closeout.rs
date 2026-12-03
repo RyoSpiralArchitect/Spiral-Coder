@@ -588,11 +588,21 @@ pub(in crate::tui::agent) fn blocked_test_cases(
     summary: &str,
     next_steps: &str,
     tool_root: Option<&str>,
+    require_case: bool,
 ) -> anyhow::Result<Vec<String>> {
-    let contract = super::parse(root)?;
+    let entries = coverage_entries(summary);
+    if !require_case && entries.is_none() {
+        return Ok(Vec::new());
+    }
+    let contract = match super::parse(root) {
+        Ok(contract) => contract,
+        // An invalid contract is itself a pending native obligation.
+        Err(_) if !require_case => return Ok(Vec::new()),
+        Err(error) => return Err(error),
+    };
     let keys = contract.as_ref().map(case_keys).unwrap_or_default();
-    anyhow::ensure!(!keys.is_empty(), "Blocked report claims remaining work, but every declared requirement and pending check is already discharged. Call `done` with the accurate completed/remaining split, or execute the missing step first");
-    let map = coverage_entries(summary).unwrap_or_default();
+    anyhow::ensure!(!require_case || !keys.is_empty(), "Blocked report claims remaining work, but every declared requirement and pending check is already discharged. Call `done` with the accurate completed/remaining split, or execute the missing step first");
+    let map = entries.unwrap_or_default();
     let mut uncovered = Vec::new();
     if let Some(contract) = &contract {
         for key in &keys {
@@ -602,6 +612,9 @@ pub(in crate::tui::agent) fn blocked_test_cases(
                 }
             }
         }
+    }
+    if !require_case && uncovered.is_empty() {
+        return Ok(uncovered);
     }
     anyhow::ensure!(!uncovered.is_empty(), "The declared checks passed. To report a requested test that is still missing, add a Test coverage: section in done.summary. Mark the matching case on a separate line as '- <requirement / case>: none', or cite partial coverage as '- <requirement / case>: `current_test`; <missing subcase>: none'. Retain its remaining acceptance criterion, and give the next test edit in next_steps. Declared case keys include {}", keys.iter().take(8).cloned().collect::<Vec<_>>().join(", "));
     anyhow::ensure!(
@@ -1058,15 +1071,16 @@ mod tests {
             json!(contract)
         );
         let map = "Test coverage:\n- edges / invalid encoding: none (still open)";
-        let gap = blocked_test_cases(&root, map, "Add the invalid encoding test", None).unwrap();
+        let gap =
+            blocked_test_cases(&root, map, "Add the invalid encoding test", None, true).unwrap();
         assert_eq!(gap, ["edges / invalid encoding"]);
-        assert!(blocked_test_cases(&root, map, "", None).is_err());
+        assert!(blocked_test_cases(&root, map, "", None, true).is_err());
         for text in [
             "More work remains",
             "Test coverage:\n- edges / invented: none",
             "Test coverage:\n- edges / invalid encoding: `known_test`",
         ] {
-            assert!(blocked_test_cases(&root, text, "Continue", None)
+            assert!(blocked_test_cases(&root, text, "Continue", None, true)
                 .unwrap_err()
                 .to_string()
                 .contains("edges / invalid encoding"));
@@ -1097,6 +1111,48 @@ mod tests {
     }
 
     #[test]
+    fn partial_rows_keep_quoted_js_titles_and_use_the_entire_requirement_id() {
+        let contract: Contract = serde_json::from_value(json!({"version":1, "requirements":[
+            {"id":"parser","description":"Cover header, body and trailer.",
+             "artifacts":[{"kind":"test","path":"other.js"}],"checks":[{"command":"npm test"}]},
+            {"id":"parser / records","description":"Cover empty input, absent input and invalid encoding.",
+             "artifacts":[{"kind":"test","path":"records.js"}],"checks":[{"command":"npm test"}]}
+        ]})).unwrap();
+        let root = format!(
+            "<task_requirements>\n{}\n</task_requirements>",
+            json!(contract)
+        );
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(
+            dir.path().join("records.js"),
+            "test('rejects empty, invalid; input', () => {})",
+        )
+        .unwrap();
+        std::fs::write(dir.path().join("other.js"), "test('other title', () => {})").unwrap();
+        let tool_root = dir.path().to_str();
+        let key = "parser / records / invalid encoding";
+        for gap in ["truncated body (UTF-8)", "missing config.json"] {
+            let partial =
+                format!("Test coverage:\n- {key}: `rejects empty, invalid; input`; {gap}: none");
+            assert_eq!(
+                blocked_test_cases(&root, &partial, "Add the missing test", tool_root, true)
+                    .unwrap(),
+                [key]
+            );
+            assert!(
+                coverage(&contract, &messages(&root), tool_root, &partial, Some(0))
+                    .unwrap()
+                    .contains(key)
+            );
+            let unrelated = partial.replace("rejects empty, invalid; input", "other title");
+            assert!(
+                blocked_test_cases(&root, &unrelated, "Add the missing test", tool_root, true)
+                    .is_err()
+            );
+        }
+    }
+
+    #[test]
     fn partial_declared_case_preserves_test_and_gap_across_reports() {
         let contract: Contract = serde_json::from_value(json!({"version":1,"requirements":[{
             "id":"records", "description":"Cover empty input, absent input and invalid encoding.",
@@ -1115,10 +1171,10 @@ mod tests {
         let steps = "Add a truncated body test.";
         let history = vec![json!({"role":"user", "content":root})];
         assert_eq!(
-            blocked_test_cases(&root, &partial, steps, dir).unwrap(),
+            blocked_test_cases(&root, &partial, steps, dir, true).unwrap(),
             [key]
         );
-        assert!(blocked_test_cases(&root, &partial, "", dir).is_err());
+        assert!(blocked_test_cases(&root, &partial, "", dir, true).is_err());
         for row in [
             "`missing_test`; truncated body: none",
             "No tests; truncated body: none",
@@ -1129,18 +1185,18 @@ mod tests {
             "`invalid_header`; prose says 'truncated body: none'",
         ] {
             assert!(
-                blocked_test_cases(&root, &map(row), steps, dir).is_err(),
+                blocked_test_cases(&root, &map(row), steps, dir, true).is_err(),
                 "{row}"
             );
         }
         let unknown = partial.replace(key, "records / undeclared");
-        assert!(blocked_test_cases(&root, &unknown, steps, dir).is_err());
+        assert!(blocked_test_cases(&root, &unknown, steps, dir, true).is_err());
         assert!(coverage(&contract, &history, dir, &unknown, Some(0)).is_none());
         let exact = map("`invalid_header`");
         let combined =
             map("`invalid_header`, `invalid_body`; truncated body: none; overlong body: none");
         assert_eq!(
-            blocked_test_cases(&root, &combined, steps, dir).unwrap(),
+            blocked_test_cases(&root, &combined, steps, dir, true).unwrap(),
             [key]
         );
         assert!(coverage(&contract, &history, dir, &partial, Some(0))
