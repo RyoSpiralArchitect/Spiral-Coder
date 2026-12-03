@@ -277,3 +277,108 @@ fn whole_json_range_confirms_source_bytes_without_its_diagnostic_appendix() {
         assert_eq!(view(&m, root.path())["suggested_tool"], "read_file");
     }
 }
+
+#[test]
+fn blocked_boundary_requires_a_fresh_held_patch_and_its_exact_source_read() {
+    let (root, mut m) = setup();
+    m.truncate(1);
+    let focus = json!({"version":2,"state":{"pending":{"path":"a.rs","location":"current","observation":"observed","check":"cargo test","diagnostic":"wrong result"}}});
+    exchange(
+        &mut m,
+        "diff",
+        "apply_diff",
+        json!({"path":"a.rs","diff":"@@\n-old\n+new"}),
+        "ERROR: no hunks applied (hunk 1: old block not found).",
+    );
+    m.last_mut().unwrap()["recovery_focus"] = focus.clone();
+    let args = json!({"path":"a.rs","start_line":2,"end_line":3});
+    let held = format!("GOVERNOR BLOCKED\ncwd: {}\n\n[Recovery Gate] stage=diagnose\nInspect the failure{}\n\ntool:\npatch_file\narguments:\n{}",root.path().display(),read_hint(&args),patch());
+    exchange(&mut m, "held", "patch_file", patch(), &held);
+    read(&mut m, root.path(), 2, 3);
+    m.last_mut().unwrap()["recovery_focus"] = focus;
+    let steps = "Apply the replacement `right\nblock` and run cargo test.";
+    exchange(
+        &mut m,
+        "report",
+        "done",
+        json!({"next_steps":steps}),
+        "OK: blocked",
+    );
+    m.last_mut().unwrap()["blocked_report"] =
+        json!({"remaining_acceptance":["acceptance 1"],"next_steps":steps});
+    let observe = |messages: &[Value], old: &[&str]| {
+        blocked_patch_read(
+            messages,
+            root.path().to_str().unwrap(),
+            &old.iter().map(|id| id.to_string()).collect(),
+        )
+    };
+    assert_eq!(observe(&m, &[]).as_deref(), Some("inspect"));
+    for authored in [
+        format!("  {steps} \n"),
+        format!("Expected total=9. {steps}"),
+    ] {
+        let mut normalized = m.clone();
+        normalized[7]["tool_calls"][0]["function"]["arguments"] =
+            json!(json!({"next_steps":authored}).to_string());
+        // An accepted receipt can trim whitespace or remove a standalone
+        // numeric claim, while preserving the authored replacement instruction.
+        assert_eq!(observe(&normalized, &[]).as_deref(), Some("inspect"));
+    }
+    for stale in ["diff", "held", "inspect", "report"] {
+        assert_eq!(observe(&m, &[stale]), None);
+    }
+    for (index, key, value) in [
+        (2, "content", json!("OK: applied patch")),
+        (4, "content", json!(held.replace(&read_hint(&args), ""))),
+        (4, "content", json!("REJECTED BY USER")),
+        (6, "tool_call_id", json!("held")),
+        (
+            6,
+            "content",
+            json!("[a.rs] (4 lines, 26 bytes)\nwrong\nblock\n"),
+        ),
+        (6, "recovery_focus", Value::Null),
+        (8, "content", json!("OK: completed")),
+        (
+            8,
+            "blocked_report",
+            json!({"remaining_acceptance":["acceptance 1"],"next_steps":"Update only the guide."}),
+        ),
+    ] {
+        let mut invalid = m.clone();
+        invalid[index][key] = value;
+        assert_eq!(observe(&invalid, &[]), None, "{index} {key}");
+    }
+    let mut broad = m.clone();
+    let broader = json!({"path":"a.rs","start_line":1,"end_line":4});
+    let (body, _) = crate::file_tools::read_range::execute_args(&broader, root.path().to_str());
+    broad[5]["tool_calls"][0]["function"]["arguments"] = json!(broader.to_string());
+    broad[6]["content"] = json!(body);
+    assert_eq!(observe(&broad, &[]), None);
+    let mut reprised = m.clone();
+    let mut second = m[3..5].to_vec();
+    second[0]["tool_calls"][0]["id"] = json!("held");
+    reprised.splice(1..1, second);
+    assert_eq!(observe(&reprised, &[]), None);
+    let mut multi = m.clone();
+    multi[5]["tool_calls"]
+        .as_array_mut()
+        .unwrap()
+        .push(json!({"id":"sibling","function":{"name":"read_file","arguments":"{}"}}));
+    assert_eq!(observe(&multi, &[]), None);
+    for source in ["wrong\nblock\nwrong\nblock\n", "different\n"] {
+        std::fs::write(root.path().join("a.rs"), source).unwrap();
+        assert_eq!(observe(&m, &[]), None);
+    }
+}
+
+#[test]
+fn overlapping_search_blocks_cannot_identify_one_diagnostic_window() {
+    let patch: Patch = serde_json::from_value(json!({
+        "path":"a.rs","search":"row\nrow\n","replace":"new\n"
+    }))
+    .unwrap();
+    assert_eq!(patch.anchor_lines("row\nrow\n"), Some((1, 2)));
+    assert_eq!(patch.anchor_lines("row\nrow\nrow\n"), None);
+}

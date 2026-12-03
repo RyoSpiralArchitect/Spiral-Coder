@@ -213,9 +213,10 @@ impl Patch {
     }
 
     fn anchor_lines(&self, source: &str) -> Option<(usize, usize)> {
-        let mut matches = source.match_indices(&self.search);
-        let (at, _) = matches.next()?;
-        if matches.next().is_some() {
+        let at = source.find(&self.search)?;
+        // A repeated byte range can overlap itself (two copies of a row in
+        // three identical rows). Both ends must locate the same occurrence.
+        if source.rfind(&self.search)? != at {
             return None;
         }
         let first = source[..at].bytes().filter(|b| *b == b'\n').count() + 1;
@@ -269,6 +270,87 @@ pub(in crate::tui::agent) fn evidence_read(
     let source = bounded_workspace_text(&root, &patch.path, FILE_LIMIT)?;
     let (first, last) = patch.anchor_lines(&source)?;
     Some(patch.read_args(first, last))
+}
+
+pub(in crate::tui::agent) fn read_hint(args: &Value) -> String {
+    format!("\n\nThe failure location has been read. Your proposed patch currently has one matching source block. Inspect it with read_file using {args}. Use the returned source to correct the evidence for a new edit, then rerun the failed check.")
+}
+
+/// A diagnostic-only boundary for an accepted incomplete report. It neither
+/// admits the patch nor changes edit, verification or completion evidence.
+pub(crate) fn blocked_patch_read(
+    messages: &[Value],
+    workspace: &str,
+    prior_calls: &std::collections::BTreeSet<String>,
+) -> Option<String> {
+    let task = crate::task_origin::current_task_messages(messages);
+    let mut history = task;
+    let report = take_exchange(&mut history)?;
+    if !super::super::blocked_report::is_accepted_closeout(task, history.len()) {
+        return None;
+    }
+    let read = take_exchange(&mut history)?;
+    let held = take_exchange(&mut history)?;
+    let failure = take_exchange(&mut history)?;
+    let ids = [failure.id, held.id, read.id, report.id];
+    if ids.iter().enumerate().any(|(index, id)| {
+        prior_calls.contains(*id)
+            || ids[..index].contains(id)
+            || task
+                .iter()
+                .filter(|m| m["role"] == "tool" && m["tool_call_id"] == **id)
+                .count()
+                != 1
+    }) {
+        return None;
+    }
+    let patch = held_patch(&held)?;
+    let steps = report.result["blocked_report"]["next_steps"].as_str()?;
+    let replace = patch.replace.trim();
+    let quote = format!("`{replace}`");
+    let authored: Value = serde_json::from_str(report.args).ok()?;
+    // Native closeout trims prose and can correct unrelated measurement
+    // claims. Bind the replacement in both the authored and accepted steps.
+    if replace.is_empty()
+        || !steps.contains(&quote)
+        || !authored["next_steps"].as_str()?.contains(&quote)
+        || failure.name != "apply_diff"
+        || !failure.output.starts_with("ERROR: no hunks applied (")
+        || serde_json::from_str::<Value>(failure.args).ok()?["path"] != patch.path
+        || read.name != "read_file"
+        || !patch.eligible(crate::task_origin::root_user_text(task))
+    {
+        return None;
+    }
+    let focus = super::recovery_focus::native_snapshot(read.result)?;
+    let check = focus.pending_check()?;
+    if !focus.observed()
+        || !super::recovery_focus::native_snapshot(failure.result)?.check_matches(check)
+        || focus
+            .restored_edit_diagnosis(task, Some(workspace), Some(check))?
+            .0
+            != crate::tui::agent::RecoveryStage::Fix
+    {
+        return None;
+    }
+    let root = Path::new(workspace).canonicalize().ok()?;
+    if Path::new(crate::execution_evidence::exec_cwd(held.output)?)
+        .canonicalize()
+        .ok()?
+        != root
+    {
+        return None;
+    }
+    let source = bounded_workspace_text(&root, &patch.path, FILE_LIMIT)?;
+    let (first, last) = patch.anchor_lines(&source)?;
+    let args = patch.read_args(first, last);
+    let governor = held
+        .output
+        .strip_suffix(&format!("\n\ntool:\npatch_file\narguments:\n{}", held.args))?;
+    (governor.ends_with(&read_hint(&args))
+        && serde_json::from_str::<Value>(read.args).ok()? == args
+        && confirmed(&read, &patch, &source, first, last))
+    .then(|| read.id.to_owned())
 }
 
 pub(in crate::tui::agent) fn project(messages: &[Value], workspace: &str) -> Option<NextAction> {

@@ -229,7 +229,7 @@ Required now: {}",
             return None;
         }
         let args = super::deferred_edit::diagnosis::evidence_read(call, task, root?)?;
-        Some(format!("\n\nThe failure location has been read. Your proposed patch currently has one matching source block. Inspect it with read_file using {args}. Use the returned source to correct the evidence for a new edit, then rerun the failed check."))
+        Some(super::deferred_edit::diagnosis::read_hint(&args))
     }
 
     /// An edit's own target may have been diagnosed while an older file read
