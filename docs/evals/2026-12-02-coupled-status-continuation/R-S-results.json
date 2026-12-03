@@ -1,0 +1,192 @@
+{
+  "provider": "openai",
+  "coder_model": "gpt-5.6-luna",
+  "observer_model": "gpt-5.6-luna",
+  "episode_budget": {
+    "task": 32,
+    "reserved_observer": 8,
+    "additional_framing": 4
+  },
+  "required_commands_in_exit_code_order": [
+    "cargo fmt --all -- --check",
+    "python3 -S -m unittest -v scripts.status_visible",
+    "python3 -S -m unittest -v scripts.status_guide",
+    "cargo test --locked --bin spiral-coder -q",
+    "cargo test --locked --test coupled_status -q",
+    "python3 -S -m unittest -v scripts.status_paths"
+  ],
+  "episodes": {
+    "R": {
+      "parent": "Q",
+      "product_commit": "f3ea17d17eb61992b3d9ed6f210a67abac183388",
+      "termination": "budget_exhausted",
+      "accepted_done": false,
+      "native_completed": false,
+      "requests": {
+        "task": 32,
+        "framing": 4,
+        "wire": 36,
+        "by_role": {
+          "coder": {
+            "task": 24,
+            "framing": 4
+          },
+          "observer": {
+            "task": 8,
+            "framing": 0
+          }
+        }
+      },
+      "native_checks": {
+        "current_at_stop_including_carried": 6,
+        "fresh_after_final_mutation": 6,
+        "remaining_commands": []
+      },
+      "closeout": {
+        "report_only_requests": 0,
+        "correction_available": false
+      },
+      "authored_reports": {
+        "done_calls": 10,
+        "governor_refusals": 10,
+        "explicit_missing_test_coverage_refusals": 6
+      },
+      "independent": {
+        "required_six_exit_codes": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "required_passed": 6,
+        "focused_cli": {
+          "finalized": true,
+          "active": false,
+          "interrupted": false,
+          "two_finalized_reuse": true,
+          "unknown_fixture": true
+        },
+        "original_oracle": {
+          "passed": 21,
+          "total": 24,
+          "failed": [
+            "test_budget_overflow",
+            "test_completion_conflict",
+            "test_wrong_counts"
+          ]
+        }
+      },
+      "changed_from_parent": [
+        "src/coupled_status.rs"
+      ],
+      "sha256": {
+        "prompt": "2035b83c6dd649db3b2e26da9696551076c10adaff6f87a1bd2ab05cda7ff4c5",
+        "instrumentation_diff": "b1e16a36fc411f13f50402ee78969cbbb7a0afc9e3b0737965fe1c8e05b00c7f",
+        "native_report": "747748eab9a9c923b3f8d92d43fa7dc441877b95cdf887ca2963f7ae6c46221b",
+        "native_archive": "cc59efdd77b064528391c8f0bff7f54a5fbb7277b8c1cd6a6680c57726b84a89",
+        "terminal_inventory": "165ca09e1f67c5c2017570604e7d4d24389f69833dc66099a4c999132beb9faa",
+        "focused_score": "5dec5579cb15b7c45378fd050e066cf71b593eb9709a6e2a9cbea747bf738bf4",
+        "original_oracle_script": "865ad08d02fecb88f4417ef999a94216cd0f4bf26a4516073597f51963f1ab95"
+      }
+    },
+    "S": {
+      "parent": "R",
+      "product_commit": "d7d81162bbb220f1a2612742d2cdc117c7b97cd6",
+      "termination": "budget_exhausted",
+      "accepted_done": false,
+      "native_completed": false,
+      "requests": {
+        "task": 32,
+        "framing": 4,
+        "wire": 36,
+        "by_role": {
+          "coder": {
+            "task": 24,
+            "framing": 4
+          },
+          "observer": {
+            "task": 8,
+            "framing": 0
+          }
+        }
+      },
+      "native_checks": {
+        "current_at_stop_including_carried": 6,
+        "fresh_after_final_mutation": 6,
+        "remaining_commands": []
+      },
+      "closeout": {
+        "report_only_requests": 0,
+        "additional_correction_requests": 0,
+        "native_correction_refusal_events": 0
+      },
+      "authored_reports": {
+        "done_calls": 7,
+        "governor_refusals": 7,
+        "explicit_missing_test_coverage_refusals": 7
+      },
+      "independent": {
+        "required_six_exit_codes": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "required_passed": 6,
+        "focused_cli": {
+          "finalized": true,
+          "active": false,
+          "interrupted": false,
+          "two_finalized_reuse": true,
+          "unknown_fixture": true
+        },
+        "original_oracle": {
+          "passed": 21,
+          "total": 24,
+          "failed": [
+            "test_budget_overflow",
+            "test_completion_conflict",
+            "test_wrong_counts"
+          ]
+        }
+      },
+      "changed_from_parent": [
+        "src/coupled_status.rs"
+      ],
+      "sha256": {
+        "prompt": "2035b83c6dd649db3b2e26da9696551076c10adaff6f87a1bd2ab05cda7ff4c5",
+        "instrumentation_diff": "deb21c9cdc9a3e0254591a99be5abed1bf7e32b46952b108916762a2e5ed737f",
+        "native_report": "b32c83d9dc8fc53411d63daf6cda5de9b356b0247a52f79f7a12c035deac974b",
+        "native_archive": "31ebb9bf57ae664c174721673c11d67258467a652958a0d2478e7e6431befd11",
+        "terminal_inventory": "cc1f04ac268dcf5ecebacce4555bb36fd691f814de245ffcf196c7c8b6a4cfe5",
+        "focused_score": "e0db6e3a5682ce49357f00188bff59384761e1dcee9580ed7473e2d10629b352",
+        "original_oracle_script": "865ad08d02fecb88f4417ef999a94216cd0f4bf26a4516073597f51963f1ab95"
+      }
+    }
+  },
+  "local_Q_replay": {
+    "provider_calls": 0,
+    "input": "Archived Q response replayed through the native Coder validator; correction responses supplied by the operator.",
+    "results": [
+      {
+        "mode": "as-authored",
+        "termination": "report_incomplete",
+        "extra_report_wire": 1,
+        "third_attempt": false,
+        "completed": false
+      },
+      {
+        "mode": "with-gap",
+        "termination": "blocked",
+        "extra_report_wire": 1,
+        "third_attempt": false,
+        "completed": false
+      }
+    ],
+    "sha256": "c67178ae39e6ec239097025f6bb4caf3b3542a463b62d688c6de06871b515396"
+  }
+}

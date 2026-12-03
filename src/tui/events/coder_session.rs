@@ -114,6 +114,7 @@ pub(super) fn change_root(app: &mut App) {
     app.coder_completed = None;
     app.coder_yield_reason = None;
     app.report_closeout_attempted = false;
+    app.pending_report_correction = None;
     app.active_observer_advice = None;
     app.active_observer_first_tool = None;
     app.active_assist_id = None;

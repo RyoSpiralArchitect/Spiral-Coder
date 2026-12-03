@@ -18,6 +18,8 @@
 //! A coverage map supplies no completion evidence. When the author explicitly
 //! reports a mandatory enumerated test case as uncovered, a successful report
 //! contradicts that admission. An honest blocked report remains available.
+mod partial_case;
+
 use super::{ArtifactKind, Contract, Requirement};
 use serde_json::Value;
 use std::collections::{BTreeMap, BTreeSet};
@@ -255,6 +257,14 @@ pub(super) fn coverage(
 ) -> Option<String> {
     let reviewed = shown(messages, MARKER);
     let planned = reviewed || shown(messages, PLAN_MARKER);
+    let entries = coverage_entries(summary);
+    let case_keys = case_keys(contract);
+    if !case_keys.is_empty() {
+        let open = partial_case::open(contract, &case_keys, messages, entries.as_ref(), tool_root);
+        if !open.is_empty() {
+            return Some(format!("{DECLARED_CASE_MARKER} Partial coverage remains for {}. Preserve the missing subcase in a blocked report, or cite a current linked test covering it. Previously cited tests need a subsequent change to their linked test artifact to establish new coverage.", open.into_iter().collect::<Vec<_>>().join(", ")));
+        }
+    }
     if !planned
         && !messages
             .iter()
@@ -266,8 +276,6 @@ pub(super) fn coverage(
     if linked.is_empty() {
         return None;
     }
-    let entries = coverage_entries(summary);
-    let case_keys = case_keys(contract);
     let mut open = BTreeSet::new();
     let mut accepted_gaps = BTreeSet::new();
     let mut unmatched = BTreeSet::new();
@@ -579,19 +587,36 @@ pub(in crate::tui::agent) fn blocked_test_cases(
     root: &str,
     summary: &str,
     next_steps: &str,
+    tool_root: Option<&str>,
+    require_case: bool,
 ) -> anyhow::Result<Vec<String>> {
-    let keys = super::parse(root)?
-        .as_ref()
-        .map(case_keys)
-        .unwrap_or_default();
-    anyhow::ensure!(!keys.is_empty(), "Blocked report claims remaining work, but every declared requirement and pending check is already discharged. Call `done` with the accurate completed/remaining split, or execute the missing step first");
-    let map = coverage_entries(summary).unwrap_or_default();
-    let uncovered: Vec<_> = keys
-        .iter()
-        .filter(|key| map.get(*key).is_some_and(|value| explicit_none(value)))
-        .cloned()
-        .collect();
-    anyhow::ensure!(!uncovered.is_empty(), "The declared checks passed. To report a requested test that is still missing, add a Test coverage: section in done.summary. Mark the matching case on a separate line as '- <requirement / case>: none', retain its remaining acceptance criterion, and give the next test edit in next_steps. Declared case keys include {}", keys.iter().take(8).cloned().collect::<Vec<_>>().join(", "));
+    let entries = coverage_entries(summary);
+    if !require_case && entries.is_none() {
+        return Ok(Vec::new());
+    }
+    let contract = match super::parse(root) {
+        Ok(contract) => contract,
+        // An invalid contract is itself a pending native obligation.
+        Err(_) if !require_case => return Ok(Vec::new()),
+        Err(error) => return Err(error),
+    };
+    let keys = contract.as_ref().map(case_keys).unwrap_or_default();
+    anyhow::ensure!(!require_case || !keys.is_empty(), "Blocked report claims remaining work, but every declared requirement and pending check is already discharged. Call `done` with the accurate completed/remaining split, or execute the missing step first");
+    let map = entries.unwrap_or_default();
+    let mut uncovered = Vec::new();
+    if let Some(contract) = &contract {
+        for key in &keys {
+            if let Some(row) = map.get(key) {
+                if explicit_none(row) || partial_case::validate(contract, key, row, tool_root)? {
+                    uncovered.push(key.clone());
+                }
+            }
+        }
+    }
+    if !require_case && uncovered.is_empty() {
+        return Ok(uncovered);
+    }
+    anyhow::ensure!(!uncovered.is_empty(), "The declared checks passed. To report a requested test that is still missing, add a Test coverage: section in done.summary. Mark the matching case on a separate line as '- <requirement / case>: none', or cite partial coverage as '- <requirement / case>: `current_test`; <missing subcase>: none'. Retain its remaining acceptance criterion, and give the next test edit in next_steps. Declared case keys include {}", keys.iter().take(8).cloned().collect::<Vec<_>>().join(", "));
     anyhow::ensure!(
         !next_steps.trim().is_empty(),
         "Give the next test edit in next_steps for the declared uncovered case"
@@ -1046,15 +1071,16 @@ mod tests {
             json!(contract)
         );
         let map = "Test coverage:\n- edges / invalid encoding: none (still open)";
-        let gap = blocked_test_cases(&root, map, "Add the invalid encoding test").unwrap();
+        let gap =
+            blocked_test_cases(&root, map, "Add the invalid encoding test", None, true).unwrap();
         assert_eq!(gap, ["edges / invalid encoding"]);
-        assert!(blocked_test_cases(&root, map, "").is_err());
+        assert!(blocked_test_cases(&root, map, "", None, true).is_err());
         for text in [
             "More work remains",
             "Test coverage:\n- edges / invented: none",
             "Test coverage:\n- edges / invalid encoding: `known_test`",
         ] {
-            assert!(blocked_test_cases(&root, text, "Continue")
+            assert!(blocked_test_cases(&root, text, "Continue", None, true)
                 .unwrap_err()
                 .to_string()
                 .contains("edges / invalid encoding"));
@@ -1082,6 +1108,128 @@ mod tests {
         let mapped = "Test coverage:\n- edges / invalid encoding: `unsupported_manifest_version_is_rejected_without_stdout`";
         assert!(coverage(&contract, &messages, None, mapped, Some(1)).is_some());
         assert!(coverage(&contract, &messages, dir, mapped, Some(1)).is_none());
+    }
+
+    #[test]
+    fn partial_rows_keep_quoted_js_titles_and_use_the_entire_requirement_id() {
+        let contract: Contract = serde_json::from_value(json!({"version":1, "requirements":[
+            {"id":"parser","description":"Cover header, body and trailer.",
+             "artifacts":[{"kind":"test","path":"other.js"}],"checks":[{"command":"npm test"}]},
+            {"id":"parser / records","description":"Cover empty input, absent input and invalid encoding.",
+             "artifacts":[{"kind":"test","path":"records.js"}],"checks":[{"command":"npm test"}]}
+        ]})).unwrap();
+        let root = format!(
+            "<task_requirements>\n{}\n</task_requirements>",
+            json!(contract)
+        );
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(
+            dir.path().join("records.js"),
+            "test('rejects empty, invalid; input', () => {})",
+        )
+        .unwrap();
+        std::fs::write(dir.path().join("other.js"), "test('other title', () => {})").unwrap();
+        let tool_root = dir.path().to_str();
+        let key = "parser / records / invalid encoding";
+        for gap in ["truncated body (UTF-8)", "missing config.json"] {
+            let partial =
+                format!("Test coverage:\n- {key}: `rejects empty, invalid; input`; {gap}: none");
+            assert_eq!(
+                blocked_test_cases(&root, &partial, "Add the missing test", tool_root, true)
+                    .unwrap(),
+                [key]
+            );
+            assert!(
+                coverage(&contract, &messages(&root), tool_root, &partial, Some(0))
+                    .unwrap()
+                    .contains(key)
+            );
+            let unrelated = partial.replace("rejects empty, invalid; input", "other title");
+            assert!(
+                blocked_test_cases(&root, &unrelated, "Add the missing test", tool_root, true)
+                    .is_err()
+            );
+        }
+    }
+
+    #[test]
+    fn partial_declared_case_preserves_test_and_gap_across_reports() {
+        let contract: Contract = serde_json::from_value(json!({"version":1,"requirements":[{
+            "id":"records", "description":"Cover empty input, absent input and invalid encoding.",
+            "artifacts":[{"kind":"test","path":TESTS}], "checks":[{"command":"cargo test"}]
+        }]}))
+        .unwrap();
+        let root = format!(
+            "<task_requirements>\n{}\n</task_requirements>",
+            json!(contract)
+        );
+        let temp = workspace("#[test]\nfn invalid_header() {}\n#[test]\nfn invalid_body() {}");
+        let dir = temp.path().to_str();
+        let key = "records / invalid encoding";
+        let map = |row: &str| format!("Test coverage:\n- {key}: {row}");
+        let partial = map("`invalid_header`; header covered; truncated body: none");
+        let steps = "Add a truncated body test.";
+        let history = vec![json!({"role":"user", "content":root})];
+        assert_eq!(
+            blocked_test_cases(&root, &partial, steps, dir, true).unwrap(),
+            [key]
+        );
+        assert!(blocked_test_cases(&root, &partial, "", dir, true).is_err());
+        for row in [
+            "`missing_test`; truncated body: none",
+            "No tests; truncated body: none",
+            "`invalid_header`; : none",
+            "`invalid_header`; truncated body: none passed",
+            "`invalid_header`; truncated body: none.",
+            "`invalid_header`; no subcase remains",
+            "`invalid_header`; prose says 'truncated body: none'",
+        ] {
+            assert!(
+                blocked_test_cases(&root, &map(row), steps, dir, true).is_err(),
+                "{row}"
+            );
+        }
+        let unknown = partial.replace(key, "records / undeclared");
+        assert!(blocked_test_cases(&root, &unknown, steps, dir, true).is_err());
+        assert!(coverage(&contract, &history, dir, &unknown, Some(0)).is_none());
+        let exact = map("`invalid_header`");
+        let combined =
+            map("`invalid_header`, `invalid_body`; truncated body: none; overlong body: none");
+        assert_eq!(
+            blocked_test_cases(&root, &combined, steps, dir, true).unwrap(),
+            [key]
+        );
+        assert!(coverage(&contract, &history, dir, &partial, Some(0))
+            .unwrap()
+            .contains(key));
+        let mut resumed = history;
+        resumed.extend([
+            json!({"role":"assistant","tool_calls":[{"id":"report","function":{"name":"done","arguments":json!({"summary":partial}).to_string()}}]}),
+            json!({"role":"tool","tool_call_id":"report","content":"OK: blocked","blocked_report":{"remaining_test_cases":[key],"summary":partial,"next_steps":steps}}),
+        ]);
+        for row in [
+            &exact,
+            &partial,
+            &map("`tests::invalid_header()`"),
+            &map("`missing_test`; truncated body: none"),
+        ] {
+            assert!(coverage(&contract, &resumed, dir, row, Some(0))
+                .unwrap()
+                .contains(key));
+        }
+        assert!(coverage(&contract, &resumed, dir, &map("`invalid_body`"), Some(0)).is_none());
+        resumed.extend(edit(
+            "unrelated",
+            "src/parser.rs",
+            "OK: wrote 'src/parser.rs'",
+        ));
+        assert!(coverage(&contract, &resumed, dir, &exact, Some(0)).is_some());
+        resumed.extend(edit(
+            "changed",
+            TESTS,
+            "OK: wrote 'tests/coupled_status.rs'",
+        ));
+        assert!(coverage(&contract, &resumed, dir, &exact, Some(0)).is_none());
     }
 
     #[test]

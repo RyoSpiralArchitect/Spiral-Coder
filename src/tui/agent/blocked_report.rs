@@ -88,15 +88,16 @@ pub(super) fn prepare(
             observation,
         )?;
         let obligations = task_obligations::project(messages, test_cmd);
-        let remaining_test_cases = if obligations.task_requirements.declared
-            && obligations.task_requirements.pending.is_empty()
-            && obligations.pending_exact_checks.is_empty()
-            && obligations.pending_recovery.is_empty()
-        {
+        let remaining_test_cases = if obligations.task_requirements.declared {
+            let require_case = obligations.task_requirements.pending.is_empty()
+                && obligations.pending_exact_checks.is_empty()
+                && obligations.pending_recovery.is_empty();
             requirement_proof::blocked_test_cases(
                 crate::task_origin::root_user_text(messages),
                 summary,
                 next_steps,
+                tool_root,
+                require_case,
             )?
         } else {
             Vec::new()
@@ -482,6 +483,90 @@ mod tests {
         .unwrap()
         .expect("undeclared work cannot be proven discharged");
         assert!(report.render().contains("acceptance 2"));
+    }
+
+    #[test]
+    fn partial_test_case_survives_a_pending_check_and_legacy_handoff() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = "test_parser.py";
+        std::fs::write(
+            dir.path().join(path),
+            "def test_header(): pass\ndef test_body(): pass",
+        )
+        .unwrap();
+        let contract = json!({"version":1, "requirements":[{
+            "id":"records","description":"Cover empty input, absent input and invalid encoding.",
+            "artifacts":[{"kind":"test","path":path}],"checks":[{"command":"pytest", "baseline_failure":false}]
+        }]});
+        let root =
+            format!("Run exactly: pytest\n<task_requirements>\n{contract}\n</task_requirements>");
+        let key = "records / invalid encoding";
+        let summary = format!("Test coverage:\n- {key}: `test_header`; truncated body: none");
+        let plan = PlanBlock {
+            goal: "Test the parser".into(),
+            steps: vec!["Add tests".into(), "Run pytest".into()],
+            acceptance_criteria: vec!["Parser cases are covered".into()],
+            risks: "none".into(),
+            assumptions: "none".into(),
+        };
+        let call = ToolCallData {
+            id: "report".into(), name: "done".into(), thought_signature: None,
+            arguments: json!({"summary":summary,"completed_acceptance":[],"remaining_acceptance":["acceptance 1"],"acceptance_evidence":[],"next_steps":"Add the truncated body test."}).to_string(),
+        };
+        let mut messages = vec![crate::task_origin::user_message(
+            &root,
+            crate::task_origin::MessageOrigin::User,
+        )];
+        messages.extend([
+            json!({"role":"assistant","tool_calls":[{"id":"edit","function":{"name":"write_file","arguments":json!({"path":path}).to_string()}}]}),
+            json!({"role":"tool","tool_call_id":"edit","content":"OK: wrote 'test_parser.py'"}),
+        ]);
+        let tool_root = dir.path().to_str();
+        let report = prepare(
+            std::slice::from_ref(&call),
+            Some(&plan),
+            &messages,
+            None,
+            tool_root,
+            &ObservationEvidence::default(),
+        )
+        .unwrap()
+        .unwrap();
+        assert_eq!(report.pending_exact_checks, ["pytest"]);
+        assert_eq!(report.remaining_test_cases, [key]);
+        let mut handoff = json!(report);
+        for legacy in [false, true] {
+            if legacy {
+                handoff
+                    .as_object_mut()
+                    .unwrap()
+                    .remove("remaining_test_cases");
+            }
+            let mut resumed = messages.clone();
+            resumed.extend([
+                json!({"role":"assistant","tool_calls":[call.to_json()]}),
+                json!({"role":"tool","tool_call_id":"report","content":"OK: blocked","blocked_report":handoff}),
+                json!({"role":"assistant","tool_calls":[{"id":"check","function":{"name":"exec","arguments":"{\"command\":\"pytest\"}"}}]}),
+                json!({"role":"tool","tool_call_id":"check","content":"OK (exit_code: 0)\n2 passed"}),
+            ]);
+            assert!(task_obligations::project(&resumed, None)
+                .pending_exact_checks
+                .is_empty());
+            for claim in [
+                "All tests pass.".to_owned(),
+                format!("Test coverage:\n- {key}: `test_header`"),
+            ] {
+                assert!(
+                    requirement_proof::test_coverage(&resumed, tool_root, &claim, Some(0))
+                        .unwrap()
+                        .contains(key)
+                );
+            }
+            let covered = format!("Test coverage:\n- {key}: `test_body`");
+            assert!(
+                requirement_proof::test_coverage(&resumed, tool_root, &covered, Some(0)).is_none()
+            );
+        }
     }
 
     #[test]

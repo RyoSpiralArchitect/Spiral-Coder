@@ -746,6 +746,19 @@ This is the LAST model call for this run.\n\
                 Err(error) => {
                     let hint = format!("[Blocked report] {error}. Preserve every remaining criterion; cite native evidence for any claimed completed item.");
                     messages.push(json!({"role":"tool", "tool_call_id":call.id, "content":format!("GOVERNOR BLOCKED\n{hint}")}));
+                    if let Some(cursor) = request_cursor.filter(|_| {
+                        crate::work_budget::current().is_some_and(|c| c.budget.is_report_closeout())
+                    }) {
+                        // Bind this validator result to the current wire delivery. A
+                        // saved transcript can contain repeated provider tool IDs.
+                        let feedback: String = hint.chars().take(2400).collect();
+                        emit_telemetry_event(
+                            &tx,
+                            "report_closeout_refused",
+                            json!({"request_cursor":cursor,"feedback":feedback}),
+                        )
+                        .await;
+                    }
                     pending_system_hint = Some(hint);
                 }
             }

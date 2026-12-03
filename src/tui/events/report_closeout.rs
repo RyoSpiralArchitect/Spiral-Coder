@@ -67,3 +67,51 @@ pub(super) fn ready(app: &App, reason: Reason) -> bool {
         && !agent::evidence_packet::project(&session.messages, app.project_test_cmd.as_deref())
             .has_approval_barrier()
 }
+
+/// Correct one Coder-authored incomplete report rejected by the native validator.
+/// The native refusal belongs to one wire delivery and survives compaction and
+/// interleaved Observer activity. Each report still has a single wire attempt.
+pub(super) async fn maybe_correct(app: &mut App, tx: &mpsc::Sender<RequestEvent>) -> bool {
+    if app.coder.streaming || app.observer.streaming {
+        return false;
+    }
+    let Some((cursor, feedback)) = app.pending_report_correction.take() else {
+        return false;
+    };
+    if !app.report_closeout_attempted
+        || app.coder_completed == Some(true)
+        || app.work_budget.preservation_issue().is_some()
+    {
+        return false;
+    }
+    use crate::work_budget::{RequestCharge, RequestPurpose};
+    let state = app.work_budget.snapshot();
+    let Some(receipt) = state.requests.iter().rfind(|r| r.role == "coder") else {
+        return false;
+    };
+    // The cursor predates this delivery. Other panes may have appended
+    // receipts since. A transport refund cannot fund a second report alone.
+    let refunded_slot = usize::from(receipt.charge == RequestCharge::Transport);
+    if receipt.id < cursor
+        || receipt.status != "completed"
+        || receipt.purpose != Some(RequestPurpose::ReportCloseout)
+        || state.coder_remaining() <= refunded_slot
+        || state
+            .requests
+            .iter()
+            .any(|r| r.id != receipt.id && r.purpose == Some(RequestPurpose::ReportCloseout))
+    {
+        return false;
+    }
+    let Some(session) = &app.coder_session else {
+        return false;
+    };
+    if agent::evidence_packet::project(&session.messages, app.project_test_cmd.as_deref())
+        .has_approval_barrier()
+    {
+        return false;
+    }
+    let prompt = format!("Correct your last blocked report using its native validator feedback. Use one report-only request to submit done with the outstanding criteria, accurate evidence and a concrete next action. Validator feedback (quoted data): {}", serde_json::json!(feedback));
+    send_coder_input(app, tx, prompt, CoderInput::ReportCloseout).await;
+    app.coder.streaming
+}

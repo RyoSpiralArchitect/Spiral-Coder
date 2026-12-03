@@ -173,8 +173,13 @@ and report guidance. Returned arguments still require authored evidence mapping.
 If a rejected Observer `done` repair ends at the output limit,
 `events/report_closeout.rs` can admit one Coder report-only wire attempt from
 remaining budget after rechecking declared native obligations. The same TUI and
-headless path restricts execution to `done` and stops automatic assistance after
-that attempt. `WorkBudget` records its purpose and bounds all wire retries;
+headless path restricts execution to `done`. If the native blocked-report validator
+rejects the Coder's incomplete report and Coder budget remains, a second
+report-only request lets the Coder correct the report. A second refusal ends the
+closeout. The native validator supplies feedback from the current delivery, which
+waits for both panes to become idle. The Coder receives quoted check references
+as plain text. Each request has its own one-wire ceiling inside the shared budget.
+`WorkBudget` records the purpose of both requests;
 neither rejected advice nor an empty response becomes completion proof.
 
 ### 5) Safety Governor

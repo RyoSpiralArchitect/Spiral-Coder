@@ -39,3 +39,18 @@ P repaired the finalized-ledger duplicate request ID and the interrupted-fixture
 Q ran those two commands first, added a finalized row-to-ledger task ID check, then ran all six commands successfully on its final revision. During closeout the Observer emitted an invalid envelope and its single repair was rejected. The Coder's blocked report omitted the required test coverage entry. Q ended as `report_incomplete` with 13 task requests unused. Both terminals still accepted duplicate request IDs in active and interrupted pending ledgers. An isolated operator reference rejected both and preserved cross-ledger ID reuse.
 
 On a 601-message prefix of P, the new handoff identified five pending checks, three available verification calls and one report call. Q completed its checks before the advisory window opened. Each episode restored the archived parent ledger through the experimental continuation adapter and used the original task prompt. [P and Q measurements](P-Q-results.json)
+
+## Continuations from Q and R
+
+R restored Q on main after PR #116. S restored R with the bounded blocked-report correction. Each restored the parent's candidate tree, session and request ledger, used the original prompt and received its own 32 task requests with eight reserved for the Observer and up to four framing repairs. The operator supplied no source edits or model hints. The third column counts commands the pair reran successfully after its final edit in that episode.
+
+| Episode | Task + framing | Fresh native | Current including inherited | Independent rebuild | Focused CLI controls | Frozen oracle | Termination |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| R | 32 + 4 | 6/6 | 6/6 | 6/6 | 3/5 | 21/24 | `budget_exhausted` |
+| S | 32 + 4 | 6/6 | 6/6 | 6/6 | 3/5 | 21/24 | `budget_exhausted` |
+
+Both candidates rejected duplicates within a finalized ledger, preserved valid ID reuse across finalized ledgers, and returned the expected unknown fixture. Both still accepted duplicates within active and interrupted pending ledgers. R added an unused set of request IDs. S added checks on the number and ordering of iteration rows. The three remaining failures in the original oracle covered budget overflow, conflicting completion state and incorrect counts.
+
+R submitted ten refused `done` calls. Six drew the validator's missing-test-coverage feedback. S submitted seven, all with that feedback. Some reports already named the finalized-ledger test under “duplicate request IDs.” Preserving that evidence while naming the two untested ledger states would give the next Coder a more precise next edit. Each pair spent 24 Coder and eight Observer task requests plus four Coder framing repairs. All report attempts came on ordinary requests, so the bounded report-only correction received zero live invocations in S.
+
+A separate model-free replay sent Q's saved Coder response through the native validator on S's product revision. Repeating the original report consumed one correction and ended at `report_incomplete`. Adding the missing coverage entry to the operator-supplied response produced an accepted `blocked` report. Neither replay completed the task or received a third report request. [Per-episode measurements and receipt hashes](R-S-results.json)
