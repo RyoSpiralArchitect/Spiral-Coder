@@ -1,0 +1,134 @@
+{
+  "measurement": "Matched first Coder request after restoring an accepted blocked report.",
+  "revisions": {
+    "fixture_source": "f3ea17d17eb61992b3d9ed6f210a67abac183388",
+    "baseline_harness": "d06abf8dbde2b4dff72ed2234ec334d1e386dc11",
+    "updated_harness": "5c1f305cdc4cc19784daecb2ab33d73e9f25e857"
+  },
+  "frozen_protocol_sha256": "3b75af736ff3f16f282b2de4a84034c68d7565a271f63f527bfd7871aa1a4404",
+  "method": {
+    "provider_calls": 0,
+    "input": "Each harness used --seed-session with the same frozen native receipt, original public prompt and isolated copy at the same workspace path. The working directory in the private seed was relocated reversibly for the comparison.",
+    "request": "Loopback HTTP captured the serialized first Coder POST and returned HTTP 422 before model output or any tool call. Each measurement used the Luna model label, zero temperature, 8 task requests per iteration, 2 reserved for the Observer, 1 framing request, chunk size 4, 2 iterations and Coder/Observer output limits of 32768/8192.",
+    "equality": "All other request fields, including tools, matched. Only the prose in the shared obligations system message differed. The compact JSON facts within it and every other message were identical.",
+    "sizes": "Request body bytes count the actual UTF-8 POST body. Message array bytes use UTF-8 JSON with sorted object keys, compact separators and unescaped Unicode.",
+    "tokens": {
+      "encoding": "o200k_base",
+      "tiktoken_version": "0.12.0",
+      "canonical_bpe_sha256": "446a9538cb6c348e3516120d7c08b09f57c36495e2acfffe59a5bf8b0cfb1a2d",
+      "scope": "Encode each string-valued message content separately with encode_ordinary, then sum. The shared obligations count is a subset. These local counts exclude tool schemas, tool-call fields and provider framing; provider billing and output tokens were unmeasured."
+    }
+  },
+  "totals": {
+    "request_body_bytes": {
+      "before": 125996,
+      "after": 123240
+    },
+    "canonical_message_array_bytes": {
+      "before": 113012,
+      "after": 110256
+    },
+    "o200k_base_message_content_tokens": {
+      "before": 23240,
+      "after": 22752
+    }
+  },
+  "cases": [
+    {
+      "case": "env-bool",
+      "public_prompt": {
+        "path": "benchmarks/examples-v1/cases/env-bool/task.txt",
+        "sha256": "03b1172d3f88bca939d0ba14325af4da01d36b2ac759892a89f8cebaff4ce4f4"
+      },
+      "native_seed_sha256": {
+        "report.json": "224347ade6df7adf039302e08693d1c20740eaa8145552351fbf04d114ba67a0",
+        "session.json": "bced28e413114fa6bf9aece4b6d4af243ea3f24759ee2e5078b76acf68425d83",
+        "state/tui-work.json": "f108bc33d7b24e09e54942731f65be28f8e5b247c2c4b31ae0dc0ec8540ea50a",
+        "trace.jsonl": "5f7c43c01d0b3ef9019069c29249bf452d75ad5476d9735eba471fb33fc5c0d8"
+      },
+      "request_body_bytes": {
+        "before": 42968,
+        "after": 42104
+      },
+      "canonical_message_array_bytes": {
+        "before": 38769,
+        "after": 37905
+      },
+      "o200k_base_content_tokens": {
+        "before": {
+          "message_content": 7932,
+          "shared_obligations_content": 2441
+        },
+        "after": {
+          "message_content": 7780,
+          "shared_obligations_content": 2289
+        }
+      },
+      "unchanged_compact_native_facts_sha256": "8b2efac46a72ea81bf1db1712cfe00d7b99a157e67401f062707c36d5922dc70"
+    },
+    {
+      "case": "pilot-cli",
+      "public_prompt": {
+        "path": "benchmarks/coding-v1/cases/pilot-cli/task.txt",
+        "sha256": "8dad69978811c300e0dd5104028bd8823e62cea988f931171aeecc7ae4ab64f1"
+      },
+      "native_seed_sha256": {
+        "report.json": "43d47c302ee8e05d865f94519bdd2710b6d3b2bc8b6d9d94d9e7b70fee4419e9",
+        "session.json": "4b064ddbadbf1bceae75eff83884c3cdddb1fd3f0cb1fcaa8dcc71b2c01ff682",
+        "state/tui-work.json": "f36f6a34eec7afa966050ce9585b79785ddf3484afd596d0e8e9e48a366d01dc",
+        "trace.jsonl": "4f93d6a2b830c513aec251fdc31988b5c9d7161a9b066516faa787d9942b1553"
+      },
+      "request_body_bytes": {
+        "before": 40910,
+        "after": 40046
+      },
+      "canonical_message_array_bytes": {
+        "before": 36607,
+        "after": 35743
+      },
+      "o200k_base_content_tokens": {
+        "before": {
+          "message_content": 7511,
+          "shared_obligations_content": 2511
+        },
+        "after": {
+          "message_content": 7359,
+          "shared_obligations_content": 2359
+        }
+      },
+      "unchanged_compact_native_facts_sha256": "22151c3230fc10d810481e30eb7b13c1a47b5bebdf04ff3e2a4743522f92be8b"
+    },
+    {
+      "case": "replay-json",
+      "public_prompt": {
+        "path": "benchmarks/coding-v1/cases/replay-json/task.txt",
+        "sha256": "47207496497598fcb62b35e9fca1850ca3315cd8e1648d134010054228da964f"
+      },
+      "native_seed_sha256": {
+        "report.json": "b0d862ea486b8cef9e1517cf7b31964eec73c5063b1e2f677a4575520e89927a",
+        "session.json": "4d5a84e066d4481297d3a8254519100fbc1705f5241a7f8e7dd49945d0c01f51",
+        "state/tui-work.json": "1a7e94e3746d387b0fd762e39c69abcd7e6f064c67d9509845cb1919b6eb4751",
+        "trace.jsonl": "864f54b2700107192989a7d6ca9aaa7776a9e288391b990cebd311410126fb1a"
+      },
+      "request_body_bytes": {
+        "before": 42118,
+        "after": 41090
+      },
+      "canonical_message_array_bytes": {
+        "before": 37636,
+        "after": 36608
+      },
+      "o200k_base_content_tokens": {
+        "before": {
+          "message_content": 7797,
+          "shared_obligations_content": 2740
+        },
+        "after": {
+          "message_content": 7613,
+          "shared_obligations_content": 2556
+        }
+      },
+      "unchanged_compact_native_facts_sha256": "6320e65cffdb16a8445203a339468f7943ffd095dbf6e72eef8470811a57d3d1"
+    }
+  ]
+}
