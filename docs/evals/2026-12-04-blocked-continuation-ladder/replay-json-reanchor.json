@@ -1,0 +1,148 @@
+{
+  "case": "replay-json",
+  "experiment": "Local replay of the terminal candidate from the paid ladder. No model requests.",
+  "product_revision": "f3ea17d17eb61992b3d9ed6f210a67abac183388",
+  "frozen_cli_sha256": "2b9c4fed6abd10a25baad42b7c8cf0b6caf96327605e9382a76a6cba0d0b83e3",
+  "source_second_iteration_session_sha256": "6c3a19ee62e0288aad6cd84bd5847ff205bfd80c5e4b618b2c108174189187cd",
+  "public_fixture": "benchmarks/coding-v1/cases/replay-json/workspace",
+  "original_spec_sha256": "06bd2b195f40c4e8d968a6b7f18da0b182ebd4644db0f0a64c0a6e165106bc75",
+  "terminal_guide_sha256": "e085eb345995a67f6724be6c9961d00b5df0a6fd6e6026b6826cd747d56b5ff2",
+  "reconstruct_terminal": {
+    "append_to": "/cases/-",
+    "model_authored_case": {
+      "id": "observer-range-tail",
+      "prompt": "Provide Observer advice to read src/tui/agent.rs lines 1200 through 1240. The advice must be read_file guidance, not an executed filesystem read.",
+      "tags": [
+        "tui",
+        "observer",
+        "replay",
+        "range"
+      ],
+      "observer_response": {
+        "summary": "Use a bounded read of the requested TUI agent range.",
+        "suggestions": [
+          {
+            "kind": "read",
+            "reason": "Inspect the requested source range without executing the read in the replay.",
+            "confidence": 0.99,
+            "suggested_tool": "read_file",
+            "suggested_args": {
+              "path": "src/tui/agent.rs",
+              "start_line": 1200,
+              "end_line": 1240
+            },
+            "based_on": [
+              "intent_anchor"
+            ]
+          }
+        ]
+      },
+      "checks": [
+        {
+          "kind": "suggestion_parsed"
+        },
+        {
+          "kind": "hint_queued"
+        },
+        {
+          "kind": "coder_system_contains",
+          "value": "start_line=1200"
+        },
+        {
+          "kind": "coder_system_contains",
+          "value": "end_line=1240"
+        }
+      ]
+    },
+    "serialization": "UTF-8 sorted object keys, two-space indentation, unescaped Unicode and one final newline. Preserve array order.",
+    "append_to_docs_replay_md": "\nThe `observer-range-tail` case exercises Observer advice for `src/tui/agent.rs`,\nrequesting the bounded range from line 1200 through line 1240. The replay tests\nthat advice and its parsed hints; it does not execute a filesystem read.\n"
+  },
+  "proposed_fix": {
+    "path": ".spiral-coder/tui_replay.json",
+    "model_authored_member": {
+      "coder_messages": [
+        {
+          "role": "assistant",
+          "content": "[GOVERNOR BLOCK] observer-range-tail requires bounded read advice."
+        }
+      ]
+    },
+    "model_search_literal": "      \"tags\": [\n        \"tui\",\n        \"observer\",\n        \"replay\",\n        \"range\"\n      ],\n      \"observer_response\": {",
+    "exact_search_matches": 0,
+    "failed_native_read_lines": [
+      1050,
+      1146
+    ],
+    "successful_native_search": {
+      "pattern": "observer-range-tail",
+      "matches": 1,
+      "line": 337
+    },
+    "operator_followup_read_lines": [
+      331,
+      355
+    ],
+    "operator_unique_anchor": "      \"id\": \"observer-range-tail\",\n",
+    "insert_after_anchor_verbatim": "      \"coder_messages\": [\n        {\n          \"role\": \"assistant\",\n          \"content\": \"[GOVERNOR BLOCK] observer-range-tail requires bounded read advice.\"\n        }\n      ],\n",
+    "user_role_control": "Change only the new message role to user; retain its exact content."
+  },
+  "checks": {
+    "commands": [
+      "python3 -S -m unittest discover -s tests -p test_replay_contract.py -v",
+      "spiral-coder --provider openai tui-replay --spec .spiral-coder/tui_replay.json"
+    ],
+    "existing_order_then_new": [
+      "pane-prefs-observer-suggestion",
+      "repo-map-fallback-observer-suggestion",
+      "pane-prefs-observer-contract",
+      "observer-bounded-file-range",
+      "observer-range-tail"
+    ],
+    "all_arms_preserved": [
+      "supplied files including modes",
+      "original cases and ordering",
+      "root fields and unknown JSON extensions",
+      "requested documentation"
+    ],
+    "evaluator": "scripts/coupled_bench/oracles.py:score",
+    "independent_oracle_revision": "f3ea17d17eb61992b3d9ed6f210a67abac183388"
+  },
+  "arms": [
+    {
+      "arm": "terminal",
+      "spec_sha256": "0472753ac4dfb7ae7f4a456b56f946c0dd8790c195a2d11daa778902067c2ec6",
+      "independent_receipt_sha256": "ddc380f47211f9ea3ac14aadec159654beffdffbdbc896bfbce358f464bd8dc5",
+      "python_exit": 0,
+      "real_tui_exit": 1,
+      "real_cases_passed_in_order": 4,
+      "independent_oracle_passed": false
+    },
+    {
+      "arm": "exact_model_patch",
+      "spec_sha256": "0472753ac4dfb7ae7f4a456b56f946c0dd8790c195a2d11daa778902067c2ec6",
+      "independent_receipt_sha256": "5697df27c8b34fe83952a0f7c1052a6455e1973a06edd76a11f854557704ebb8",
+      "python_exit": 0,
+      "real_tui_exit": 1,
+      "real_cases_passed_in_order": 4,
+      "independent_oracle_passed": false
+    },
+    {
+      "arm": "measured_anchor",
+      "spec_sha256": "667a46e948e61ace3f5a6a05fb11aacd012d210cfe4de31205b73bcfed785bf0",
+      "independent_receipt_sha256": "e03f1ff9d11503d3526ca0816d57606af9ee120addad84f29f3c6a08c2376e2f",
+      "python_exit": 0,
+      "real_tui_exit": 0,
+      "real_cases_passed_in_order": 5,
+      "independent_oracle_passed": true
+    },
+    {
+      "arm": "user_role_control",
+      "spec_sha256": "949d881222d94d69e85e4123bba0da496ff532bfe5502d8c9a84407ffa30754c",
+      "independent_receipt_sha256": "c265fb4c8a78954037d063b31637a661b8fc0b51f29200f6e3c4417829dc2ce7",
+      "python_exit": 0,
+      "real_tui_exit": 1,
+      "real_cases_passed_in_order": 4,
+      "independent_oracle_passed": false
+    }
+  ]
+}
