@@ -1,0 +1,94 @@
+{
+  "case": "pilot-cli",
+  "kind": "separate single live suffix from the saved first-round blocked receipt",
+  "product_revision": "cc551e2d03472d7294ea094074d737b5e103c406",
+  "parent_product_revision": "6464c801d5c43e86f5db92e5b36d9bc88b6c506a",
+  "pair": [
+    "gpt-5.6-luna",
+    "gpt-5.6-luna"
+  ],
+  "prompt_sha256": "8dad69978811c300e0dd5104028bd8823e62cea988f931171aeecc7ae4ab64f1",
+  "parent": {
+    "report_sha256": "1d5a5bbaea8480baf88dd1c9e063082d327e4aaea3ca68327b5e7aca4564596d",
+    "session_sha256": "2482943ec84f7b08916f51e2c93ff271746751407de6f49f2655665b5d819d45",
+    "ledger_sha256": "88bcbf57efc8f2072eec661465aa1eae0b79e0c88d7b28dbc104eef7c94a227f",
+    "native_transition": "continued_after_confirmed_patch_read",
+    "externally_replayed_first_round": true,
+    "same_tool_root_contents_and_reversible_path_relocation": true,
+    "loopback_control_paid_calls": 0
+  },
+  "suffix": {
+    "iteration": 2,
+    "limits": {
+      "task": 8,
+      "observer_reserved": 2,
+      "transport": 1
+    },
+    "charges": {
+      "transport": 1,
+      "task": 8
+    },
+    "wire": 9,
+    "external_wall_s": 48.008,
+    "native_wall_ms": 47964,
+    "actual_tokens": {
+      "input": 130036,
+      "output": 3208,
+      "requests_measured": 9
+    },
+    "roles": {
+      "coder": {
+        "wire": 7,
+        "actual_input": 112020,
+        "actual_output": 1963,
+        "request_duration_ms": 31000
+      },
+      "observer": {
+        "wire": 2,
+        "actual_input": 18016,
+        "actual_output": 1245,
+        "request_duration_ms": 15241
+      }
+    },
+    "changed_files": [
+      "scripts/run_coupled_pilot.py",
+      "docs/pilot.md"
+    ],
+    "source_patch_same_as_parent_held_args": true,
+    "native_post_edit_check_count": 0,
+    "reported_after": "NOT VERIFIED",
+    "accepted_done": false,
+    "termination": "blocked",
+    "stop_reason": "iteration_limit",
+    "strict_qualified": false
+  },
+  "independent": {
+    "command": "python3 -S -m unittest discover -s tests -p test_coupled_pilot.py -v",
+    "exit_code": 0,
+    "original_tests_passed": 7,
+    "original_tests_total": 7,
+    "checks": {
+      "supplied_files_preserved": true,
+      "candidate_artifacts_present": true,
+      "independent_check_0": true,
+      "original_test_count": true,
+      "requested_documentation": true
+    },
+    "all_passed": true
+  },
+  "accounting": {
+    "original_three_case_wire": 39,
+    "additional_wire": 9,
+    "combined_wire": 48,
+    "original_pilot_plus_suffix_wire": 18,
+    "combined_actual_input_tokens": 610826,
+    "combined_actual_output_tokens": 16029
+  },
+  "evidence_sha256": {
+    "boundary_injector": "a20f7fa435e9aa2cefee84c3599f1c2e18fd007582223836a472e8e12bb715a4",
+    "suffix_native_report": "5cf5472f6a1c2a9d3913542d13f86ddc02b3be5d4c09a8c9a1685962ad5a55d3",
+    "suffix_ledger": "058d0485cfd02c5aa480b72742370c3552af6336d04174a2f1c50e9be9b40259",
+    "independent_oracle": "ec9ad3bdf567076fa947f731f6eeb5207409fa9444dc834aa0562e8401cfa981",
+    "sealed_manifest": "835ee8384e60fd888b2352c623b03cbddb0b0ce22c8472f13dfa2f7622bc33f7"
+  }
+}
