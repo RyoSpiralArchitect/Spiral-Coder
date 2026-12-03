@@ -117,8 +117,10 @@ pub(super) async fn send_coder_input_with_window(
     observer_request::prepare_coder_continuation(app, &intent_anchor);
     let observer_soft_hint = app.pending_observer_hint.take();
     let observer_advice = app.pending_observer_advice.take();
-    let dispatch = if input == CoderInput::RuntimeContinuation
-        && intent_anchor.last_update_no_op
+    let dispatch = if matches!(
+        input,
+        CoderInput::RuntimeContinuation | CoderInput::HumanSteering
+    ) && intent_anchor.last_update_no_op
         && app
             .coder_session
             .as_ref()
@@ -351,6 +353,7 @@ pub(super) async fn send_coder_input_with_window(
     app.coder_completed = None;
     app.active_observer_advice = observer_advice;
     app.active_observer_first_tool = None;
+    app.active_observer_selected_id = None;
     app.active_observer_start = app
         .coder_session
         .as_ref()
