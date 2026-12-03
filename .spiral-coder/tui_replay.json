@@ -2052,6 +2052,92 @@
           "value": "identical search and replacement"
         }
       ]
+    },
+    {
+      "id": "observer-hands-off-pending-check-at-report-reserve",
+      "prompt": "Repair the CLI and run both checks.\n<task_requirements>\n{\"version\":1,\"requirements\":[{\"id\":\"cli\",\"description\":\"Update the CLI and verify it.\",\"artifacts\":[{\"path\":\"src/main.rs\",\"kind\":\"source\"}],\"checks\":[{\"command\":\"cargo test --locked --bin spiral-coder -q\"},{\"command\":\"python3 -S -m unittest -v scripts.status_paths\"}]}]}\n</task_requirements>",
+      "tags": [
+        "observer",
+        "budget",
+        "verification"
+      ],
+      "selector": "last-fail",
+      "reason_hint": "incomplete_task",
+      "work_budget": {
+        "request_limit": 4,
+        "observer_reserved_requests": 1
+      },
+      "session_messages": [
+        {
+          "role": "user",
+          "content": "Repair the CLI and run both checks.\n<task_requirements>\n{\"version\":1,\"requirements\":[{\"id\":\"cli\",\"description\":\"Update the CLI and verify it.\",\"artifacts\":[{\"path\":\"src/main.rs\",\"kind\":\"source\"}],\"checks\":[{\"command\":\"cargo test --locked --bin spiral-coder -q\"},{\"command\":\"python3 -S -m unittest -v scripts.status_paths\"}]}]}\n</task_requirements>"
+        },
+        {
+          "role": "assistant",
+          "tool_calls": [
+            {
+              "id": "edited",
+              "function": {
+                "name": "patch_file",
+                "arguments": "{\"path\":\"src/main.rs\",\"search\":\"before\",\"replace\":\"after\"}"
+              }
+            }
+          ]
+        },
+        {
+          "role": "tool",
+          "tool_call_id": "edited",
+          "content": "OK: patched 'src/main.rs'"
+        }
+      ],
+      "coder_messages": [
+        {
+          "role": "user",
+          "content": "Repair the CLI and run both checks."
+        },
+        {
+          "role": "assistant",
+          "content": "[agent] iteration cap (8 requests) reached after editing the CLI."
+        }
+      ],
+      "observer_response": {
+        "summary": "Inspect the CLI",
+        "suggestions": [
+          {
+            "kind": "read",
+            "reason": "Inspect the edited source.",
+            "confidence": 0.92,
+            "suggested_tool": "read_file",
+            "suggested_args": {
+              "path": "src/main.rs"
+            }
+          }
+        ]
+      },
+      "checks": [
+        {
+          "kind": "observer_prompt_contains",
+          "value": "The current verification_handoff accounts"
+        },
+        {
+          "kind": "suggestion_parsed"
+        },
+        {
+          "kind": "hint_queued"
+        },
+        {
+          "kind": "coder_system_contains",
+          "value": "[Native verification handoff]"
+        },
+        {
+          "kind": "coder_system_contains",
+          "value": "2 pending exact checks, 2 Coder work slots"
+        },
+        {
+          "kind": "coder_system_contains",
+          "value": "cargo test --locked --bin spiral-coder -q"
+        }
+      ]
     }
   ]
 }

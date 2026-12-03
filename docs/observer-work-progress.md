@@ -112,3 +112,11 @@ checks ownership and lifetime, then gives the Coder a public control with two
 valid owners and a single invalid duplicate within one owner when the source
 supports local IDs. Shared or unresolved lifetimes call for different evidence.
 This readback is transient advice and carries no completion credit.
+
+When the pending exact checks and one authored report would use all remaining
+Coder turns or more, the Observer sees the first pending command, the available
+work slots and the shortfall. The same calculation accompanies admissible
+Observer advice to the Coder using the budget at delivery. Required diagnosis,
+outstanding artifact edits, baseline reproduction, approval and report repair
+take precedence. Both roles can identify a concrete semantic gap that needs
+work before verification. Only an executed check can supply its result.

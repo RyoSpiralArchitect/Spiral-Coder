@@ -14,6 +14,7 @@ mod source_edit;
 pub(crate) mod strategy;
 mod test_recipe;
 pub(crate) mod test_review;
+mod verification_handoff;
 pub(crate) mod work_route;
 
 #[cfg(test)]
@@ -99,6 +100,7 @@ pub(crate) fn validation_issue_with_capacity(
 }
 
 pub(crate) struct ResolvedAdvice {
+    pub hint: Option<String>,
     pub envelope: Option<suggestion::ObserverSuggestionEnvelope>,
     pub issue: Option<String>,
     pub reread_handoff: Option<RereadHandoff>,
@@ -229,7 +231,21 @@ pub(crate) fn resolve_advice(
             }
         }
     }
+    let hint = envelope
+        .as_ref()
+        .filter(|_| issue.is_none() && remaining != Some(0))
+        .and_then(events::build_observer_suggestion_soft_hint)
+        .map(|mut hint| {
+            if let Some(window) = work
+                .get()
+                .and_then(|o| verification_handoff::Window::project(o, remaining?))
+            {
+                hint.push_str(&window.coder_hint(tool_root));
+            }
+            hint
+        });
     ResolvedAdvice {
+        hint,
         envelope,
         issue,
         reread_handoff,
@@ -514,12 +530,14 @@ pub(crate) fn evaluate(mut request: Request) -> Response {
         &request.reason,
     );
     let ResolvedAdvice {
+        hint,
         envelope,
         issue,
         reread_handoff,
         test_recipe_retained,
     } = request.response.as_deref().map_or(
         ResolvedAdvice {
+            hint: None,
             envelope: None,
             issue: None,
             reread_handoff: None,
@@ -535,13 +553,6 @@ pub(crate) fn evaluate(mut request: Request) -> Response {
             )
         },
     );
-    let hint = if issue.is_none() && next_coder != Some(0) {
-        envelope
-            .as_ref()
-            .and_then(events::build_observer_suggestion_soft_hint)
-    } else {
-        None
-    };
     let response_contract = if issue.is_none() && next_coder != Some(0) {
         envelope
             .as_ref()

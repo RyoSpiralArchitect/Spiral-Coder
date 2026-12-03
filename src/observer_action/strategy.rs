@@ -18,6 +18,7 @@ pub(crate) fn project_budget(
     let fields = budget.as_object_mut()?;
     fields.remove("next_coder_turn");
     fields.remove("next_coder_requests");
+    fields.remove("verification_handoff");
     let shared = fields.get("remaining")?.as_u64()?;
     let coder = fields.get("coder_remaining")?.as_u64()?;
     let next = usize::try_from(coder.min(shared.saturating_sub(u64::from(before_send)))).ok()?;
@@ -28,6 +29,11 @@ pub(crate) fn project_budget(
             .map(|o| o.coder_turn(next))
             .or_else(|| (next == 0).then_some(CoderTurn::Exhausted))),
     );
+    if let Some(window) =
+        obligations.and_then(|o| super::verification_handoff::Window::project(o, next))
+    {
+        fields.insert("verification_handoff".into(), json!(window));
+    }
     Some(next)
 }
 
