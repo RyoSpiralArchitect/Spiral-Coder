@@ -348,6 +348,7 @@ pub(super) async fn send_coder_input_with_window(
     };
     app.coder_completed = None;
     app.active_observer_advice = observer_advice;
+    app.active_observer_decision = None;
     app.active_observer_first_tool = None;
     app.active_observer_selected_id = None;
     app.active_observer_start = app

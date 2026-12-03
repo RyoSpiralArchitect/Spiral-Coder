@@ -1,6 +1,6 @@
 //! Relate pending deliverables to retained read receipts and the known request floor.
 use crate::file_tools::read_range;
-use crate::tui::agent::evidence_packet::result_reaches_excerpt_limit;
+use crate::tui::agent::evidence_packet::{result_reaches_excerpt_limit, ExecutionPacket};
 use serde_json::{json, Value};
 
 fn sample(rows: &[Value], project: impl Fn(&Value) -> Option<Value>) -> Value {
@@ -53,9 +53,55 @@ pub(in crate::observer_action) fn current_read(packet: &Value, path: &str) -> Va
             };
             (extent, json!(lines.complete_lines))
         };
-        Some(json!({"call_id":id, "native_excerpt":extent, "complete_lines":complete_lines}))
+        let mut read =
+            json!({"call_id":id, "native_excerpt":extent, "complete_lines":complete_lines});
+        if let Some(coder) = a["read_excerpt"].get("coder_complete_lines") {
+            read["coder_complete_lines"] = coder.clone();
+        }
+        Some(read)
     });
     receipt.unwrap_or_else(|| json!("no_confirmed_current_read"))
+}
+
+/// Choose one clipped, current read of an outstanding artifact. Freeform tasks
+/// without named targets use the most recent eligible result in the session.
+pub(crate) fn attach_read_window(packet: &mut Value, evidence: &ExecutionPacket) {
+    let root = packet["tool_root"].as_str();
+    let obligations = &packet["task_obligations"];
+    let requirements = &obligations["task_requirements"];
+    let targets = if requirements["declared"] == true {
+        requirements["pending_artifact_paths"].as_array()
+    } else {
+        obligations["artifact_scope"]["target_files"].as_array()
+    };
+    let window = evidence
+        .actions
+        .iter()
+        .filter_map(|action| {
+            let excerpt = action.read_excerpt.as_ref()?;
+            let quote = excerpt.continuation.as_ref()?;
+            let path = crate::task_scope::relative_path(action.arguments["path"].as_str()?, root)?;
+            if targets.is_some_and(|paths| {
+                !paths
+                    .iter()
+                    .filter_map(Value::as_str)
+                    .any(|p| crate::task_scope::relative_path(p, root).as_ref() == Some(&path))
+            }) {
+                return None;
+            }
+            Some((
+                action.result_step?,
+                action.call_id.as_str(),
+                path,
+                excerpt,
+                quote,
+            ))
+        })
+        .max_by_key(|(step, ..)| *step);
+    if let Some((_, call_id, path, coverage, quote)) = window {
+        packet["execution_evidence"]["retained_source_window"] =
+            json!({"call_id":call_id, "path":path, "coverage":coverage, "quote":quote});
+    }
 }
 
 fn project(packet: &Value, focused: bool) -> Value {
@@ -72,9 +118,12 @@ fn project(packet: &Value, focused: bool) -> Value {
     let slots = packet["work_budget"]["next_coder_requests"].as_u64();
     let floor = o["minimum_delivery"]["minimum_coder_requests"].as_u64();
     let mut outlook = json!({
-        "pending_exact_check_count":pending, "coder_requests_left":slots,
+        "pending_exact_check_count":pending, "coder_requests_left":slots, "minimum_coder_requests":floor,
         "minimum_request_shortfall":floor.zip(slots).map(|(needed, available)| needed.saturating_sub(available)),
     });
+    if let Some(window) = packet["execution_evidence"].get("retained_source_window") {
+        outlook["retained_source_window"] = window.clone();
+    }
     if focused {
         if let Some(last) = packet["execution_evidence"]["actions"]
             .as_array()
@@ -125,13 +174,27 @@ fn project(packet: &Value, focused: bool) -> Value {
     outlook
 }
 
+fn render(packet: &Value, focused: bool) -> String {
+    let outlook = project(packet, focused);
+    let budget = match (outlook["coder_requests_left"].as_u64(), outlook["minimum_coder_requests"].as_u64()) {
+        (Some(slots), Some(floor)) => format!(" In the primary reason use {slots} remaining slots against a minimum of {floor}. State what fits now and which edit, check or report to carry if a probe costs a slot."),
+        _ => String::new(),
+    };
+    let source = if outlook["retained_source_window"].is_object() {
+        " Use the quoted continuation of the Coder's existing read before spending a request. Coverage alone cannot locate a defect in an unread tail."
+    } else {
+        ""
+    };
+    format!("[Task outlook]\n{outlook}\nGround the next action in a current observation. Name the uncertainty it resolves and the result that would change the following step.{source}{budget}\n")
+}
+
 pub(crate) fn task_outlook(packet: &Value) -> String {
-    format!("[Task outlook]\n{}\n", project(packet, false))
+    render(packet, false)
 }
 
 /// Focused test review omits the full route's artifact inventory.
 pub(crate) fn focused_task_outlook(packet: &Value) -> String {
-    format!("[Task outlook]\n{}\n", project(packet, true))
+    render(packet, true)
 }
 
 #[cfg(test)]
@@ -141,9 +204,12 @@ mod tests {
     use crate::tui::agent::{evidence_packet, task_obligations};
 
     fn packet(messages: &[Value]) -> Value {
-        json!({"task_obligations":task_obligations::project(messages,None),
-            "execution_evidence":evidence_packet::project(messages,None),
-            "work_budget":{"next_coder_requests":3}})
+        let evidence = evidence_packet::project(messages, None);
+        let mut packet = json!({"task_obligations":task_obligations::project(messages,None),
+            "execution_evidence":evidence,
+            "work_budget":{"next_coder_requests":3}});
+        attach_read_window(&mut packet, &evidence);
+        packet
     }
 
     #[test]
@@ -166,6 +232,8 @@ mod tests {
         let input = packet(&messages);
         let focused = project(&input, true);
         assert_eq!(focused["minimum_request_shortfall"], 2);
+        assert_eq!(focused["minimum_coder_requests"], 5);
+        assert!(focused_task_outlook(&input).contains("3 remaining slots against a minimum of 5"));
         assert_eq!(focused["pending_exact_check_count"], 1);
         let rows = &focused["pending_artifacts"]["items"];
         assert_eq!(rows[0]["current_read"]["call_id"], "long");
@@ -181,6 +249,25 @@ mod tests {
             json!({"call_id":"short","native_excerpt":"full_file","complete_lines":[1,1]})
         );
         assert_eq!(rows[2]["current_read"], "no_confirmed_current_read");
+        let window = &focused["retained_source_window"];
+        assert_eq!(window["call_id"], "long");
+        assert_eq!(window["path"], "large.txt");
+        let last_visible = rows[0]["current_read"]["complete_lines"][1]
+            .as_u64()
+            .unwrap();
+        assert_eq!(
+            rows[0]["current_read"]["coder_complete_lines"],
+            json!([1, 310])
+        );
+        assert_eq!(
+            window["coverage"]["observer_complete_lines"],
+            json!([1, last_visible])
+        );
+        assert_eq!(
+            window["quote"],
+            json!({"lines":[last_visible+1,last_visible+16],"text":"abcdefghi\n".repeat(16)})
+        );
+        assert_eq!(project(&input, false)["retained_source_window"], *window);
         assert!(project(&input, false).get("pending_artifacts").is_none());
         messages.push(json!({"role":"tool","tool_call_id":"short","content":"[small.txt] (1 lines, 3 bytes)\nab\n"}));
         let duplicates = packet(&messages);
@@ -188,6 +275,54 @@ mod tests {
             current_read(&duplicates, "small.txt"),
             "no_confirmed_current_read"
         );
+    }
+
+    #[test]
+    fn freeform_read_window_requires_current_correlated_source_and_obeys_scope() {
+        let body = "α\n".repeat(1800);
+        let path = "items.txt";
+        let mut messages = vec![
+            json!({"role":"user","content":"Investigate the exported items."}),
+            json!({"role":"assistant","tool_calls":[{"id":"read","function":{"name":"read_file","arguments":json!({"path":path}).to_string()}}]}),
+            json!({"role":"tool","tool_call_id":"read","content":format!("[{path}] (1800 lines, {} bytes)\n{body}",body.len())}),
+        ];
+        let input = packet(&messages);
+        assert_eq!(
+            project(&input, false)["retained_source_window"]["path"],
+            path
+        );
+        let evidence = evidence_packet::project(&messages, None);
+        let mut scoped = json!({"execution_evidence":evidence,"task_obligations":{"task_requirements":{"declared":true,"pending_artifact_paths":["another.txt"]}}});
+        attach_read_window(&mut scoped, &evidence);
+        assert!(scoped["execution_evidence"]
+            .get("retained_source_window")
+            .is_none());
+        let mut later = messages.clone();
+        let narrow = json!({"path":path,"start_line":1,"end_line":1});
+        later.extend([
+            json!({"role":"assistant","tool_calls":[{"id":"narrow","function":{"name":"read_file","arguments":narrow.to_string()}}]}),
+            json!({"role":"tool","tool_call_id":"narrow","content":format!("[{path}] (1800 lines, {} bytes) [range: lines 1-1; partial file]\nα\n",body.len())}),
+        ]);
+        let later = packet(&later);
+        assert_eq!(current_read(&later, path)["call_id"], "narrow");
+        let earlier_window = &later["execution_evidence"]["retained_source_window"];
+        assert_eq!(earlier_window["call_id"], "read");
+        assert_eq!(
+            earlier_window["coverage"]["coder_complete_lines"],
+            json!([1, 1800])
+        );
+        let earlier = messages.clone();
+        messages.push(messages.last().unwrap().clone());
+        assert!(project(&packet(&messages), false)
+            .get("retained_source_window")
+            .is_none());
+        let mut stale = earlier;
+        stale.push(
+            json!({"role":"user","origin":"runtime","content":"[implied_exec]\nran a command"}),
+        );
+        assert!(project(&packet(&stale), false)
+            .get("retained_source_window")
+            .is_none());
     }
 
     #[test]
@@ -213,7 +348,7 @@ mod tests {
         std::fs::write(&path, format!("first\n{}", "界".repeat(9000))).unwrap();
         assert_eq!(
             receipt(&args, &native_read()),
-            json!({"call_id":"read","native_excerpt":"partial_file","complete_lines":null})
+            json!({"call_id":"read","native_excerpt":"partial_file","complete_lines":null,"coder_complete_lines":null})
         );
 
         let header_len = "[rows] (2 lines, 0000 bytes) [range: lines 2-2; partial file]\n".len();

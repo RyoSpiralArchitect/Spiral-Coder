@@ -248,6 +248,15 @@ pub(crate) struct ObservedLines {
 pub(crate) struct ReadExcerpt {
     observer_complete_lines: Option<[usize; 2]>,
     coder_complete_lines: Option<[usize; 2]>,
+    // Only one pending artifact's continuation is included in an Observer request.
+    #[serde(skip)]
+    pub(crate) continuation: Option<SourceWindow>,
+}
+
+#[derive(Debug, Clone, serde::Serialize)]
+pub(crate) struct SourceWindow {
+    lines: [usize; 2],
+    text: String,
 }
 
 impl ReadExcerpt {
@@ -261,13 +270,34 @@ impl ReadExcerpt {
             return Some(Self {
                 observer_complete_lines: None,
                 coder_complete_lines: None,
+                continuation: None,
             });
         };
         let prefix = body.get(..visible_bytes)?;
         let count = prefix.bytes().filter(|&byte| byte == b'\n').count();
-        (count <= last - first).then(|| Self {
+        if count > last - first {
+            return None;
+        }
+        // Start at the beginning of the split line. Only copy complete source lines
+        // from this call, excluding native truncation and JSON repair guidance.
+        let next = &body[prefix.rfind('\n').map_or(0, |i| i + 1)..];
+        let start = first + count;
+        let mut bytes = 0;
+        let mut copied = 0;
+        for line in next.split_inclusive('\n').take((last - start + 1).min(16)) {
+            if bytes + line.len() > 1024 {
+                break;
+            }
+            bytes += line.len();
+            copied += 1;
+        }
+        Some(Self {
             observer_complete_lines: count.checked_sub(1).map(|n| [first, first + n]),
             coder_complete_lines: lines,
+            continuation: (copied > 0).then(|| SourceWindow {
+                lines: [start, start + copied - 1],
+                text: next[..bytes].to_owned(),
+            }),
         })
     }
 }
@@ -443,6 +473,31 @@ mod tests {
         .unwrap()
         .1
         .is_none());
+    }
+
+    #[test]
+    fn continued_source_is_bounded_to_complete_native_lines_and_excludes_guidance() {
+        let source = format!("before\n{}\nlast", "é".repeat(509));
+        let excerpt = ReadExcerpt::from_prefix(Some([20, 22]), &source, "before\né".len()).unwrap();
+        let quote = excerpt.continuation.unwrap();
+        assert_eq!(quote.lines, [21, 22]);
+        assert_eq!(quote.text, &source["before\n".len()..]);
+        let large = format!("before\n{}\n", "界".repeat(342));
+        assert!(
+            ReadExcerpt::from_prefix(Some([20, 21]), &large, "before\n界".len())
+                .unwrap()
+                .continuation
+                .is_none()
+        );
+        let clipped = "one\ntwo\npartial";
+        assert_eq!(
+            ReadExcerpt::from_prefix(Some([5, 6]), clipped, 2)
+                .unwrap()
+                .continuation
+                .unwrap()
+                .text,
+            "one\ntwo\n"
+        );
     }
 
     #[test]

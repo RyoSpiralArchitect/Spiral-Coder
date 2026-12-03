@@ -1,6 +1,8 @@
 //! The offer is created by the validated handoff route, never from transcript text.
 use crate::streaming::{provider_metadata, ToolCallData};
-use crate::tui::suggestion::{self, ObserverSuggestionEnvelope, ObserverSuggestionKind};
+use crate::tui::suggestion::{
+    self, ObserverResponseMode, ObserverSuggestionEnvelope, ObserverSuggestionKind,
+};
 use serde_json::{json, Value};
 
 #[derive(Debug, Clone)]
@@ -14,61 +16,6 @@ pub(crate) struct Dispatch {
 pub(crate) struct Selection {
     pub call: ToolCallData,
     pub receipt: Value,
-}
-
-/// A bare decision must open the Coder's reply. A labeled response block
-/// may also follow structured planning.
-fn accepts(text: &str) -> bool {
-    let leading = text.trim_start_matches(['\r', '\n']);
-    let mut rest = leading;
-    loop {
-        let Some(tag) = ["plan", "think", "reflect", "impact", "realize"]
-            .into_iter()
-            .find(|tag| rest.starts_with(&format!("<{tag}>")))
-        else {
-            break;
-        };
-        let Some((_, after)) = rest.split_once(&format!("</{tag}>")) else {
-            return false;
-        };
-        rest = after.trim_start_matches(['\r', '\n']);
-    }
-    let mut lines = rest.lines().filter(|line| !line.trim().is_empty());
-    let Some(header) = lines.next() else {
-        return false;
-    };
-    let header = header.trim_end();
-    let xml = header.eq_ignore_ascii_case("<observer_response>");
-    let labeled = xml || header.eq_ignore_ascii_case("[Observer response]");
-    let decision_line = if labeled {
-        lines.next()
-    } else {
-        (rest == leading).then_some(header)
-    };
-    let Some(decision) = decision_line.and_then(|line| line.split_once(':')) else {
-        return false;
-    };
-    if !decision.0.eq_ignore_ascii_case("decision")
-        || !decision.1.trim().eq_ignore_ascii_case("accept")
-    {
-        return false;
-    }
-    let mut closed = !xml;
-    for line in lines {
-        let line = line.trim();
-        if xml && !closed && line.eq_ignore_ascii_case("</observer_response>") {
-            closed = true;
-        } else if line.split_once(':').is_some_and(|(key, _)| {
-            let key = key.trim_end();
-            key.eq_ignore_ascii_case("decision") || key.eq_ignore_ascii_case("observer_response")
-        }) || line.to_ascii_lowercase().starts_with("[observer response]")
-            || line.eq_ignore_ascii_case("<observer_response>")
-            || line.eq_ignore_ascii_case("</observer_response>")
-        {
-            return false;
-        }
-    }
-    closed
 }
 
 impl Dispatch {
@@ -94,14 +41,14 @@ impl Dispatch {
 
     pub(crate) fn select(
         &self,
-        text: &str,
+        decision: Option<ObserverResponseMode>,
         calls: &[ToolCallData],
         offered_tools: &Value,
         finish_reason: &str,
         base_url: &str,
         fresh_call_id: &str,
     ) -> Result<Option<Selection>, &'static str> {
-        if !accepts(text) {
+        if decision != Some(ObserverResponseMode::Accept) {
             return Ok(None);
         }
         if !matches!(finish_reason, "stop" | "tool_calls") {

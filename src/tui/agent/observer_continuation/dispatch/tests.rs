@@ -1,6 +1,7 @@
 use super::*;
 use crate::tui::agent;
 use httpmock::prelude::*;
+use suggestion::explicit_response_decision;
 
 const ACCEPT: &str = "[Observer response]\ndecision: accept\nreason: Inspect the selected file.";
 
@@ -29,13 +30,12 @@ fn only_a_current_explicit_protocol_decision_can_choose_the_offer() {
         "decision: accept",
         "\r\ndecision: accept\r\nreason: Use the current source.\r\n\r\n<plan>Repair the parser.</plan>\n<evidence>The source was read.</evidence>\n<think>Apply the bounded edit.</think>",
         "<observer_response>\ndecision: accept\n</observer_response>",
+        "<observer_response_contract>\ndecision: accept\nreason: The observed schema supports the patch.\n</observer_response_contract>\n<plan>Patch, then verify.</plan>",
         "<plan>current work</plan>\n[Observer response]\ndecision: accept",
     ] {
-        assert!(accepts(text), "{text}");
+        assert_eq!(explicit_response_decision(text), Some(ObserverResponseMode::Accept), "{text}");
     }
     for text in [
-        "decision: override",
-        "decision: defer",
         "decision: accept or defer",
         "decision: accept\nreason: Inspect the target.\ndecision : override",
         "decision: accept\n[Observer response] defer",
@@ -54,13 +54,28 @@ fn only_a_current_explicit_protocol_decision_can_choose_the_offer() {
         "```text\n[Observer response]\ndecision: accept\n```",
         "<think>\n[Observer response]\ndecision: accept\n</think>",
         "<observer_response>\ndecision: accept",
-        "[Observer response]\ndecision: defer",
-        "[Observer response]\ndecision: override",
         "[Observer response] I do not accept",
         "[Observer response]\ndecision: accept\ndecision: override",
         "[Observer response]\ndecision: accept|override|defer",
+        "<observer_response_contract>\ndecision: accept",
+        "<observer_response_contract>\ndecision: accept\n</observer_response>",
+        "<observer_response_contract required=\"true\">\ndecision: accept\n</observer_response_contract>",
+        "<observer_response_contract>\n[Observer response]\ndecision: accept|override|defer\n</observer_response_contract>",
+        "<observer_response_contract>\ndecision: accept\n</observer_response_contract>\n<observer_response>\ndecision: defer\n</observer_response>",
+        "Quoted contract:\n<observer_response_contract>\ndecision: accept\n</observer_response_contract>",
+        "<plan>\n<observer_response_contract>\ndecision: accept\n</observer_response_contract>\n</plan>",
     ] {
-        assert!(!accepts(text), "{text}");
+        assert_eq!(explicit_response_decision(text), None, "{text}");
+    }
+    for mode in [ObserverResponseMode::Override, ObserverResponseMode::Defer] {
+        let decision = format!("decision: {}", mode.label());
+        for reply in [
+            decision.clone(),
+            format!("[Observer response]\n{decision}"),
+            format!("<observer_response_contract>\n{decision}\n</observer_response_contract>"),
+        ] {
+            assert_eq!(explicit_response_decision(&reply), Some(mode));
+        }
     }
 }
 
@@ -76,17 +91,31 @@ fn incomplete_turns_restricted_schema_and_signed_conflicts_never_dispatch() {
         "function_call_filter: MALFORMED_FUNCTION_CALL",
     ] {
         assert!(offer
-            .select(ACCEPT, &[], &menu, finish, "", "fresh")
+            .select(
+                Some(ObserverResponseMode::Accept),
+                &[],
+                &menu,
+                finish,
+                "",
+                "fresh"
+            )
             .is_err());
     }
     let mut restricted = menu.clone();
     restricted[0]["function"]["parameters"]["properties"]["path"]["enum"] = json!(["current.rs"]);
     assert!(offer
-        .select(ACCEPT, &[], &restricted, "stop", "", "fresh")
+        .select(
+            Some(ObserverResponseMode::Accept),
+            &[],
+            &restricted,
+            "stop",
+            "",
+            "fresh"
+        )
         .is_err());
     assert!(offer
         .select(
-            ACCEPT,
+            Some(ObserverResponseMode::Accept),
             &[],
             &json!([agent::done_tool_def("")]),
             "stop",
@@ -96,7 +125,14 @@ fn incomplete_turns_restricted_schema_and_signed_conflicts_never_dispatch() {
         .is_err());
     for url in ["https://generativelanguage.googleapis.com/v1beta/openai"] {
         assert!(offer
-            .select(ACCEPT, &[wrong.clone()], &menu, "tool_calls", url, "fresh")
+            .select(
+                Some(ObserverResponseMode::Accept),
+                &[wrong.clone()],
+                &menu,
+                "tool_calls",
+                url,
+                "fresh"
+            )
             .is_err());
     }
     let mut signed = read("signed", "selected.txt");
@@ -105,13 +141,20 @@ fn incomplete_turns_restricted_schema_and_signed_conflicts_never_dispatch() {
     )
     .unwrap();
     let kept = offer
-        .select(ACCEPT, &[signed.clone()], &menu, "tool_calls", "", "fresh")
+        .select(
+            Some(ObserverResponseMode::Accept),
+            &[signed.clone()],
+            &menu,
+            "tool_calls",
+            "",
+            "fresh",
+        )
         .unwrap()
         .unwrap();
     assert_eq!(kept.call.to_json(), signed.to_json());
     assert!(offer
         .select(
-            ACCEPT,
+            Some(ObserverResponseMode::Accept),
             &[wrong.clone(), signed],
             &menu,
             "tool_calls",
@@ -416,6 +459,7 @@ async fn diagnostic_observation_uses_only_the_current_native_selection() {
             false,
         ),
         (true, "decision: accept", "other.txt", "selected.txt", true),
+        (true, "<observer_response_contract>\ndecision: accept\nreason: Inspect the current selection.\n</observer_response_contract>", "other.txt", "selected.txt", true),
     ] {
         let server = MockServer::start();
         let think = "<think>\ngoal: Inspect both files\nstep: 1\ntool: read_file\nrisk: wrong path\ndoubt: unknown contents\nnext: read the requested file\nverify: inspect its bytes\n</think>";
@@ -454,7 +498,7 @@ async fn diagnostic_observation_uses_only_the_current_native_selection() {
             wire_arguments: args,
             source_range: true,
         };
-        let (tx, _rx) = tokio::sync::mpsc::channel(512);
+        let (tx, mut rx) = tokio::sync::mpsc::channel(512);
         let cfg = agent::check_catalog_tests::mock_config(&server);
         let result = super::super::scope(
             Some(observation),
@@ -476,6 +520,15 @@ async fn diagnostic_observation_uses_only_the_current_native_selection() {
         )
         .await
         .unwrap();
+        let mut recorded = vec![];
+        while let Ok(token) = rx.try_recv() {
+            if let crate::streaming::StreamToken::Telemetry(event) = token {
+                if event.event == "coder_response_decision" {
+                    recorded.push(event.data["decision"].clone());
+                }
+            }
+        }
+        assert_eq!(recorded, if accepted { vec![json!("accept")] } else { vec![] });
         let tool = result
             .messages
             .iter()

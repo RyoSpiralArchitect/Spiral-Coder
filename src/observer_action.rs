@@ -544,6 +544,7 @@ pub(crate) fn evaluate(mut request: Request) -> Response {
         request.packet["approval_signals"]["rejections"] = json!(evidence.approval_rejections());
         request.packet["recent_tool_calls"] = json!(evidence.actions);
         request.packet["execution_evidence"] = json!(evidence);
+        intervention::attach_read_window(&mut request.packet, &evidence);
     } else {
         // Browser display state cannot supply native call/result or read-coverage receipts.
         request.packet["execution_evidence"] = Value::Null;

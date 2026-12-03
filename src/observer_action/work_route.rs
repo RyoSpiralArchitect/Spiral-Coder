@@ -214,9 +214,9 @@ pub(crate) fn prompt(packet: &Value) -> String {
     let identity = super::identity_scope::guidance(packet);
     format!(
         "[Whole-task route]\n{}\n{identity}Work backward from the human goal and the evidence a final report would need. Across implementation, tests and documentation, identify one unfinished or uncertain deliverable. An edit receipt establishes a write. Judge behavior against the requested outcome and current checks.\n\
-Compare the present route with one feasible alternative. In the primary reason, connect a current observation to the milestone it unlocks and say what result would change the next choice. Respect the admitted plan, current_prerequisites and offered tools.\n\
+Compare the present route with one feasible alternative. Respect the admitted plan, current_prerequisites and offered tools.\n\
 When reviewing identity or counters, use the producer or schema to identify the owner and reset boundary. If IDs are scoped locally, compare valid reuse across owners with an invalid duplicate within one owner. If the boundary is unknown, identify the evidence needed before changing the rule.\n\
-Compare test_review with actual assertions. Consider a public behavior test with a passing control and one changed invariant. Name deferred coverage. The request floor allows for each check and an authored report after the last mutation. Failures or missing evidence take additional turns. If the floor exceeds capacity, name what the next iteration must finish.\n\
+Compare test_review with actual assertions. Consider a public behavior test with a passing control and one changed invariant. Name deferred coverage. The request floor includes the exact checks and report after the final edit. New failures cost extra turns.\n\
 On general turns, use why_this_first for the route through the remaining deliverables and fallback for a result that would change it. On restricted turns, put the next milestone in reason. Preserve report_outcome_rows verbatim, one per line in the eventual summary.\n",
         crate::tui::agent::context_compaction::render(&serde_json::to_value(route).expect("route serializes"))
     )

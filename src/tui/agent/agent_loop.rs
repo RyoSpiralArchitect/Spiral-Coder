@@ -176,6 +176,16 @@ Fix: use --provider openai-compatible (or --provider mistral).",
     let mut last_request_cursor: Option<usize> = None;
     let mut first_observer_observation = observer_continuation::current();
     let mut first_dispatch = observer_continuation::current_dispatch();
+    // Contract-only advice also needs the first raw provider reply for its
+    // receipt. This flag grants no action; only a native Dispatch can select one.
+    let record_first_decision = first_dispatch.is_some()
+        || messages.iter().any(|m| {
+            m["role"] == "system"
+                && m["ui_context"] == true
+                && m["content"]
+                    .as_str()
+                    .is_some_and(|s| s.starts_with("<observer_response_contract "))
+        });
     let mut dispatch_refused = false;
     for iter in 0..max_iters
         .saturating_add(repair_iterations)
@@ -599,7 +609,7 @@ This is the LAST model call for this run.\n\
             cfg,
             msgs_for_call,
             tools_clone,
-            dispatch.is_some(),
+            iter == 0 && record_first_decision,
             &tx,
             &mut last_request_cursor,
         )
@@ -619,11 +629,23 @@ This is the LAST model call for this run.\n\
             break;
         }
 
+        // Bind the receipt and selection to the same first provider reply. A
+        // reconnect discards the original offer and cannot acknowledge it.
+        let decision = turn
+            .dispatch_input
+            .as_ref()
+            .and_then(|(text, _)| crate::tui::suggestion::explicit_response_decision(text));
+        if let Some(mode) = decision {
+            if matches!(turn.delivery.finish_reason.as_str(), "stop" | "tool_calls") {
+                emit_telemetry_event(&tx, "coder_response_decision", json!({"decision":mode}))
+                    .await;
+            }
+        }
         let mut selected = false;
-        if let (Some(dispatch), Some((text, raw))) = (dispatch, turn.dispatch_input) {
+        if let (Some(dispatch), Some((_, raw))) = (dispatch, turn.dispatch_input) {
             let fresh_id = observer_continuation::fresh_id(&messages, &raw);
             match dispatch.select(
-                &text,
+                decision,
                 &raw,
                 &turn.delivery.offered_tools,
                 &turn.delivery.finish_reason,

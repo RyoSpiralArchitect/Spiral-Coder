@@ -428,7 +428,7 @@ fn assist_records_a_selected_governor_refusal_before_a_later_dispatched_read() {
     let selected = crate::tui::agent::observer_continuation::Dispatch::from_advice(&env)
         .unwrap()
         .select(
-            "[Observer response]\ndecision: accept",
+            Some(crate::tui::suggestion::ObserverResponseMode::Accept),
             &[],
             &json!([crate::tui::agent::patch_file_tool_def()]),
             "stop",
@@ -506,5 +506,35 @@ fn assist_records_a_selected_governor_refusal_before_a_later_dispatched_read() {
         } else {
             assert!(recorded.is_null(), "{control}: {recorded}");
         }
+    }
+}
+
+#[test]
+fn assist_records_only_the_native_first_reply_even_if_a_later_display_claims_accept() {
+    for (events, expected) in [
+        (vec![], "defer"),
+        (vec!["override", "accept"], "override"),
+        (vec!["defer", "accept"], "defer"),
+        (vec!["accept"], "accept"),
+    ] {
+        let (mut app, _root) = interaction_app();
+        app.active_observer_advice = Some(serde_json::from_str(
+            &suggestion_response("read", "read_file", json!({"path":"selected.txt"}))
+        ).unwrap());
+        app.coder_session = Some(crate::agent_session::AgentSession::new(
+            None, None, None, None, vec![json!({"role":"user","content":"Inspect selected.txt"})]
+        ));
+        for decision in events {
+            handle_coder_token(StreamToken::Telemetry(crate::streaming::TelemetryEvent {
+                event: "coder_response_decision".into(), data: json!({"decision":decision}),
+            }), &mut app);
+        }
+        app.coder.messages.push(msg(Role::Assistant, "decision: accept"));
+        assist_receipt::finalize::finish(&mut app);
+        let state = app.work_budget.snapshot();
+        let receipt = state.assists.last().unwrap();
+        assert_eq!(receipt.decision, expected);
+        assert!(!receipt.executed && receipt.first_native_action.is_none());
+        assert!(app.active_observer_decision.is_none());
     }
 }

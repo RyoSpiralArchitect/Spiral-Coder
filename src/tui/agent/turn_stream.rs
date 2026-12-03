@@ -12,7 +12,7 @@ pub(super) struct StreamedTurn {
     /// to this receipt rather than a positional guess at the log tail.
     pub request_cursor: Option<usize>,
     pub assistant_text: String,
-    /// Unmodified provider content and calls only on the one eligible handoff.
+    /// Unmodified provider content and calls on the initial Observer handoff.
     pub dispatch_input: Option<(String, Vec<ToolCallData>)>,
     pub delivery: crate::streaming::CompletedDelivery,
     pub tool_calls: Vec<ToolCallData>,

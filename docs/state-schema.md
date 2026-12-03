@@ -2193,7 +2193,16 @@ retained native read has an unambiguous call ID and recognizable result.
 An 8,000-character prefix counts only newline-terminated lines. A null interval
 can accompany a clipped first line or an empty file. `file_lines`,
 `truncated` and `freshness` distinguish those cases and subsequent changes.
-The Observer's own source excerpt can be shorter.
+The Observer's own source excerpt can be shorter. For a clipped artifact read,
+the task route binds both intervals to the same call. The task outlook can
+quote one continuation from the most recent eligible result for a pending
+artifact or human target. With no named targets it uses the most recent
+eligible result. This quote begins at the first incomplete or omitted line
+and contains up to 16 complete Coder-delivered lines and 1,024 UTF-8 bytes.
+The quote comes from the saved response under the same freshness and unique
+call checks. The outlook pairs the remaining Coder requests with the minimum
+delivery requests when both are known, so an Observer can identify which
+outstanding obligation to carry past an additional probe.
 
 A new assist receipt can record `first_native_action` when the first observed
 native call in the continuation matches a unique call ID, tool and arguments.

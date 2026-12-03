@@ -1352,7 +1352,7 @@ async fn api_chat_tools_stream(stream: &mut TcpStream, state: AppState, body: &[
             ""
         };
         match dispatch.select(
-            &decision_text,
+            crate::tui::suggestion::explicit_response_decision(&decision_text),
             &calls,
             &offered_tools,
             finished,

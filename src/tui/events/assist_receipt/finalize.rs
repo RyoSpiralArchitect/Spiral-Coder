@@ -1,5 +1,5 @@
 //! Record the delivered advice independently of its optional response contract.
-use super::super::{agent, suggestion, App, Role};
+use super::super::{agent, suggestion, App};
 
 /// The filtered accounting list can omit a reused old ID. Attribute a first
 /// action only if the retained prefix accounts for the whole start boundary.
@@ -87,20 +87,9 @@ pub(in crate::tui::events) fn finish(app: &mut App) {
         .active_assist_id
         .take()
         .unwrap_or(app.observer_generation);
+    let explicit = app.active_observer_decision.take();
     let Some(env) = app.active_observer_advice.take() else {
         return;
-    };
-    let explicit = if env.response_contract.required {
-        app.coder
-            .messages
-            .iter()
-            .rev()
-            .find(|m| {
-                matches!(m.role, Role::Assistant) && m.complete && !m.content.trim().is_empty()
-            })
-            .and_then(|m| suggestion::explicit_response_decision(&m.content))
-    } else {
-        None
     };
     let inferred = match (suggestion::primary_suggestion(&env), first_tool.as_ref()) {
         (Some(primary), Some((_, tool, args)))

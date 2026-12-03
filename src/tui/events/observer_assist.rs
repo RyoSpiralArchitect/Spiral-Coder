@@ -171,6 +171,9 @@ pub(super) fn build_tui_meta_failure_packet_for_selector(
             packet["identity_scope_review"] = json!(review);
         }
     }
+    if let Some(evidence) = execution.as_ref() {
+        crate::observer_action::intervention::attach_read_window(&mut packet, evidence);
+    }
     if let Some(session) = &app.coder_session {
         agent::context_compaction::role_memory::attach_observer(&mut packet, &session.messages);
     }
@@ -347,6 +350,7 @@ fn build_next_action_body(
     // The decision brief already carries the Coder's observed interval.
     if let Some(evidence) = view["execution_evidence"].as_object_mut() {
         evidence.remove("last_observed_read");
+        evidence.remove("retained_source_window");
     }
     if let Some(fields) = view.as_object_mut() {
         fields.remove("previous_assist_outcome");
@@ -376,7 +380,7 @@ fn build_next_action_body(
     format!(
         "This is intervention mode, not critique.\n\
 Tool calls, code changes, and diff application are forbidden.\n\
-{verification_hint}Compare minimum_delivery.minimum_coder_requests with work_budget.next_coder_requests. Under pressure, name one achievable advance and the obligation to carry forward. In the primary reason connect that action to the human goal. For a probe, state which result would change the next choice.\n\
+{verification_hint}Connect the primary action to the human goal.\n\
 Write explanations in {lang_name}. Preserve enum values, tool names and paths. Return JSON only.\n\n\
 Output JSON Schema (return an instance, not this schema):\n\
 {}\n\n\

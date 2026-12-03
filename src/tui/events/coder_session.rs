@@ -116,6 +116,7 @@ pub(super) fn change_root(app: &mut App) {
     app.report_closeout_attempted = false;
     app.pending_report_correction = None;
     app.active_observer_advice = None;
+    app.active_observer_decision = None;
     app.active_observer_first_tool = None;
     app.active_observer_selected_id = None;
     app.active_assist_id = None;

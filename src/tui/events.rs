@@ -1704,7 +1704,13 @@ fn handle_coder_token(token: StreamToken, app: &mut App) {
             app.coder_realize_state = Some(s);
         }
         StreamToken::Telemetry(event) => {
-            if event.event == "observer_dispatch_selected" && app.active_observer_advice.is_some() {
+            if event.event == "coder_response_decision" && app.active_observer_advice.is_some() {
+                app.active_observer_decision = app
+                    .active_observer_decision
+                    .or_else(|| serde_json::from_value(event.data["decision"].clone()).ok());
+            } else if event.event == "observer_dispatch_selected"
+                && app.active_observer_advice.is_some()
+            {
                 app.active_observer_selected_id =
                     event.data["selected_call_id"].as_str().map(str::to_owned);
             } else if event.event == "report_closeout_refused" && app.report_closeout_attempted {
@@ -2567,7 +2573,7 @@ pub(crate) fn build_observer_response_contract_message(
     format!(
         "<observer_response_contract required=\"true\" source=\"{source}\">\n\
 [Observer response contract]\n\
-Start your first reply with this block, then give the next <plan> or visible planning text. Choose accept | override | defer. {accept} Override for another action or defer for a missing prerequisite.\n\
+Start your reply at [Observer response] below, then give the next <plan> or visible planning text. Choose accept | override | defer. {accept} Override for another action or defer for a missing prerequisite.\n\
 {details}[Observer response]\n\
 decision: accept|override|defer\n\
 reason: short justification\n\

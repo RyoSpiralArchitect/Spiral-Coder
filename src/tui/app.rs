@@ -8,7 +8,7 @@ use crate::streaming::{GovernorState, RealizeState};
 
 use super::agent::RealizePreset;
 use super::intent::IntentAnchor;
-use super::suggestion::ObserverSuggestionEnvelope;
+use super::suggestion::{ObserverResponseMode, ObserverSuggestionEnvelope};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Focus {
@@ -215,6 +215,8 @@ pub struct App {
     pub last_observer_suggestion: Option<ObserverSuggestionEnvelope>,
     /// Observer advice delivered to the current Coder continuation.
     pub active_observer_advice: Option<ObserverSuggestionEnvelope>,
+    /// Explicit decision from the completed first Coder response to this advice.
+    pub(crate) active_observer_decision: Option<ObserverResponseMode>,
     /// First observed native call (ID, tool, JSON arguments) after delivery.
     pub active_observer_first_tool: Option<(String, String, String)>,
     /// Native selection can be refused before its ToolCall notification.
@@ -330,6 +332,7 @@ impl App {
             coder_intent_anchor: None,
             last_observer_suggestion: None,
             active_observer_advice: None,
+            active_observer_decision: None,
             active_observer_first_tool: None,
             active_observer_selected_id: None,
             coder_chunk_reserve: 3,
