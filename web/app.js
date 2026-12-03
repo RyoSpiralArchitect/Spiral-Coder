@@ -7149,19 +7149,25 @@
             break;
           }
         });
-        const removable = [];
-        msgs.forEach((msg, idx) => {
-          if (protectedIdx.has(idx)) return;
-          const role = String(msg && msg.role || "");
-          if (role === "assistant") {
-            if (!assistantMessageHasObservationToolCall(msg) && assistantMessageCompactable(msg)) removable.push(idx);
-            return;
-          }
-          if (role === "tool" && toolMessageDropSafe(msg)) removable.push(idx);
-        });
         const over = msgs.length - MAX_CONTEXT_MESSAGES;
-        if (over <= 0 || !removable.length) return;
-        const dropIdx = new Set(removable.slice(0, over));
+        const dropIdx = new Set();
+        for (let idx = 0; idx < msgs.length && dropIdx.size < over; idx++) {
+          const msg = msgs[idx];
+          if (msg?.role !== "assistant" || protectedIdx.has(idx) || assistantMessageHasObservationToolCall(msg)) continue;
+          const calls = msg.tool_calls || [];
+          if (!assistantMessageCompactable(msg) && (msg.content || !calls.length)) continue;
+          // A native assistant declaration and all adjacent receipts form one
+          // provider turn. Removing half can make the next request invalid.
+          const ids = new Set(calls.map(call => call.id));
+          const receipts = [];
+          for (let at = idx + 1; msgs[at]?.role === "tool"; at++) {
+            if (protectedIdx.has(at) || !toolMessageDropSafe(msgs[at]) || !ids.delete(msgs[at].tool_call_id)) break;
+            receipts.push(at);
+          }
+          if (receipts.length !== calls.length || msgs[idx + 1 + receipts.length]?.role === "tool") continue;
+          dropIdx.add(idx);
+          for (const at of receipts) dropIdx.add(at);
+        }
         const next = [];
         msgs.forEach((msg, idx) => {
           if (!dropIdx.has(idx)) next.push(msg);
@@ -7443,15 +7449,11 @@
         },
       };
 
-      const messages = [
-        { role: "system", content: SYSTEM_BASE_TEXT },
-        ...history,
-        { role: "user", origin, content: text },
-      ];
-      const authoredLength = messages.length;
+      // Keep native evidence intact for the next decision and for resume.
+      // Every provider request gets a separately compacted view.
+      const messages = [...history, { role: "user", origin, content: text }];
       const saveNative = (completed = null) => {
-        if (!current()) return;
-        window.SpiralCoderWork.snapshot(localStorage, threadId, work, messages.map((m, i) => m.role === "user" && i >= authoredLength ? { ...m, origin: "runtime" } : m), completed);
+        if (current()) window.SpiralCoderWork.snapshot(localStorage, threadId, work, messages, completed);
       };
       saveNative();
       const observationEvidence = mergeObservationEvidence(
@@ -7570,7 +7572,7 @@
 
         if (res.breach) {
           messages.push({
-            role: "user",
+            role: "user", origin: "runtime",
             content: [
               "[sandbox_breach]",
               "A command ended outside tool_root. This is blocked to prevent repo-root modification accidents.",
@@ -7586,7 +7588,7 @@
 
         if (missing.length) {
           messages.push({
-            role: "user",
+            role: "user", origin: "runtime",
             content: goalCheckRepoMissingMessage(governorContract, missing),
           });
           return true;
@@ -7611,7 +7613,7 @@
         if (out0.includes("NO_TEST_RUNNER")) {
           const summary = goalCheckRunnerSummary(governorContract, "test");
           messages.push({
-            role: "user",
+            role: "user", origin: "runtime",
             content: goalCheckTestsNoRunnerMessage(governorContract, summary),
           });
           return true;
@@ -7619,7 +7621,7 @@
 
         if (res.failed) {
           messages.push({
-            role: "user",
+            role: "user", origin: "runtime",
             content: goalCheckTestsFailedMessage(
               governorContract,
               res.errClass,
@@ -7647,7 +7649,7 @@
         if (out0.includes("NO_BUILD_RUNNER")) {
           const summary = goalCheckRunnerSummary(governorContract, "build");
           messages.push({
-            role: "user",
+            role: "user", origin: "runtime",
             content: goalCheckBuildNoRunnerMessage(governorContract, summary),
           });
           return true;
@@ -7655,7 +7657,7 @@
 
         if (res.failed) {
           messages.push({
-            role: "user",
+            role: "user", origin: "runtime",
             content: goalCheckBuildFailedMessage(
               governorContract,
               res.errClass,
@@ -7717,13 +7719,24 @@
       let checkpointCaptured = false;
       for (let iter = 0; iter < MAX_ITERS; iter++) {
         if (!current()) break;
-        pruneToolMessages(messages);
-        pruneAssistantMessages(messages);
-        pruneMessageWindow(messages);
+        let shared;
+        try {
+          shared = await taskPost("/api/observer_action", { packet: {}, messages, lang }, ac.signal);
+        } catch (err) {
+          if (!ac.signal.aborted) {
+            display += `[error] ${err.message}`;
+            flush();
+          }
+          break;
+        }
+        if (!current()) break;
+        const sharedObligations = shared.packet?.task_obligations;
+        const turn = window.SpiralCoderWork.coderTurn(observerAdvice, shared, [execTool, writeFileTool, readFileTool, patchFileTool, applyDiffTool, searchFilesTool, listDirTool, globTool, doneTool]);
+        if (turn.phase === "exhausted") break;
 
         // Auto diagnostics (outer-loop): when the governor detects a loop threshold crossing,
         // gather a small context bundle so the model can change strategy with real state.
-        if (longrun && !config.requireCommandApproval) {
+        if (turn.phase !== "report_only" && longrun && !config.requireCommandApproval) {
           const diagWhy = String(governor.pendingDiag || "").trim();
           if (diagWhy) {
             governor.pendingDiag = "";
@@ -7767,7 +7780,7 @@
 	              flush();
 
               messages.push({
-                role: "user",
+                role: "user", origin: "runtime",
                 content: [
                   "[governor_diagnostics]",
                   "reason: " + diagWhy,
@@ -7864,35 +7877,25 @@ state: ${agentState}`);
           sysExtras.push(renderCachedPrompt("recentRuns", recentTxt, buildRecentRunsCompactPrompt() || recentTxt));
         }
         if (govHint) sysExtras.push("[Governor]\n" + govHint);
-        messages[0] = {
-          role: "system",
-          content: SYSTEM_BASE_TEXT + "\n\n" + sysExtras.join("\n\n"),
-        };
         governor.pendingHint = "";
-
         if (work.limit - work.requests.length <= 4) sysExtras.push("[Closeout budget] Reserve remaining requests for exact verification and an authored final report. Do not rerun current passed checks; report incomplete work truthfully.");
-        messages[0] = { role: "system", content: SYSTEM_BASE_TEXT + "\n\n" + sysExtras.join("\n\n") };
+        if (turn.hint) sysExtras.push(turn.hint);
+        if (sharedObligations) {
+          sysExtras.push("[Shared task obligations] Requirements are fixed by the original human request. Run baseline_failure checks before editing. Use native file tools for declared artifacts, then run each pending exact check separately. Your plan cannot waive these obligations.\n" + JSON.stringify(sharedObligations));
+        }
+        const wireMessages = [{ role: "system", content: SYSTEM_BASE_TEXT + "\n\n" + sysExtras.join("\n\n") }, ...messages];
+        pruneToolMessages(wireMessages);
+        pruneAssistantMessages(wireMessages);
+        pruneMessageWindow(wireMessages);
         let streamResult;
-        let sharedObligations;
         let requestReceipt;
         try {
-          const shared = await taskPost("/api/observer_action", { packet: {}, messages: messages.map((m, i) => m.role === "user" && i >= authoredLength ? { ...m, origin: "runtime" } : m), lang }, ac.signal);
-          if (!current()) break;
-          const turn = window.SpiralCoderWork.coderTurn(observerAdvice, shared, [execTool, writeFileTool, readFileTool, patchFileTool, applyDiffTool, searchFilesTool, listDirTool, globTool, doneTool]);
-          if (turn.phase === "exhausted") break;
-          if (turn.hint) sysExtras.push(turn.hint);
-          const obligations = shared.packet?.task_obligations;
-          sharedObligations = obligations;
-          if (obligations) {
-            sysExtras.push("[Shared task obligations] Requirements are fixed by the original human request. Run baseline_failure checks before editing. Use native file tools for declared artifacts, then run each pending exact check separately. Your plan cannot waive these obligations.\n" + JSON.stringify(obligations));
-          }
-          messages[0] = { role: "system", content: SYSTEM_BASE_TEXT + "\n\n" + sysExtras.join("\n\n") };
-          requestReceipt = window.SpiralCoderWork.reserve(localStorage, threadId, work, "coder", messages);
+          requestReceipt = window.SpiralCoderWork.reserve(localStorage, threadId, work, "coder", wireMessages);
           // Separate text tokens from previous turn with a blank line.
           if (display) display += "\n\n";
            streamResult = await streamChatTools({
              work_budget: budgetMeta(),
-             messages,
+             messages: wireMessages,
             tools: turn.tools,
              model: String(reqCfg.codeModel || reqCfg.model || ""),
              base_url: String(reqCfg.baseUrl || ""),
@@ -7966,6 +7969,14 @@ state: ${agentState}`);
           display += (display ? "\n\n" : "") + "[GOVERNOR BLOCK]\n" + block;
           flush();
         };
+
+        if (window.SpiralCoderWork.rejectsReportResponse(turn.phase, asstToolCalls)) {
+          const reason = "A report-only turn requires exactly one native done call.";
+          if (asstToolCalls.length) blockCurrentToolCalls(reason);
+          else blockWithoutToolCalls(reason);
+          agentState = "incomplete";
+          break;
+        }
 
         if (asstToolCalls.length > 0) {
           const argumentIssue = asstToolCalls.map(window.SpiralCoderWork.nativeArgumentsIssue).find(Boolean);
@@ -8192,7 +8203,7 @@ state: ${agentState}`);
                 break;
               }
 
-              const finalContract = await taskPost("/api/observer_action", { packet: {}, messages: messages.map((m, i) => m.role === "user" && i >= authoredLength ? { ...m, origin: "runtime" } : m), lang, final_summary: summary }, ac.signal);
+              const finalContract = await taskPost("/api/observer_action", { packet: {}, messages: messages, lang, final_summary: summary }, ac.signal);
               if (!current()) break;
               const nativeCommands = finalContract.packet?.task_obligations?.current_commands;
               const completionCommands = Array.isArray(nativeCommands) ? nativeCommands : knownGoodVerificationCommands;
@@ -8255,6 +8266,10 @@ state: ${agentState}`);
               try { args = JSON.parse(tc.function.arguments || "{}"); } catch (_) { args = {}; }
               const command = stripShellTranscript(String(args.command || ""));
               const commandToRun = normalizeExecScript("", command);
+              const currentCwd = cwdNow();
+              const cwdUsed = window.SpiralCoderWork.verificationCwd(
+                commandToRun, sharedObligations, budgetMeta().tool_root, currentCwd,
+              );
               const k = cmdKey(commandToRun);
               const repeatBlock = blockedByRepeatFailure(k);
               const danger = dangerousCommandReason(commandToRun);
@@ -8291,7 +8306,6 @@ state: ${agentState}`);
                   const canQueue = !!(status && status.features && status.features.pending_commands);
                   if (canQueue) {
                     try {
-                      const cwdUsed = cwdNow();
                       const q = await taskPost("/api/queue_command", { command: commandToRun, cwd: cwdUsed }, ac.signal);
                       const aid = String((q && q.approval_id) || "");
                       refreshPendingCommands();
@@ -8321,12 +8335,11 @@ state: ${agentState}`);
                   }
                 }
 
-                const cwdUsed = cwdNow();
                 const execCmd = wrapExecWithPwd(commandToRun);
                 const execRes = await taskPost("/api/exec", { command: execCmd, cwd: cwdUsed }, ac.signal);
                 const parsed = stripPwdMarker(execRes.stdout);
                 const breach = sandboxBreachReason(parsed.pwd);
-                maybeUpdateWorkdirFromPwd(parsed.pwd);
+                if (cwdUsed === currentCwd) maybeUpdateWorkdirFromPwd(parsed.pwd);
 	                const stdoutRaw = String(parsed.stdout || "");
 	                const stderrRaw = String(execRes.stderr || "");
 	                const stdout = truncToolTail(stdoutRaw, TRUNC_STDOUT);
@@ -8824,7 +8837,7 @@ state: ${agentState}`);
                 agentState = "recovery";
                 display += `\n(blocked: ${repeatBlock})\n\`\`\`\nexit: -1`;
                 flush();
-                messages.push({ role: "user", content: `[exec blocked repeated-failure]\n${repeatBlock}\ncommand:\n${commandToRun}` });
+                messages.push({ role: "user", origin: "runtime", content: `[exec blocked repeated-failure]\n${repeatBlock}\ncommand:\n${commandToRun}` });
                 break;
               }
               if (danger) {
@@ -8833,7 +8846,7 @@ state: ${agentState}`);
                 agentState = "recovery";
                 display += `\n(blocked: ${danger})\n\`\`\`\nexit: -1`;
                 flush();
-                messages.push({ role: "user", content: `[exec blocked]\nreason: ${danger}\ncommand:\n${commandToRun}` });
+                messages.push({ role: "user", origin: "runtime", content: `[exec blocked]\nreason: ${danger}\ncommand:\n${commandToRun}` });
                 break;
               }
               if (config.requireCommandApproval) {
@@ -8853,7 +8866,7 @@ state: ${agentState}`);
                       : "\n(queued)\n```\nexit: -1";
                     flush();
                     messages.push({
-                      role: "user",
+                      role: "user", origin: "runtime",
                       content: [
                         "[exec awaiting approval]",
                         aid ? ("approval_id: " + aid) : "",
@@ -8871,7 +8884,7 @@ state: ${agentState}`);
                   pushRecentRun({ kind: "exec", cmd: commandSig(commandToRun), exit: -1, ok: false, cls: "rejected", err: "rejected by user" });
                   display += "\n(rejected)\n```\nexit: -1";
                   flush();
-                  messages.push({ role: "user", content: `[exec rejected]\ncommand:\n${commandToRun}` });
+                  messages.push({ role: "user", origin: "runtime", content: `[exec rejected]\ncommand:\n${commandToRun}` });
                   break;
                 }
               }
@@ -8976,7 +8989,7 @@ state: ${agentState}`);
                 ? "⚠ The command failed. Diagnose the error above and output a FIX command as ONE code block. Do NOT continue to the next step until this succeeds."
                 : "Continue by outputting the NEXT command(s) as ONE code block (or use exec tool calls if supported).";
               messages.push({
-                role: "user",
+                role: "user", origin: "runtime",
                 content: [
                   "[exec result]",
                   "command:",
@@ -8990,7 +9003,7 @@ state: ${agentState}`);
               resultText = `error: ${execErr.message}`;
               display += "\nerror: " + execErr.message + "\n```";
               flush();
-              messages.push({ role: "user", content: `[exec error]\n${execErr.message}` });
+              messages.push({ role: "user", origin: "runtime", content: `[exec error]\n${execErr.message}` });
               break;
             }
           }

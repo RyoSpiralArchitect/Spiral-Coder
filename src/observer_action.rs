@@ -512,7 +512,8 @@ pub(crate) fn evaluate(mut request: Request) -> Response {
     let coder_verification_hint = next_coder
         .filter(|_| coder_request)
         .and_then(|remaining| verification_handoff::Window::project(&obligations, remaining))
-        .map(|window| window.coder_hint(tool_root.as_deref()));
+        // Browser exec takes only a command and routes pending checks to the native root.
+        .map(|window| window.coder_hint(None));
     let mut schemas =
         suggestion::tool_schemas_for(request.packet["coder_base_url"].as_str().unwrap_or(""));
     obligations.bind_observer_tools(&mut schemas);

@@ -33,6 +33,24 @@ test('browser uses fresh native verification advice on each Coder request and pr
   assert.equal(api.coderTurn(advisory + expired, projection('work', null), tools).hint, advisory);
 });
 
+test('a reserved report turn only dispatches one native done', () => {
+  const { api } = setup();
+  const call = name => ({ type: 'function', function: { name } });
+  for (const calls of [[], [call('exec')], [call('done'), call('exec')], [call('done'), call('done')]]) {
+    assert.equal(api.rejectsReportResponse('report_only', calls), true);
+    assert.equal(api.rejectsReportResponse('work', calls), false);
+  }
+  assert.equal(api.rejectsReportResponse('report_only', [call('done')]), false);
+});
+
+test('pending exact checks use the candidate root even when the working directory moved', () => {
+  const { api } = setup();
+  const obligations = { pending_exact_checks: ['cargo test -q'] };
+  assert.equal(api.verificationCwd('cargo test -q', obligations, '/repo', '/repo/sub'), '/repo');
+  assert.equal(api.verificationCwd('cargo test --lib', obligations, '/repo', '/repo/sub'), '/repo/sub');
+  assert.equal(api.verificationCwd('ls', undefined, '/repo', '/repo/sub'), '/repo/sub');
+});
+
 test('Coder, Observer and repair share a durable cap across browser reload', () => {
   const { api, storage, entries } = setup();
   const work = api.open(storage, 'thread', 'original task', 3, true);

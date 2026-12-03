@@ -85,6 +85,13 @@ milestone, compare a feasible alternative and explain what must continue in a
 later iteration. Mandatory diagnosis, rechecks and report-only turns keep their
 existing precedence.
 
+The browser derives the current turn from its native request ledger before
+running diagnostics or asking the provider. A pending exact verification runs
+at the task root even if earlier commands changed the working directory. On a
+reserved report turn the browser accepts one native `done` call. Text replies
+and other tool calls on that turn leave the task incomplete. Resuming a session
+rebuilds the prompt from its retained tool receipts and the current budget.
+
 The review also asks where each identity or counter is owned and reset, using
 the declared contract and observed producer or schema. Negative rejection
 tests are paired with a question about valid composition across those
