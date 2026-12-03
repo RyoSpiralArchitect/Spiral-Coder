@@ -4,25 +4,27 @@ use super::*;
 /// The first field lists quoted test functions. A separate semicolon-delimited
 /// field must name the missing subcase and end with the literal marker.
 fn citations(value: &str) -> Option<Vec<&str>> {
-    let (tests, rest) = value.split_once(';')?;
-    let has_gap = rest.split(';').any(|field| {
+    let mut names = Vec::new();
+    let mut fields = value.trim_start();
+    loop {
+        let (name, tail) = fields.strip_prefix('`')?.split_once('`')?;
+        if name.trim().is_empty() {
+            return None;
+        }
+        names.push(name);
+        let tail = tail.trim_start();
+        if let Some(rest) = tail.strip_prefix(';') {
+            fields = rest;
+            break;
+        }
+        fields = tail.strip_prefix(',')?.trim_start();
+    }
+    let has_gap = fields.split(';').any(|field| {
         field.trim().strip_suffix(": none").is_some_and(|label| {
-            label.chars().any(char::is_alphanumeric)
-                && label
-                    .chars()
-                    .all(|ch| ch.is_alphanumeric() || matches!(ch, ' ' | '_' | '-' | '/' | ','))
+            label.chars().any(char::is_alphanumeric) && !label.chars().any(char::is_control)
         })
     });
-    if !has_gap || rest.contains('`') {
-        return None;
-    }
-    tests
-        .split(',')
-        .map(|field| {
-            let name = field.trim().strip_prefix('`')?.strip_suffix('`')?;
-            (!name.is_empty() && !name.contains('`')).then_some(name)
-        })
-        .collect()
+    (has_gap && !fields.contains('`')).then_some(names)
 }
 
 fn linked_tests<'a>(
@@ -30,7 +32,8 @@ fn linked_tests<'a>(
     key: &str,
     root: Option<&str>,
 ) -> BTreeMap<&'a str, Vec<String>> {
-    let id = key.split_once(" / ").map(|(id, _)| id);
+    // Declared case labels cannot contain a slash, but requirement IDs can.
+    let id = key.rsplit_once(" / ").map(|(id, _)| id);
     contract
         .requirements
         .iter()
@@ -105,11 +108,25 @@ pub(super) fn open(
         let Some(old) = args["summary"].as_str().and_then(coverage_entries) else {
             continue;
         };
+        let report = &result["blocked_report"];
+        let recorded = report["remaining_test_cases"].as_array();
+        // Older mixed-obligation handoffs omitted remaining_test_cases. Recover
+        // only partial rows preserved by both sides of a native accepted report.
+        let legacy_rows = if recorded.is_none()
+            && report["remaining_acceptance"]
+                .as_array()
+                .is_some_and(|v| !v.is_empty())
+        {
+            report["summary"].as_str().and_then(coverage_entries)
+        } else {
+            None
+        };
         for key in keys {
             if text == "OK: blocked"
-                && !result["blocked_report"]["remaining_test_cases"]
-                    .as_array()
-                    .is_some_and(|cases| cases.iter().any(|case| case == key.as_str()))
+                && !recorded.is_some_and(|cases| cases.iter().any(|case| case == key.as_str()))
+                && !legacy_rows
+                    .as_ref()
+                    .is_some_and(|rows| rows.get(key) == old.get(key))
             {
                 continue;
             }

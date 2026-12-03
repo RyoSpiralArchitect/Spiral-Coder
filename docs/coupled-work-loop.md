@@ -324,8 +324,11 @@ Test coverage:
 
 The case label must match the declared case. A partial row must name a current
 test function from the requirement's linked test files. Use the literal ending
-`: none` on the missing subcase field. The blocked handoff retains the full
-summary, the case key, the remaining acceptance criteria and the next step.
+`: none` on the missing subcase field. Backticks preserve punctuation in
+test names, including commas and semicolons. The blocked handoff retains
+the full summary, the case key, the remaining acceptance criteria and the
+next step, even when a native check or recovery step is pending. Passing
+the checks on resume still leaves the reported subcase open.
 The same row blocks a completion claim. To resolve it, name a different
 current test covering the subcase or extend the cited test and rerun the
 required checks. The runtime checks for a subsequent native edit to its linked
