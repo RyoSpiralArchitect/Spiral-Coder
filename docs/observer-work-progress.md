@@ -128,6 +128,12 @@ outstanding artifact edits, baseline reproduction, approval and report repair
 take precedence. Both roles can identify a concrete semantic gap that needs
 work before verification. Only an executed check can supply its result.
 
+## Reading a local result in the context of the task
+
+The Observer connects each declared artifact with its current read and edit receipts. The task outlook compares the minimum remaining Coder requests for delivery with the budget for the next turn. A shortfall identifies work to carry into another iteration. Even when the minimum fits, an edit or a passing check can leave another deliverable open. For a task described in prose, the outlook identifies the available human scope or admitted plan criteria. A missing task history leaves the scope unknown.
+
+A long read can give the Coder more source than the Observer's action excerpt contains. The native receipt records differing complete-line ranges. When both the native read and its shorter excerpt end inside a single long line, each interval is null because neither result contains a complete line. For example, the Coder might have received lines 1–147 while the Observer can quote only lines 1–60 from that excerpt. The Observer can use the receipt to identify the specific missing fact and choose a narrower read. The line range alone cannot locate a faulty branch. The [checkpoint comparison](evals/2026-12-04-observer-task-outlook/README.md) shows the source bounds and remaining delivery budget for three tasks.
+
 ## Acting on an accepted suggestion
 
 When the Coder explicitly accepts a delivered edit, read, search or verification on its first reply, the runtime selects that tool and its exact arguments once. The TUI, headless coupled runs and the browser send it through their ordinary plan, evidence, scope and approval checks. The Coder can override the suggestion or defer it when it needs more evidence. A final report still requires the Coder's own completion call.

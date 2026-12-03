@@ -256,17 +256,15 @@ pub(crate) fn next_action_request(
         "en" => "English",
         _ => "Japanese",
     };
-    let case_review = if reason_hint == "authored_test_review" {
+    if reason_hint == "authored_test_review" {
         if let Some(review) = crate::observer_action::test_review::prompt(packet, language) {
             return (format!("{role_history}{review}"), Output::TestReview);
         }
-        "The Coder just received its first test coverage plan. Read the actual test source against the originally requested cases. Pick one uncovered assertion that would distinguish a broken implementation from a valid control. Give the Coder an actionable fixture, single change and expected public result while edit and recheck budget remains. If the tests already distinguish the stated cases, name the evidence and advance the remaining work.\n"
-    } else {
-        ""
-    };
+    }
     let output = Output::for_packet(packet, reason_hint);
+    let outlook = crate::observer_action::intervention::task_outlook(packet);
     let prompt = format!(
-        "{role_history}{case_review}{}\n{}\n{}",
+        "{role_history}{}\n{outlook}{}\n{}",
         crate::observer_action::intervention::prompt(packet),
         crate::observer_action::work_route::prompt(packet),
         build_next_action_body(packet, language, reason_hint, output)
@@ -292,6 +290,8 @@ fn build_next_action_body(
         (probe["id"].as_str(), probe["command"].as_str())
     {
         format!("{reason_hint}\nThe measurements before and after the scoped edits show the same difference. The observations do not identify the effect of any one edit inside that interval. For an eligible work turn, propose verify with exec for the one-record controlled experiment. Use check_id {id} alone if available, otherwise the exact command {command}. Predict which measured fields should change if rows are counted and which should stay fixed if copied from a stored total. Direct reads to any specific missing fact. After a repair run the original declared check.")
+    } else if reason_hint == "authored_test_review" {
+        "authored_test_review. If the current work turn permits a test review, compare the observed assertions with the requested cases and identify one gap.".to_owned()
     } else {
         reason_hint.to_owned()
     };
@@ -376,16 +376,15 @@ fn build_next_action_body(
     format!(
         "This is intervention mode, not critique.\n\
 Tool calls, code changes, and diff application are forbidden.\n\
-{verification_hint}Compare task_obligations.minimum_delivery.minimum_coder_requests with work_budget.next_coder_requests. When little slack remains, name the missing fact before asking for a read. Favor a grounded edit or exact check when permitted. When the minimum no longer fits, identify one achievable advance and what the next iteration must finish. Use task_obligations, work_budget and task_horizon to weigh the objective, unfinished deliverables, pending checks and remaining turns. In summary or why_this_first, connect one immediate action to what it unlocks. Where the next step depends on a result, name that decision in the reason.\n\
-Write all free-text explanations in {lang_name}. Keep enum values, tool names, and file paths in English.\n\
-Return JSON only. No markdown. No backticks. No prose outside JSON.\n\n\
+{verification_hint}Compare minimum_delivery.minimum_coder_requests with work_budget.next_coder_requests. Under pressure, name one achievable advance and the obligation to carry forward. In the primary reason connect that action to the human goal. For a probe, state which result would change the next choice.\n\
+Write explanations in {lang_name}. Preserve enum values, tool names and paths. Return JSON only.\n\n\
 Output JSON Schema (return an instance, not this schema):\n\
 {}\n\n\
 Rules:\n\
 - task_obligations is projected from the original task and native results. Its explicit artifact_scope.target_files takes precedence over a heuristic intent_anchor.target. referenced_subjects are mentioned as data, not assumed source-edit or read dependencies. Do not widen scope.\n\
-- task_obligations.work_progress preserves the original human task separately from declared proof requirements. Compare the original task and acceptance_criteria with native_file_edits, pending checks and last_done_claims before saying that only documentation or verification remains. A documentation-only requirement does not erase a source repair. A zero edit count is no recorded native file write, not proof the workspace is unchanged; exec can mutate files. Successful writes and old tests do not prove semantic repair.\n\
-- Read pending items within each task requirement. Choose from the actual remaining obligation: repair the artifact if needed, run a pending exact check, or author the final report once the other obligations are satisfied. Do not default to read_file.\n\
-- When work_progress shows repeated observations without an edit or exec, name the concrete missing fact before proposing another read. Use the current exact region if it supports a small repair; otherwise obtain only the missing region or use no-tool clarification. A returned read is not necessarily successful diagnosis and does not authorize an invented patch.\n\
+- Compare work_progress.original_human_task and acceptance_criteria with native_file_edits, pending checks and last_done_claims. A documentation-only requirement does not erase a source repair. Zero recorded writes can miss shell mutations. Writes and old checks cannot verify current behavior.\n\
+- Choose one unresolved requirement: repair its artifact, run its exact check, or author the report once the other requirements are evidenced.\n\
+- For a source hypothesis, cite code in the quoted excerpt. A read range establishes coverage. For unseen code, name the behavior to test and the observation that would change your diagnosis. When the Coder saw more than your excerpt, name the concrete missing fact before proposing another read.\n\
 - If task_obligations.diagnostic_patch is present, weigh the saved proposal against the current goal. A suggested read is for diagnosis. A suggested patch requires a new Coder call and fresh checks.\n\
 - If task_obligations.required_diagnostic_read is non-null, the next tool action must read_file that exact path. This failure location can differ from the source to repair. Do not suggest another read, edit, or check until it is observed. A no-tool clarification is allowed when uncertain.\n\
 - If task_obligations.required_recheck is present, the repair already landed: propose exec of that exact command in the workspace root before more edits or a different check. A passing automatic test for another command does not resolve it. If unable to recommend the recheck, explain the blocker.\n\

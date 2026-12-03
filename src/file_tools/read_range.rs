@@ -243,7 +243,46 @@ pub(crate) struct ObservedLines {
     pub truncated: bool,
 }
 
+/// A clipped Observer action can show fewer complete lines than the Coder received.
+#[derive(Debug, Clone, Deserialize, serde::Serialize)]
+pub(crate) struct ReadExcerpt {
+    observer_complete_lines: Option<[usize; 2]>,
+    coder_complete_lines: Option<[usize; 2]>,
+}
+
+impl ReadExcerpt {
+    fn from_prefix(lines: Option<[usize; 2]>, body: &str, visible_bytes: usize) -> Option<Self> {
+        if visible_bytes >= body.len() {
+            return None;
+        }
+        // When both views stop inside the first line, preserve that fact. An EOF
+        // range excerpt can otherwise resemble a complete final line without a newline.
+        let Some([first, last]) = lines else {
+            return Some(Self {
+                observer_complete_lines: None,
+                coder_complete_lines: None,
+            });
+        };
+        let prefix = body.get(..visible_bytes)?;
+        let count = prefix.bytes().filter(|&byte| byte == b'\n').count();
+        (count <= last - first).then(|| Self {
+            observer_complete_lines: count.checked_sub(1).map(|n| [first, first + n]),
+            coder_complete_lines: lines,
+        })
+    }
+}
+
 pub(crate) fn observed_lines(args: &Value, output: &str) -> Option<ObservedLines> {
+    observed_read(args, output, output.len()).map(|(lines, _)| lines)
+}
+
+/// `excerpt_bytes` is the byte length of the actual UTF-8 prefix in ActionEvidence.result.
+pub(crate) fn observed_read(
+    args: &Value,
+    output: &str,
+    excerpt_bytes: usize,
+) -> Option<(ObservedLines, Option<ReadExcerpt>)> {
+    let full_length = output.len();
     let request: ReadRequest = serde_json::from_value(args.clone()).ok()?;
     let (header, body) = output.split_once('\n')?;
     // The native cache wrapper repeats the original header and body.
@@ -254,6 +293,8 @@ pub(crate) fn observed_lines(args: &Value, output: &str) -> Option<ObservedLines
             output
         };
     let (header, body) = output.split_once('\n')?;
+    // Both headers in a cache hit precede the original source bytes.
+    let visible_bytes = excerpt_bytes.saturating_sub(full_length - body.len());
     let (total, bytes, suffix) = header_counts(&request.path, header)?;
     let (start, end) = if request.is_range() {
         let (start, end) = request.bounds().ok()?;
@@ -264,16 +305,23 @@ pub(crate) fn observed_lines(args: &Value, output: &str) -> Option<ObservedLines
     } else {
         (1, total)
     };
+    let coverage = |complete_lines, truncated, source: &str| {
+        let excerpt = ReadExcerpt::from_prefix(complete_lines, source, visible_bytes);
+        (
+            ObservedLines {
+                complete_lines,
+                file_lines: total,
+                truncated,
+            },
+            excerpt,
+        )
+    };
     if suffix.is_empty() {
         if start != 1 || end != total {
             return None;
         }
-        if fresh_full_body(&request.path, output).is_some() {
-            return Some(ObservedLines {
-                complete_lines: (total > 0).then_some([1, total]),
-                file_lines: total,
-                truncated: false,
-            });
+        if let Some(source) = fresh_full_body(&request.path, output) {
+            return Some(coverage((total > 0).then_some([1, total]), false, source));
         }
         // Clipped range reads always carry their range header.
         if request.is_range() {
@@ -304,11 +352,11 @@ pub(crate) fn observed_lines(args: &Value, output: &str) -> Option<ObservedLines
         if complete > end.checked_sub(start)? {
             return None;
         }
-        return Some(ObservedLines {
-            complete_lines: (complete > 0).then(|| [start, start + complete - 1]),
-            file_lines: total,
-            truncated: true,
-        });
+        return Some(coverage(
+            complete.checked_sub(1).map(|n| [start, start + n]),
+            true,
+            shown,
+        ));
     }
     // A non-EOF window ends at a newline, including when a retained excerpt
     // happens to have the requested number of lines but ends mid-line.
@@ -319,11 +367,7 @@ pub(crate) fn observed_lines(args: &Value, output: &str) -> Option<ObservedLines
     {
         return None;
     }
-    Some(ObservedLines {
-        complete_lines: Some([start, end]),
-        file_lines: total,
-        truncated: false,
-    })
+    Some(coverage(Some([start, end]), false, body))
 }
 
 /// Both successful partial reads and truncated prefixes are useful observations,
@@ -338,6 +382,68 @@ pub(crate) fn full_snapshot(text: &str) -> bool {
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn read_excerpt_uses_range_offsets_and_excludes_native_truncation_guidance() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("rows");
+        let args = serde_json::json!({"path":"rows","start_line":3,"end_line":6});
+        let read = || execute_args(&args, dir.path().to_str()).0;
+        let excerpt = |output: &str| {
+            let prefix: String = output.chars().take(2400).collect();
+            serde_json::to_value(observed_read(&args, output, prefix.len()).unwrap().1).unwrap()
+        };
+        std::fs::write(
+            &file,
+            format!(
+                "first\nsecond\nthird\n{}\nfifth\n{}\nseventh",
+                "界".repeat(2700),
+                "x".repeat(8001)
+            ),
+        )
+        .unwrap();
+        let output = read();
+        assert_eq!(
+            excerpt(&output),
+            serde_json::json!({
+                "observer_complete_lines":[3,3], "coder_complete_lines":[3,5]
+            })
+        );
+        // The clipped text cuts the *same* long line in both views.
+        std::fs::write(
+            &file,
+            format!("first\nsecond\nthird\n{}\nfifth\nsixth", "界".repeat(9000)),
+        )
+        .unwrap();
+        assert_eq!(excerpt(&read()), Value::Null);
+        let eof = serde_json::json!({"path":"rows","start_line":2,"end_line":2});
+        std::fs::write(&file, format!("first\n{}", "界".repeat(9000))).unwrap();
+        let native = execute_args(&eof, dir.path().to_str()).0;
+        let retained: String = native.chars().take(2400).collect();
+        let (coder, receipt) = observed_read(&eof, &native, retained.len()).unwrap();
+        assert!(coder.truncated && coder.complete_lines.is_none());
+        assert_eq!(
+            serde_json::to_value(receipt).unwrap(),
+            serde_json::json!({
+                "observer_complete_lines":null,"coder_complete_lines":null
+            })
+        );
+        // Exactly the same source lines remain visible even when clipping removes native JSON guidance.
+        let json = serde_json::json!({"items":[]}).to_string();
+        let full = format!(
+            "[x.json] (1 lines, {} bytes)\n{json}{}",
+            json.len(),
+            super::super::json_repair::guidance(&json)
+        );
+        assert!(observed_read(
+            &serde_json::json!({"path":"x.json"}),
+            &full,
+            full.find(&json).unwrap() + json.len()
+        )
+        .unwrap()
+        .1
+        .is_none());
+    }
 
     #[test]
     fn observed_lines_follow_the_native_body_through_eof_clipping_and_cache() {

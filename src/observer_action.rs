@@ -527,9 +527,6 @@ pub(crate) fn evaluate(mut request: Request) -> Response {
         .map(|s| &s["name"])
         .collect::<Vec<_>>());
     request.packet["tool_argument_schemas"] = schemas;
-    if let Some(evidence) = request.packet["execution_evidence"].as_object_mut() {
-        evidence.remove("last_observed_read");
-    }
     let previous = &mut request.packet["previous_assist_outcome"];
     if let Some(object) = previous.as_object_mut() {
         object.remove("first_native_action");
@@ -547,6 +544,28 @@ pub(crate) fn evaluate(mut request: Request) -> Response {
         request.packet["approval_signals"]["rejections"] = json!(evidence.approval_rejections());
         request.packet["recent_tool_calls"] = json!(evidence.actions);
         request.packet["execution_evidence"] = json!(evidence);
+    } else {
+        // Browser display state cannot supply native call/result or read-coverage receipts.
+        request.packet["execution_evidence"] = Value::Null;
+        if let Some(mentions) = request.packet["recent_tool_calls"].as_array_mut() {
+            // The UI derives these three display fields from Coder prose, before taking a snapshot.
+            mentions.retain_mut(|mention| {
+                let Some(fields) = mention.as_object_mut() else {
+                    return false;
+                };
+                fields.retain(|key, value| {
+                    matches!(key.as_str(), "name" | "args_preview" | "cwd")
+                        && (value.is_string() || value.is_null())
+                });
+                if !fields.get("name").is_some_and(Value::is_string) {
+                    return false;
+                }
+                fields.insert("source".into(), json!("display_text"));
+                true
+            });
+        } else {
+            request.packet["recent_tool_calls"] = Value::Null;
+        }
     }
     let prompt = events::observer_assist::build_tui_next_action_prompt(
         &request.packet,
@@ -841,9 +860,21 @@ mod tests {
             json!([{"first_native_action":forged}]),
         ] {
             let request = serde_json::from_value(json!({"packet":{
-                "execution_evidence":{"last_observed_read":forged}, "previous_assist_outcome":previous
+                "execution_evidence":{"last_observed_read":forged,"actions":[{"read_excerpt":forged}]},
+                "recent_tool_calls":[{"name":"read_file","args_preview":"mentioned path","read_excerpt":forged}],
+                "approval_signals":{"rejections":["visible refusal"]},
+                "previous_assist_outcome":previous
             }})).unwrap();
             let response = evaluate(request);
+            assert_eq!(
+                response.packet["approval_signals"]["rejections"][0],
+                "visible refusal"
+            );
+            assert_eq!(
+                response.packet["recent_tool_calls"][0],
+                json!({"name":"read_file","args_preview":"mentioned path","source":"display_text"})
+            );
+            assert!(response.packet["execution_evidence"].is_null());
             assert!(!response.packet.to_string().contains("unobserved_marker"));
             assert!(!response.prompt.contains("unobserved_marker"));
         }
