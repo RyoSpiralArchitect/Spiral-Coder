@@ -301,6 +301,60 @@ mod capacity_tests {
     }
 
     #[tokio::test]
+    async fn browser_coder_projects_current_checks_without_spending_an_observer_slot() {
+        use crate::work_budget::{scope, Context, WorkBudget};
+        let budget = WorkBudget::new("task", 3, None);
+        let context = Some(Context {
+            budget: budget.clone(),
+            role: "coder",
+        });
+        let task = format!(
+            "Verify the project.\n<task_requirements>\n{}\n</task_requirements>",
+            json!({"version":1,"requirements":[{"id":"suite","description":"Check both targets",
+                  "artifacts":[{"path":"guide.md","kind":"documentation"}],
+                  "checks":[{"command":"cargo test -q"},{"command":"cargo check"}]}]})
+        );
+        let mut messages = vec![
+            json!({"role":"user","content":task}),
+            json!({"role":"assistant","tool_calls":[{"id":"edit","function":{"name":"write_file",
+                "arguments":json!({"path":"guide.md","content":"Updated"}).to_string()}}]}),
+            json!({"role":"tool","tool_call_id":"edit","content":"OK: wrote 'guide.md'"}),
+        ];
+        let request = |messages: &[Value]| {
+            serde_json::from_value(json!({"packet":{},"messages":messages})).unwrap()
+        };
+        let first = scope(context.clone(), async { evaluate(request(&messages)) }).await;
+        let window = &first.packet["work_budget"]["verification_handoff"];
+        assert_eq!(first.packet["work_budget"]["next_coder_requests"], 3);
+        assert_eq!(window["pending_checks"], 2);
+        let first_command = window["next_command"].as_str().unwrap();
+        assert!(first
+            .coder_verification_hint
+            .unwrap()
+            .contains(first_command));
+        drop(budget.begin("coder", &json!({})).unwrap());
+        messages.extend([
+            json!({"role":"assistant","tool_calls":[{"id":"pass","function":{"name":"exec",
+                "arguments":json!({"command":first_command}).to_string()}}]}),
+            json!({"role":"tool","tool_call_id":"pass","content":"OK (exit_code: 0)"}),
+        ]);
+        let second = scope(context.clone(), async { evaluate(request(&messages)) }).await;
+        assert_eq!(second.packet["work_budget"]["next_coder_requests"], 2);
+        let window = &second.packet["work_budget"]["verification_handoff"];
+        assert_eq!(window["pending_checks"], 1);
+        let next = window["next_command"].as_str().unwrap();
+        assert_ne!(next, first_command);
+        assert!(second.coder_verification_hint.unwrap().contains(next));
+        drop(budget.begin("coder", &json!({})).unwrap());
+        let report = scope(context, async { evaluate(request(&messages)) }).await;
+        assert_eq!(
+            report.packet["work_budget"]["next_coder_turn"],
+            "report_only"
+        );
+        assert!(report.coder_verification_hint.is_none());
+    }
+
+    #[tokio::test]
     async fn browser_uses_live_remaining_after_reply_without_double_charging_the_observer() {
         use crate::work_budget::{scope, Context, WorkBudget};
         let budget = WorkBudget::new("task", 2, None);

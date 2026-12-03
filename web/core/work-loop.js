@@ -3,6 +3,23 @@
   const caches = new WeakMap();
   const clone = value => JSON.parse(JSON.stringify(value));
   const key = id => "spiral-coder.work.v1." + id;
+  function coderTurn(advice, projection, tools) {
+    const phase = projection.packet?.work_budget?.next_coder_turn;
+    // Persisted advice may have been accepted on an earlier turn. Preserve
+    // the Observer's own advice and response contract across the continuation.
+    const base = (advice || "").replace(/(<\/observer_advisory>)\n\[Native verification handoff\]\n[^\n]*(?=\n\n<observer_response_contract |$)/, "$1");
+    const instructions = [base];
+    if (phase === "report_only") {
+      instructions.push("Use the reserved Coder turn for the native done report. List all remaining criteria and checks if incomplete.");
+    } else if (phase === "work" && base && projection.coder_verification_hint) {
+      instructions.push(projection.coder_verification_hint);
+    }
+    return {
+      phase,
+      hint: instructions.filter(Boolean).join("\n\n"),
+      tools: phase === "report_only" ? tools.filter(t => t.function.name === "done") : tools,
+    };
+  }
   function baselineMutationIssue(obligations, tool, args, execKind) {
     const checks = obligations?.task_requirements?.pending_baselines || [];
     const mutates = ["write_file", "patch_file", "apply_diff"].includes(tool)
@@ -248,5 +265,5 @@
         return { text: fullText, finishReason, toolCalls, usage };
       };
 
-  window.SpiralCoderWork = { read, open, reserve, finish, snapshot, persist, isCurrent, isActive, runCurrent, claimAdvice, resolveApproval, updateAssists, nativeArgumentsIssue, streamChatTools, baselineMutationIssue, flatDoneEvidence, doneEvidenceItems, parseDoneEvidence, resolveDoneCheckReferences, doneEvidenceHint };
+  window.SpiralCoderWork = { coderTurn, read, open, reserve, finish, snapshot, persist, isCurrent, isActive, runCurrent, claimAdvice, resolveApproval, updateAssists, nativeArgumentsIssue, streamChatTools, baselineMutationIssue, flatDoneEvidence, doneEvidenceItems, parseDoneEvidence, resolveDoneCheckReferences, doneEvidenceHint };
 })();

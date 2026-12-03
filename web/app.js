@@ -7870,7 +7870,6 @@ state: ${agentState}`);
         };
         governor.pendingHint = "";
 
-        if (observerAdvice) sysExtras.push(observerAdvice);
         if (work.limit - work.requests.length <= 4) sysExtras.push("[Closeout budget] Reserve remaining requests for exact verification and an authored final report. Do not rerun current passed checks; report incomplete work truthfully.");
         messages[0] = { role: "system", content: SYSTEM_BASE_TEXT + "\n\n" + sysExtras.join("\n\n") };
         let streamResult;
@@ -7879,19 +7878,22 @@ state: ${agentState}`);
         try {
           const shared = await taskPost("/api/observer_action", { packet: {}, messages: messages.map((m, i) => m.role === "user" && i >= authoredLength ? { ...m, origin: "runtime" } : m), lang }, ac.signal);
           if (!current()) break;
+          const turn = window.SpiralCoderWork.coderTurn(observerAdvice, shared, [execTool, writeFileTool, readFileTool, patchFileTool, applyDiffTool, searchFilesTool, listDirTool, globTool, doneTool]);
+          if (turn.phase === "exhausted") break;
+          if (turn.hint) sysExtras.push(turn.hint);
           const obligations = shared.packet?.task_obligations;
           sharedObligations = obligations;
           if (obligations) {
             sysExtras.push("[Shared task obligations] Requirements are fixed by the original human request. Run baseline_failure checks before editing. Use native file tools for declared artifacts, then run each pending exact check separately. Your plan cannot waive these obligations.\n" + JSON.stringify(obligations));
-            messages[0] = { role: "system", content: SYSTEM_BASE_TEXT + "\n\n" + sysExtras.join("\n\n") };
           }
+          messages[0] = { role: "system", content: SYSTEM_BASE_TEXT + "\n\n" + sysExtras.join("\n\n") };
           requestReceipt = window.SpiralCoderWork.reserve(localStorage, threadId, work, "coder", messages);
           // Separate text tokens from previous turn with a blank line.
           if (display) display += "\n\n";
            streamResult = await streamChatTools({
              work_budget: budgetMeta(),
              messages,
-            tools: [execTool, writeFileTool, readFileTool, patchFileTool, applyDiffTool, searchFilesTool, listDirTool, globTool, doneTool],
+            tools: turn.tools,
              model: String(reqCfg.codeModel || reqCfg.model || ""),
              base_url: String(reqCfg.baseUrl || ""),
              api_key: resolvedKey || undefined,

@@ -50,6 +50,8 @@ pub(crate) struct Response {
     pub format_recovery: Option<suggestion::FramingRecovery>,
     pub test_recipe_retained: bool,
     pub hint: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub coder_verification_hint: Option<String>,
     pub response_contract: Option<String>,
     pub repair_prompt: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -484,7 +486,9 @@ pub(crate) fn evaluate(mut request: Request) -> Response {
         json!(agent::evidence_packet::artifact_guidance(&request.messages));
     // The browser has a native ledger on both the prompt and reply requests.
     // Without one, numeric fields describe an advisory pre-send snapshot.
-    let live = crate::work_budget::current().map(|c| c.budget.snapshot());
+    let context = crate::work_budget::current();
+    let coder_request = context.as_ref().is_some_and(|c| c.role == "coder");
+    let live = context.map(|c| c.budget.snapshot());
     let tool_root = match &live {
         Some(state) => state.tool_root.as_deref().and_then(std::path::Path::to_str),
         None => request.packet["tool_root"].as_str(),
@@ -498,11 +502,17 @@ pub(crate) fn evaluate(mut request: Request) -> Response {
     if let Some(state) = &live {
         request.packet["work_budget"] = strategy::native_budget(state);
     }
-    let before_send = live.is_none() || request.response.is_none();
+    // A Coder request uses the current slot. Only a pending Observer send
+    // consumes another shared slot before the Coder can act.
+    let before_send = live.is_none() || (!coder_request && request.response.is_none());
     let next_coder = request
         .packet
         .get_mut("work_budget")
         .and_then(|b| strategy::project_budget(b, Some(&obligations), before_send));
+    let coder_verification_hint = next_coder
+        .filter(|_| coder_request)
+        .and_then(|remaining| verification_handoff::Window::project(&obligations, remaining))
+        .map(|window| window.coder_hint(tool_root.as_deref()));
     let mut schemas =
         suggestion::tool_schemas_for(request.packet["coder_base_url"].as_str().unwrap_or(""));
     obligations.bind_observer_tools(&mut schemas);
@@ -581,6 +591,7 @@ pub(crate) fn evaluate(mut request: Request) -> Response {
             .and_then(suggestion::framing_recovery),
         test_recipe_retained,
         hint,
+        coder_verification_hint,
         response_contract,
         repair_prompt,
         reread_handoff,
