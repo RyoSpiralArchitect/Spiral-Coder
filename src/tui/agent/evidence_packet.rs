@@ -3,6 +3,8 @@
 use super::*;
 use serde::{Deserialize, Serialize};
 
+pub(crate) const ACTION_RESULT_CHAR_LIMIT: usize = 2400;
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub(crate) struct ActionEvidence {
     pub call_id: String,
@@ -217,9 +219,9 @@ pub(crate) fn project(messages: &[serde_json::Value], test_cmd: Option<&str>) ->
                     && action.executed == Some(true)
                     && action.succeeded == Some(false)
                 {
-                    super::failure_diagnostics::failure_excerpt(result, 2400)
+                    super::failure_diagnostics::failure_excerpt(result, ACTION_RESULT_CHAR_LIMIT)
                 } else {
-                    result.chars().take(2400).collect()
+                    result.chars().take(ACTION_RESULT_CHAR_LIMIT).collect()
                 },
             );
             action.cargo_inputs = crate::cargo_inputs::Receipt::from_message(message);

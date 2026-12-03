@@ -247,20 +247,27 @@ pub(crate) struct ObservedLines {
 #[derive(Debug, Clone, Deserialize, serde::Serialize)]
 pub(crate) struct ReadExcerpt {
     observer_complete_lines: Option<[usize; 2]>,
-    coder_complete_lines: [usize; 2],
+    coder_complete_lines: Option<[usize; 2]>,
 }
 
 impl ReadExcerpt {
     fn from_prefix(lines: Option<[usize; 2]>, body: &str, visible_bytes: usize) -> Option<Self> {
-        let [first, last] = lines?;
         if visible_bytes >= body.len() {
             return None;
         }
+        // When both views stop inside the first line, preserve that fact. An EOF
+        // range excerpt can otherwise resemble a complete final line without a newline.
+        let Some([first, last]) = lines else {
+            return Some(Self {
+                observer_complete_lines: None,
+                coder_complete_lines: None,
+            });
+        };
         let prefix = body.get(..visible_bytes)?;
         let count = prefix.bytes().filter(|&byte| byte == b'\n').count();
         (count <= last - first).then(|| Self {
             observer_complete_lines: count.checked_sub(1).map(|n| [first, first + n]),
-            coder_complete_lines: [first, last],
+            coder_complete_lines: lines,
         })
     }
 }
@@ -409,6 +416,18 @@ mod tests {
         )
         .unwrap();
         assert_eq!(excerpt(&read()), Value::Null);
+        let eof = serde_json::json!({"path":"rows","start_line":2,"end_line":2});
+        std::fs::write(&file, format!("first\n{}", "界".repeat(9000))).unwrap();
+        let native = execute_args(&eof, dir.path().to_str()).0;
+        let retained: String = native.chars().take(2400).collect();
+        let (coder, receipt) = observed_read(&eof, &native, retained.len()).unwrap();
+        assert!(coder.truncated && coder.complete_lines.is_none());
+        assert_eq!(
+            serde_json::to_value(receipt).unwrap(),
+            serde_json::json!({
+                "observer_complete_lines":null,"coder_complete_lines":null
+            })
+        );
         // Exactly the same source lines remain visible even when clipping removes native JSON guidance.
         let json = serde_json::json!({"items":[]}).to_string();
         let full = format!(

@@ -1,5 +1,6 @@
 //! Relate pending deliverables to retained read receipts and the known request floor.
 use crate::file_tools::read_range;
+use crate::tui::agent::evidence_packet::ACTION_RESULT_CHAR_LIMIT;
 use serde_json::{json, Value};
 
 fn sample(rows: &[Value], project: impl Fn(&Value) -> Option<Value>) -> Value {
@@ -36,8 +37,23 @@ pub(in crate::observer_action) fn current_read(packet: &Value, path: &str) -> Va
             )
         } else {
             let output = a["result"].as_str()?;
-            let lines = read_range::observed_lines(args, output)?;
-            let extent = if read_range::fresh_full_body(argument, output).is_some() {
+            let lines = if output.chars().nth(ACTION_RESULT_CHAR_LIMIT - 1).is_some() {
+                // A cap-sized prefix can look like a valid EOF even when the
+                // complete tool result was invalid. Require a full-result receipt.
+                let last = &packet["execution_evidence"]["last_observed_read"];
+                if last["call_id"] != id
+                    || last["path"] != argument
+                    || last["freshness"] != "current"
+                {
+                    return None;
+                }
+                serde_json::from_value::<read_range::ObservedLines>(last.clone()).ok()?
+            } else {
+                read_range::observed_lines(args, output)?
+            };
+            let extent = if !lines.truncated
+                && (lines.file_lines == 0 || lines.complete_lines == Some([1, lines.file_lines]))
+            {
                 "full_file"
             } else {
                 "bounded_read"
@@ -177,6 +193,57 @@ mod tests {
         assert_eq!(
             current_read(&duplicates, "small.txt"),
             "no_confirmed_current_read"
+        );
+    }
+
+    #[test]
+    fn native_eof_extent_comes_from_the_full_result_at_the_observer_limit() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("rows");
+        let args = json!({"path":"rows","start_line":2,"end_line":2});
+        let receipt = |args: &Value, result: &str| {
+            let messages = [
+                json!({"role":"user","content":"Inspect the rows."}),
+                json!({"role":"assistant","tool_calls":[{"id":"read","function":{"name":"read_file","arguments":args.to_string()}}]}),
+                json!({"role":"tool","tool_call_id":"read","content":result}),
+            ];
+            current_read(&packet(&messages), "rows")
+        };
+        let native_read = || {
+            let (output, failed) = read_range::execute_args(&args, dir.path().to_str());
+            assert!(!failed);
+            output
+        };
+        std::fs::write(&path, format!("first\n{}", "界".repeat(9000))).unwrap();
+        assert_eq!(
+            receipt(&args, &native_read()),
+            json!({"call_id":"read","native_excerpt":"partial_file","complete_lines":null})
+        );
+
+        let header_len = "[rows] (2 lines, 0000 bytes) [range: lines 2-2; partial file]\n".len();
+        std::fs::write(
+            &path,
+            format!(
+                "first\n{}",
+                "x".repeat(ACTION_RESULT_CHAR_LIMIT - header_len)
+            ),
+        )
+        .unwrap();
+        let exact = native_read();
+        assert_eq!(exact.chars().count(), ACTION_RESULT_CHAR_LIMIT);
+        assert_eq!(
+            receipt(&args, &exact),
+            json!({"call_id":"read","native_excerpt":"bounded_read","complete_lines":[2,2]})
+        );
+        assert_eq!(
+            receipt(&args, &format!("{exact}\nmalformed extra line")),
+            "no_confirmed_current_read"
+        );
+
+        let cached = "[rows] (1 lines, 2 bytes) [⚡ cached — unchanged since last read]\n[rows] (1 lines, 2 bytes)\nx\n";
+        assert_eq!(
+            receipt(&json!({"path":"rows"}), cached),
+            json!({"call_id":"read","native_excerpt":"full_file","complete_lines":[1,1]})
         );
     }
 
