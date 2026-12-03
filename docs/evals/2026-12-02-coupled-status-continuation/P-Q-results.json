@@ -1,0 +1,52 @@
+{
+  "provider": "openai",
+  "coder_model": "gpt-5.6-luna",
+  "observer_model": "gpt-5.6-luna",
+  "per_episode": {
+    "task": 32,
+    "reserved_observer": 8,
+    "additional_framing": 4
+  },
+  "P": {
+    "parent": "O",
+    "commit": "1a15203443ef250f64bc23aa86fb02b2ac7aa294",
+    "task": 32,
+    "framing": 3,
+    "fresh_checks": 4,
+    "independent_checks": 6,
+    "termination": "blocked",
+    "report_sha256": "3137340cc0d3cd42ca61a54643d82ad8548f9d015b22b6c8d786ac5d22806413"
+  },
+  "Q": {
+    "parent": "P",
+    "commit": "cff970b09e2c957ac81673b80d83d3436abc08f2",
+    "task": 19,
+    "framing": 2,
+    "fresh_checks": 6,
+    "independent_checks": 6,
+    "termination": "report_incomplete",
+    "accepted_done": false,
+    "additional_cli_controls": {
+      "finalized": true,
+      "active": false,
+      "interrupted": false,
+      "two_finalized_reuse": true,
+      "unknown_fixture": true
+    },
+    "report_sha256": "b7e9380131255b6f24740987c8af39802a04b32457582161ed9a645f6ece7fd6"
+  },
+  "P_replay": {
+    "input_messages": 601,
+    "same_inputs": true,
+    "old_coder_received_verification_hint": false,
+    "new_coder_received_verification_hint": true,
+    "window": {
+      "check_shortfall": 2,
+      "coder_work_slots": 3,
+      "next_command": "python3 -S -m unittest -v scripts.status_visible",
+      "pending_checks": 5,
+      "report_slots": 1
+    }
+  },
+  "Q_live_verification_handoff_deliveries": 0
+}

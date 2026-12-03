@@ -31,3 +31,11 @@ Apply the first patch to the benchmark candidate prepared from `7ad8be4dca4bea60
 ## Replaying O's six recovery refusals
 
 The replay restored O's native session immediately before each of the six refused calls. The revised Coder gate and advisory preview admitted all five requests for the declared Rust integration target and held the unrelated Python check. The failed automatic suite remained outstanding in all six prefixes. This model-free replay measured routing decisions. O's original terminal result remains blocked. [Per-call decisions and session hash](O-recovery-replay.json)
+
+## Continuations from O and P
+
+P repaired the finalized-ledger duplicate request ID and the interrupted-fixture expectation. After a subsequent parent-linkage edit, P ran four of the six required commands and reported the other two as outstanding. The independently built terminal passed all six.
+
+Q ran those two commands first, added a finalized row-to-ledger task ID check, then ran all six commands successfully on its final revision. During closeout the Observer emitted an invalid envelope and its single repair was rejected. The Coder's blocked report omitted the required test coverage entry. Q ended as `report_incomplete` with 13 task requests unused. Both terminals still accepted duplicate request IDs in active and interrupted pending ledgers. An isolated operator reference rejected both and preserved cross-ledger ID reuse.
+
+On a 601-message prefix of P, the new handoff identified five pending checks, three available verification calls and one report call. Q completed its checks before the advisory window opened. Each episode restored the archived parent ledger through the experimental continuation adapter and used the original task prompt. [P and Q measurements](P-Q-results.json)
