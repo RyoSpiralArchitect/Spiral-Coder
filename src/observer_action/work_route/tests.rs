@@ -280,6 +280,13 @@ fn pending_sweep_reaches_both_roles_before_the_report_reservation() {
             &format!("OK: wrote '{path}'"),
         );
     }
+    // Formatting is declared last, so an expensive test would be invalidated
+    // if we followed declaration order and the formatter needed a repair.
+    let original = messages[0]["content"].as_str().unwrap();
+    messages[0]["content"] = json!(original.replace(
+        r#""command":"cargo test""#,
+        r#""command":"cargo fmt --all -- --check""#
+    ));
     let raw = json!({"summary":"Read the implementation.","suggestions":[{"kind":"read","reason":"Inspect ledger handling.","confidence":0.92,"suggested_tool":"read_file","suggested_args":{"path":"src/ledger.rs"}}]}).to_string();
     let replay = |messages: &[Value], remaining, raw: &str| {
         super::super::evaluate(serde_json::from_value(json!({"packet":{"tool_root":"/work","work_budget":{
@@ -289,9 +296,11 @@ fn pending_sweep_reaches_both_roles_before_the_report_reservation() {
     for (remaining, work_slots, shortfall) in [(3, 2, 0), (2, 1, 1)] {
         let result = replay(&messages, remaining, &raw);
         assert!(result.issue.is_none(), "{:?}", result.issue);
-        let cmd = result.packet["task_obligations"]["pending_exact_checks"][0]
-            .as_str()
-            .unwrap();
+        let cmd = "cargo fmt --all -- --check";
+        assert_eq!(
+            result.packet["task_obligations"]["pending_exact_checks"],
+            json!(["cargo test --test ledger", cmd])
+        );
         assert_eq!(
             result.packet["work_budget"]["verification_handoff"],
             json!({

@@ -60,15 +60,7 @@ impl Contract {
                 && requirements.pending_artifact_paths.is_empty()
                 && requirements.pending_baselines.is_empty()
             {
-                pending
-                    .iter()
-                    .find(|command| {
-                        matches!(
-                            command.as_str(),
-                            "cargo fmt --all -- --check" | "cargo fmt -- --check"
-                        )
-                    })
-                    .cloned()
+                super::task_obligations::pending_format_check(pending).map(str::to_owned)
             } else {
                 None
             },

@@ -109,6 +109,15 @@ pub(crate) enum CoderTurn {
     Work,
 }
 
+pub(crate) fn pending_format_check(pending: &[String]) -> Option<&str> {
+    pending.iter().map(String::as_str).find(|command| {
+        matches!(
+            *command,
+            "cargo fmt --all -- --check" | "cargo fmt -- --check"
+        )
+    })
+}
+
 impl TaskObligations {
     pub(crate) fn can_offer_test_recipe(&self, path: &str, remaining: Option<usize>) -> bool {
         self.required_diagnostic_read.is_none()

@@ -1,6 +1,6 @@
 //! Propose the next native verification when the remaining checks and report
 //! would consume every available Coder turn. The Coder may choose another action.
-use crate::tui::agent::task_obligations::{CoderTurn, TaskObligations};
+use crate::tui::agent::task_obligations::{pending_format_check, CoderTurn, TaskObligations};
 use serde::Serialize;
 use serde_json::json;
 
@@ -31,7 +31,8 @@ impl<'a> Window<'a> {
         }
         let coder_work_slots = remaining.checked_sub(1)?;
         Some(Self {
-            next_command: pending.first()?,
+            next_command: pending_format_check(pending)
+                .or_else(|| pending.first().map(String::as_str))?,
             pending_checks: pending.len(),
             coder_work_slots,
             report_slots: 1,
