@@ -349,6 +349,7 @@ async fn run_iteration(
         let mut returned_blocked_report = false;
         while app.coder.streaming {
             drain(&mut app, &mut coder_rx, PaneId::Coder, &trace).await?;
+            if super::report_closeout::maybe_correct(&mut app, &coder_tx).await { continue; }
             if app.coder_completed == Some(true)
                 || app.report_closeout_attempted
                 || args.without_observer

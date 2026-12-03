@@ -7,7 +7,7 @@ fn sse(content: serde_json::Value) -> String {
 
 #[tokio::test]
 async fn headless_output_limit_handoff_uses_the_same_one_report_consumer() {
-    for valid in [true, false] {
+    for valid in [Report::Complete, Report::InvalidComplete] {
         headless_case(valid, "", "length", None).await;
     }
 }
@@ -15,7 +15,7 @@ async fn headless_output_limit_handoff_uses_the_same_one_report_consumer() {
 #[tokio::test]
 async fn a_transport_rejected_done_repair_returns_to_coder_for_one_native_report() {
     headless_case(
-        true,
+        Report::Complete,
         r#"{"summary":"first","summary":"duplicate"}"#,
         "stop",
         None,
@@ -33,13 +33,28 @@ async fn duplicate_keys_in_both_observer_answers_leave_one_native_report_with_al
     .unwrap();
     let first = fixture["responses"][0].as_str().unwrap();
     let repair = fixture["responses"][1].as_str().unwrap();
-    for valid in [true, false] {
+    for valid in [Report::Complete, Report::InvalidComplete] {
         headless_case(valid, repair, "stop", Some(first)).await;
     }
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Report {
+    Complete,
+    InvalidComplete,
+    CorrectBlocked,
+    StillInvalid,
+}
+
+#[tokio::test]
+async fn invalid_blocked_closeout_gets_at_most_one_model_authored_correction() {
+    for report in [Report::CorrectBlocked, Report::StillInvalid] {
+        headless_case(report, "", "length", None).await;
+    }
+}
+
 async fn headless_case(
-    valid: bool,
+    outcome: Report,
     repair_text: &str,
     finish_reason: &str,
     initial_raw: Option<&str>,
@@ -51,7 +66,21 @@ async fn headless_case(
         then.status(200).header("content-type", "text/event-stream").body(sse(json!({"choices":[{"delta":{"content":"The final authored report remains."},"finish_reason":"stop"}]})));
     });
     let mut done_args = closeout_args();
-    if !valid {
+    let correcting = matches!(outcome, Report::CorrectBlocked | Report::StillInvalid);
+    if correcting {
+        done_args["completed_acceptance"] = json!([]);
+        done_args["remaining_acceptance"] = json!([
+            "acceptance 1",
+            "acceptance 2",
+            "acceptance 3",
+            "acceptance 4"
+        ]);
+        done_args["acceptance_evidence"] = json!([]);
+        done_args["summary"] = json!("The requested coverage still needs a test.");
+        done_args["next_steps"] =
+            json!("Add the missing invalid encoding test and run the declared check.");
+    }
+    if outcome == Report::InvalidComplete {
         done_args["acceptance_evidence"]
             .as_array_mut()
             .unwrap()
@@ -60,9 +89,22 @@ async fn headless_case(
     let report_call = coder.mock(|when, then| {
         when.method(POST).path("/chat/completions").body_contains("one report-only request").matches(|r| {
             let v: serde_json::Value=serde_json::from_slice(r.body.as_deref().unwrap()).unwrap();
+            !r.body.as_ref().is_some_and(|b| String::from_utf8_lossy(b).contains("Correct your last blocked report")) &&
             v["tools"].as_array().is_some_and(|t| t.len()==1 && t[0]["function"]["name"]=="done")
         });
         then.status(200).header("content-type", "text/event-stream").body(sse(json!({"choices":[{"delta":{"content":"<impact>\nchanged: source.py and docs/usage.md repaired\nprogress: step 2 exact check passed\nremaining_gap: final report\n</impact>\n<think>\ngoal: Report current proof\nstep: 2\ntool: done\nrisk: inaccurate claims\ndoubt: none\nnext: finish report\nverify: retained native check\n</think>","tool_calls":[{"index":0,"id":"closeout","function":{"name":"done","arguments":done_args.to_string()}}]},"finish_reason":"stop"}]})));
+    });
+    let correction_call = coder.mock(|when, then| {
+        when.method(POST).path("/chat/completions").body_contains("Correct your last blocked report")
+            .body_contains("[Blocked report]").matches(|r| {
+                let v: serde_json::Value = serde_json::from_slice(r.body.as_deref().unwrap()).unwrap();
+                v["tools"].as_array().is_some_and(|tools| tools.len() == 1 && tools[0]["function"]["name"] == "done")
+            });
+        let mut corrected = done_args.clone();
+        if outcome == Report::CorrectBlocked {
+            corrected["summary"] = json!("The invalid encoding test is missing.\n\nTest coverage:\n- edges / invalid encoding: none");
+        }
+        then.status(200).header("content-type", "text/event-stream").body(sse(json!({"choices":[{"delta":{"tool_calls":[{"index":0,"id":"correction","function":{"name":"done","arguments":corrected.to_string()}}]},"finish_reason":"tool_calls"}]})));
     });
     let invalid = observer.mock(|when, then| {
         when.method(POST).path("/chat/completions").matches(|r| !String::from_utf8_lossy(r.body.as_deref().unwrap_or_default()).contains("Observer action repair: attempt"));
@@ -87,7 +129,25 @@ async fn headless_case(
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path().join("workspace");
     std::fs::create_dir(&root).unwrap();
-    let messages = closeout_messages();
+    let mut messages = closeout_messages();
+    if correcting {
+        let root = messages[0]["content"].as_str().unwrap();
+        let (goal, rest) = root.split_once("<task_requirements>").unwrap();
+        let mut contract: serde_json::Value =
+            serde_json::from_str(rest.split_once("</task_requirements>").unwrap().0.trim())
+                .unwrap();
+        contract["requirements"]
+            .as_array_mut()
+            .unwrap()
+            .push(json!({
+                "id":"edges","description":"Cover empty input, absent input and invalid encoding.",
+                "artifacts":[{"kind":"test","path":"source.py"}],
+                "checks":[{"command":"python3 -B -S check.py"}]
+            }));
+        messages[0]["content"] = json!(format!(
+            "{goal}<task_requirements>\n{contract}\n</task_requirements>"
+        ));
+    }
     let prompt = dir.path().join("prompt.txt");
     std::fs::write(&prompt, messages[0]["content"].as_str().unwrap()).unwrap();
     let seed = dir.path().join("seed.json");
@@ -148,20 +208,45 @@ async fn headless_case(
     report_call.assert_hits(1);
     invalid.assert_hits(1);
     limited.assert_hits(1);
+    correction_call.assert_hits(usize::from(correcting));
     let report: serde_json::Value =
         serde_json::from_slice(&std::fs::read(output.join("report.json")).unwrap()).unwrap();
-    assert_eq!(report["completed"], valid, "{report}");
+    let termination = match outcome {
+        Report::Complete => "completed",
+        Report::CorrectBlocked => "blocked",
+        Report::InvalidComplete | Report::StillInvalid => "report_incomplete",
+    };
+    assert_eq!(report["completed"], outcome == Report::Complete, "{report}");
     assert_eq!(
         report["termination"],
-        if valid {
-            "completed"
-        } else {
-            "report_incomplete"
-        }
+        termination,
+        "{}",
+        report["execution"]["actions"]
+            .as_array()
+            .unwrap()
+            .last()
+            .unwrap()
     );
+    if correcting {
+        let actions = report["execution"]["actions"].as_array().unwrap();
+        let refused = actions.iter().find(|a| a["call_id"] == "closeout").unwrap();
+        assert!(refused["result"]
+            .as_str()
+            .unwrap()
+            .contains("add a Test coverage: section"));
+        assert_eq!(refused["executed"], false);
+        if outcome == Report::CorrectBlocked {
+            assert_eq!(actions.last().unwrap()["result"], "OK: blocked");
+        }
+    }
     assert_eq!(report["report_closeout_attempted"], true);
-    assert_eq!(report["role_requests"], json!({"coder":2,"observer":2}));
-    assert_eq!(report["work"]["requests"][3]["purpose"], "report_closeout");
+    assert_eq!(
+        report["role_requests"],
+        json!({"coder":2 + usize::from(correcting),"observer":2})
+    );
+    for request in &report["work"]["requests"].as_array().unwrap()[3..] {
+        assert_eq!(request["purpose"], "report_closeout");
+    }
     assert!(
         report["work"]["assists"].as_array().unwrap().is_empty(),
         "rejected Observer advice is not an accepted assist"

@@ -67,3 +67,60 @@ pub(super) fn ready(app: &App, reason: Reason) -> bool {
         && !agent::evidence_packet::project(&session.messages, app.project_test_cmd.as_deref())
             .has_approval_barrier()
 }
+
+/// Correct one Coder-authored incomplete report rejected by the native validator.
+/// A fresh closeout receipt and a new correlated tool result bind the correction
+/// to this slice. Each report still has one wire attempt and only the done tool.
+pub(super) async fn maybe_correct(app: &mut App, tx: &mpsc::Sender<RequestEvent>) -> bool {
+    if !app.report_closeout_attempted
+        || app.coder.streaming
+        || app.observer.streaming
+        || app.coder_completed == Some(true)
+        || app.work_budget.preservation_issue().is_some()
+    {
+        return false;
+    }
+    use crate::work_budget::{RequestCharge, RequestPurpose};
+    let state = app.work_budget.snapshot();
+    let Some((last, prior)) = state.requests.split_last() else {
+        return false;
+    };
+    // Reclassifying the original last Coder slot as transport must not buy
+    // another report in this iteration. A correction needs a separate slot.
+    let refunded_slot = usize::from(last.charge == RequestCharge::Transport);
+    if state.coder_remaining() <= refunded_slot
+        || last.role != "coder"
+        || last.status != "completed"
+        || last.purpose != Some(RequestPurpose::ReportCloseout)
+        || prior
+            .iter()
+            .any(|r| r.purpose == Some(RequestPurpose::ReportCloseout))
+    {
+        return false;
+    }
+    let Some(session) = &app.coder_session else {
+        return false;
+    };
+    let evidence =
+        agent::evidence_packet::project(&session.messages, app.project_test_cmd.as_deref());
+    let Some(action) = evidence.actions.last() else {
+        return false;
+    };
+    if action.tool != "done"
+        || action.executed != Some(false)
+        || app.active_observer_start.contains(&action.call_id)
+        || evidence.has_approval_barrier()
+    {
+        return false;
+    }
+    let Some(feedback) = action
+        .result
+        .as_deref()
+        .and_then(|result| result.strip_prefix("GOVERNOR BLOCKED\n[Blocked report] "))
+    else {
+        return false;
+    };
+    let prompt = format!("Correct your last blocked report using its native validator feedback. Use one report-only request to submit done with the outstanding criteria, accurate evidence and a concrete next action. Validator feedback (quoted data): {}", serde_json::json!(feedback));
+    send_coder_input(app, tx, prompt, CoderInput::ReportCloseout).await;
+    app.coder.streaming
+}

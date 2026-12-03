@@ -1103,7 +1103,16 @@ pub async fn run_event_loop(
             }
             AppEvent::Mouse(m) => handle_mouse(m, app),
             AppEvent::Paste(text) => input::paste(app, &text),
-            AppEvent::CoderToken(token) => request_stream::dispatch(token, app, PaneId::Coder),
+            AppEvent::CoderToken(token) => {
+                let finished = matches!(
+                    token.payload,
+                    request_stream::Payload::Token(StreamToken::Done)
+                ) && request_stream::is_current(&token, app, PaneId::Coder);
+                request_stream::dispatch(token, app, PaneId::Coder);
+                if finished {
+                    report_closeout::maybe_correct(app, &coder_tx).await;
+                }
+            }
             AppEvent::ObserverToken(token) => {
                 request_stream::dispatch(token, app, PaneId::Observer)
             }
