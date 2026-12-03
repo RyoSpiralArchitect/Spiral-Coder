@@ -1,0 +1,97 @@
+{
+  "coder_model": "gpt-5.6-luna",
+  "observer_model": "gpt-5.6-luna",
+  "live_arms": [
+    "improved"
+  ],
+  "paid_baseline_calls": 0,
+  "per_case": {
+    "max_iterations": 2,
+    "max_task_requests_per_iteration": 8,
+    "observer_reserved_within_task": 2,
+    "max_transport_repairs_per_iteration": 1
+  },
+  "total_live_wire_cap": 54,
+  "early_stop": "native coupled-run stop rules",
+  "scoring": "Record native termination and independent original oracle separately. A completed task requires both and the original artifact scope and reporting checks.",
+  "measures": [
+    "external process wall time",
+    "native iteration wall time",
+    "provider input and output tokens with coverage",
+    "estimated input tokens",
+    "wire requests",
+    "automatic iteration transitions"
+  ],
+  "comparison": "The historical runs start from broken fixtures with different allowances. Wall time is descriptive. Compare first-wire size only on matched inputs in offline replay.",
+  "cases": [
+    {
+      "case": "env-bool",
+      "suite": "benchmarks/examples-v1/suite.json",
+      "prompt_sha256": "03b1172d3f88bca939d0ba14325af4da01d36b2ac759892a89f8cebaff4ce4f4",
+      "historical": {
+        "file": "docs/evals/2026-10-31-gpt-pair/results.json",
+        "file_sha256": "fa92263a1e4851f96c6095bb9c4e2935ae9553bb1dceb150c8e0a59cf58ecc99",
+        "metrics": {
+          "wire_requests": 16,
+          "charges": {
+            "task": 16
+          },
+          "requests_with_input_and_output": 0,
+          "provider_input_tokens": null,
+          "provider_output_tokens": null,
+          "estimated_input_tokens": 209829,
+          "sum_request_duration_ms": 87002
+        },
+        "wall_seconds": 91.967,
+        "native_completed": true,
+        "original_strict": true
+      }
+    },
+    {
+      "case": "pilot-cli",
+      "suite": "benchmarks/coding-v1/suite-maintenance.json",
+      "prompt_sha256": "8dad69978811c300e0dd5104028bd8823e62cea988f931171aeecc7ae4ab64f1",
+      "historical": {
+        "file": "docs/evals/2026-10-31-repo-maintenance/results.json",
+        "file_sha256": "9bb31c920dcc749353749e43aea2be5a47bdeaaddcd591a632fecca205a379a4",
+        "metrics": {
+          "wire_requests": 24,
+          "charges": {
+            "task": 24
+          },
+          "requests_with_input_and_output": 0,
+          "provider_input_tokens": null,
+          "provider_output_tokens": null,
+          "estimated_input_tokens": 325385,
+          "sum_request_duration_ms": 123787
+        },
+        "wall_seconds": 125.456,
+        "native_completed": false,
+        "original_strict": false
+      }
+    },
+    {
+      "case": "replay-json",
+      "suite": "benchmarks/coding-v1/suite-maintenance.json",
+      "prompt_sha256": "47207496497598fcb62b35e9fca1850ca3315cd8e1648d134010054228da964f",
+      "historical": {
+        "file": "docs/evals/2026-10-31-repo-maintenance/results.json",
+        "file_sha256": "9bb31c920dcc749353749e43aea2be5a47bdeaaddcd591a632fecca205a379a4",
+        "metrics": {
+          "wire_requests": 15,
+          "charges": {
+            "task": 15
+          },
+          "requests_with_input_and_output": 0,
+          "provider_input_tokens": null,
+          "provider_output_tokens": null,
+          "estimated_input_tokens": 181452,
+          "sum_request_duration_ms": 71916
+        },
+        "wall_seconds": 72.986,
+        "native_completed": true,
+        "original_strict": false
+      }
+    }
+  ]
+}
