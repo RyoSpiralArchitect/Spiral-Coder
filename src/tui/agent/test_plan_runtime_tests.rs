@@ -136,6 +136,7 @@ async fn declared_cases_return_the_first_funded_test_plan_to_the_observer() {
     assert_eq!(properties["suggestions"]["maxItems"], 1);
     assert!(prompt.contains("a JSON boolean") && prompt.contains("an array containing one object"));
     assert!(prompt.starts_with("Review the Coder's current test assertions"));
+    assert_eq!(prompt.matches("[Task outlook]").count(), 1);
     assert!(prompt.contains("absent names") && prompt.contains(CHECK));
     assert_eq!(prompt.matches("def test_valid_record()").count(), 1);
     assert!(!prompt.contains("two distinguishable") && !prompt.contains("symbolic link"));
@@ -154,7 +155,9 @@ async fn declared_cases_return_the_first_funded_test_plan_to_the_observer() {
         let (parent, key) = pointer.rsplit_once('/').unwrap();
         blocked.pointer_mut(parent).unwrap()[key] = value;
         assert!(crate::observer_action::test_review::prompt(&blocked, "English").is_none(), "{pointer}");
-        let (_, route) = crate::tui::events::observer_assist::next_action_request(&blocked, "en", "authored_test_review");
+        let (fallback, route) = crate::tui::events::observer_assist::next_action_request(&blocked, "en", "authored_test_review");
+        assert_eq!(fallback.matches("[Task outlook]").count(), 1, "{pointer}");
+        assert!(!fallback.contains("just received its first test coverage plan"), "{pointer}");
         assert_ne!(route, crate::observer_action::diagnostic::Output::TestReview, "{pointer}");
     }
     // At the floor, the Coder still gets the plan, with no handoff that would take its last action.

@@ -42,6 +42,7 @@ struct Artifact<'a> {
     kinds: BTreeSet<&'a str>,
     requirement_ids: BTreeSet<&'a str>,
     native_edit_recorded: Option<bool>,
+    current_read: Value,
 }
 
 #[derive(Debug, Serialize)]
@@ -82,8 +83,8 @@ fn strings(value: &Value) -> Option<BTreeSet<&str>> {
     value.as_array()?.iter().map(Value::as_str).collect()
 }
 
-fn artifacts(obligations: &Value) -> Option<Listed<Artifact<'_>>> {
-    let status = &obligations["task_requirements"];
+fn artifacts(packet: &Value) -> Option<Listed<Artifact<'_>>> {
+    let status = &packet["task_obligations"]["task_requirements"];
     if status["declared"] != true {
         return None;
     }
@@ -100,12 +101,17 @@ fn artifacts(obligations: &Value) -> Option<Listed<Artifact<'_>>> {
                 kinds: BTreeSet::new(),
                 requirement_ids: BTreeSet::new(),
                 native_edit_recorded: pending.as_ref().map(|p| !p.contains(path)),
+                current_read: Value::Null,
             });
             artifact.kinds.insert(kind);
             artifact.requirement_ids.insert(id);
         }
     }
-    Some(Listed::new(paths.into_values(), 16))
+    let mut listed = Listed::new(paths.into_values(), 16);
+    for artifact in &mut listed.items {
+        artifact.current_read = super::intervention::current_read(packet, artifact.path);
+    }
+    Some(listed)
 }
 
 fn cases(value: &Value) -> Listed<Case<'_>> {
@@ -184,7 +190,7 @@ fn project(packet: &Value) -> Route<'_> {
     Route {
         version: 1,
         current_prerequisites: prerequisites,
-        artifacts: artifacts(o),
+        artifacts: artifacts(packet),
         test_review: tests.as_object().map(|_| TestReview {
             dedicated_cases: cases(&tests["test_only_requirements"]),
             shared_behavior_rules: cases(&tests["shared_requirements"]),
@@ -207,11 +213,11 @@ pub(crate) fn prompt(packet: &Value) -> String {
     let route = project(packet);
     let identity = super::identity_scope::guidance(packet);
     format!(
-        "[Whole-task route]\n{}\n{identity}Plan backward from the human's requested behavior and a truthful final report. This is a native obligation map, not a semantic assessment: an edit receipt, a test function or a passing check does not establish coverage of a requirement. Reassess the current strategy against the whole task, including implementation, public tests, documentation and final evidence. Identify the most consequential unfinished or uncertain requirement.\n\
-Choose one achievable milestone and its next action. Compare continuing the current route with one feasible alternative, using the evidence each would produce and the requests left. Honor current_prerequisites and the native offered tools. Keep the admitted goal and acceptance criteria; this is not a request to replan on every turn.\n\
-Review validation rules in both directions. From the declared contract and observed producer/schema, identify the unit that owns each identity or counter and where it resets. A negative test establishes a rejection for one input; it does not establish that independently valid units can still be composed. Look for one missing positive composition control across an ownership boundary, such as combining valid records, sessions or batches under the documented aggregation rules. Do not silently extend a local uniqueness rule across owners or retain per-unit state across a reset. If the ownership is unclear, identify the precise producer or schema observation needed. Prefer one scope-relevant control with a decision consequence over expanding into a general review. These are questions for source-grounded reasoning, not new requirements or inferred defects.\n\
-Before more implementation or a final check sweep, inspect the test_review cases against the current test source. If tests have not been written, consider a small public behavior test for the next implementation milestone now; if they exist, examine a passing control and one changed invariant per negative case. Explain any deferred work. The budget counts are optimistic request lower bounds, not time estimates: unknown diagnosis, reads, failed attempts and semantic test gaps cost extra. checks_after_next_edit includes checks that a further edit would invalidate. Reserve room for those checks and one authored report after the last mutation. If finishing does not fit, choose a useful advance and a concrete continuation instead of implying completion.\n\
-In the primary reason, name the current evidence, the milestone this action unlocks and what result would change the next action. On general turns, use why_this_first for the short route from that milestone through the remaining deliverables; use fallback for a specific observed failure condition and a different feasible route. These existing optional fields reach the Coder as advice. On diagnostic or exhausted turns, keep the restricted output schema and place the relevant milestone or continuation in the reason. Carry each report_outcome_rows item verbatim on its own line in the eventual summary.\n",
+        "[Whole-task route]\n{}\n{identity}Work backward from the human goal and the evidence a final report would need. Across implementation, tests and documentation, identify one unfinished or uncertain deliverable. An edit receipt establishes a write. Judge behavior against the requested outcome and current checks.\n\
+Compare the present route with one feasible alternative. In the primary reason, connect a current observation to the milestone it unlocks and say what result would change the next choice. Respect the admitted plan, current_prerequisites and offered tools.\n\
+When reviewing identity or counters, use the producer or schema to identify the owner and reset boundary. If IDs are scoped locally, compare valid reuse across owners with an invalid duplicate within one owner. If the boundary is unknown, identify the evidence needed before changing the rule.\n\
+Compare test_review with actual assertions. Consider a public behavior test with a passing control and one changed invariant. Name deferred coverage. The request floor allows for each check and an authored report after the last mutation. Failures or missing evidence take additional turns. If the floor exceeds capacity, name what the next iteration must finish.\n\
+On general turns, use why_this_first for the route through the remaining deliverables and fallback for a result that would change it. On restricted turns, put the next milestone in reason. Preserve report_outcome_rows verbatim, one per line in the eventual summary.\n",
         crate::tui::agent::context_compaction::render(&serde_json::to_value(route).expect("route serializes"))
     )
 }

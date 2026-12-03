@@ -9,6 +9,8 @@ pub(crate) struct ActionEvidence {
     pub tool: String,
     pub arguments: serde_json::Value,
     pub result: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub read_excerpt: Option<crate::file_tools::read_range::ReadExcerpt>,
     /// Runtime execution directory from the full correlated result.
     #[serde(skip)]
     pub(crate) exec_cwd: Option<String>,
@@ -112,6 +114,7 @@ pub(crate) fn project(messages: &[serde_json::Value], test_cmd: Option<&str>) ->
     let mut cargo_input_handoff = None;
     let mut result_step = 0;
     let mut read_results = Vec::new();
+    let mut bindings = std::collections::HashMap::<&str, (usize, usize)>::new();
     let mut implied_barrier = 0;
     for message in messages {
         if message["role"] == "user"
@@ -133,9 +136,14 @@ pub(crate) fn project(messages: &[serde_json::Value], test_cmd: Option<&str>) ->
         }
         if let Some(calls) = message["tool_calls"].as_array() {
             for call in calls {
-                if let (Some(id), Some(name)) =
-                    (call["id"].as_str(), call["function"]["name"].as_str())
-                {
+                let Some(id) = call["id"].as_str() else {
+                    continue;
+                };
+                bindings.entry(id).or_default().0 += 1;
+                if let Some(name) = call["function"]["name"].as_str() {
+                    if name == "read_file" && message["role"] != "assistant" {
+                        continue;
+                    }
                     actions.push(ActionEvidence {
                         call_id: id.into(),
                         tool: name.into(),
@@ -144,6 +152,7 @@ pub(crate) fn project(messages: &[serde_json::Value], test_cmd: Option<&str>) ->
                             .and_then(|s| serde_json::from_str(s).ok())
                             .unwrap_or(serde_json::Value::Null),
                         result: None,
+                        read_excerpt: None,
                         exec_cwd: None,
                         cargo_inputs: None,
                         executed: None,
@@ -157,6 +166,9 @@ pub(crate) fn project(messages: &[serde_json::Value], test_cmd: Option<&str>) ->
         }
         if message["role"] == "tool" {
             result_step += 1;
+            if let Some(id) = message["tool_call_id"].as_str() {
+                bindings.entry(id).or_default().1 += 1;
+            }
             let Some((index, action)) = actions
                 .iter_mut()
                 .enumerate()
@@ -227,35 +239,55 @@ pub(crate) fn project(messages: &[serde_json::Value], test_cmd: Option<&str>) ->
     let (_, mutation_step, build, behavioral, _) =
         restore_done_gate_from_messages(messages, test_cmd);
     super::current_evidence::mark(&mut actions, messages, test_cmd, mutation_step);
-    let last_observed_read = read_results.into_iter().rev().find_map(|(index, output)| {
-        let a = &actions[index];
-        let path = a.arguments["path"].as_str()?;
-        if a.call_id.is_empty() || a.call_id.len() > 240 || path.len() > 512 {
-            return None;
-        }
-        let lines = crate::file_tools::read_range::observed_lines(&a.arguments, output)?;
-        if actions
-            .iter()
-            .filter(|other| other.call_id == a.call_id)
-            .take(2)
-            .count()
-            != 1
+    use super::current_evidence::Freshness;
+    for action in actions.iter_mut().filter(|a| a.tool == "read_file") {
+        if bindings
+            .get(action.call_id.as_str())
+            .is_some_and(|&(calls, results)| calls > 1 || results > 1)
         {
-            return None;
+            action.freshness = Freshness::Ambiguous;
+        } else if action.freshness == Freshness::Current
+            && action
+                .result_step
+                .is_some_and(|step| step <= implied_barrier)
+        {
+            action.freshness = Freshness::BeforeMutation;
         }
-        Some(ObservedRead {
-            lines,
-            call_id: a.call_id.clone(),
-            path: path.to_owned(),
-            freshness: if a.freshness == super::current_evidence::Freshness::Current
-                && a.result_step.is_some_and(|step| step <= implied_barrier)
-            {
-                super::current_evidence::Freshness::BeforeMutation
-            } else {
-                a.freshness
-            },
-        })
-    });
+    }
+    let mut last_observed_read = None;
+    for (index, output) in read_results.into_iter().rev() {
+        let action = &mut actions[index];
+        let current = action.freshness == Freshness::Current;
+        let excerpt_bytes = action.result.as_deref().map_or(0, str::len);
+        if last_observed_read.is_some() && (!current || excerpt_bytes == output.len()) {
+            continue;
+        }
+        let Some(path) = action.arguments["path"].as_str() else {
+            continue;
+        };
+        if action.call_id.is_empty()
+            || action.call_id.len() > 240
+            || path.len() > 512
+            || action.freshness == Freshness::Ambiguous
+        {
+            continue;
+        }
+        if let Some((lines, excerpt)) =
+            crate::file_tools::read_range::observed_read(&action.arguments, output, excerpt_bytes)
+        {
+            if current {
+                action.read_excerpt = excerpt;
+            }
+            if last_observed_read.is_none() {
+                last_observed_read = Some(ObservedRead {
+                    lines,
+                    call_id: action.call_id.clone(),
+                    path: path.to_owned(),
+                    freshness: action.freshness,
+                });
+            }
+        }
+    }
     ExecutionPacket {
         actions,
         last_observed_read,
@@ -366,4 +398,100 @@ pub(crate) fn acceptance_issue(
     )
     .err()
     .map(|error| format!("Suggested done has invalid acceptance evidence: {error}"))
+}
+
+#[cfg(test)]
+mod read_excerpt_tests {
+    use super::*;
+    use serde_json::{json, Value};
+
+    fn read(messages: &mut Vec<Value>, id: &str, args: Value, output: String) {
+        messages.push(
+            json!({"role":"assistant","tool_calls":[{"id":id,"function":{
+                "name":"read_file","arguments":args.to_string()
+            }}]}),
+        );
+        messages.push(json!({"role":"tool","tool_call_id":id,"content":output}));
+    }
+
+    fn full(path: &str, text: &str) -> String {
+        format!(
+            "[{path}] ({} lines, {} bytes)\n{text}",
+            text.lines().count(),
+            text.len()
+        )
+    }
+
+    #[test]
+    fn every_current_read_distinguishes_observer_excerpt_from_coder_lines() {
+        let mut messages = vec![json!({"role":"user","content":"Inspect the three files."})];
+        let text = format!("first\n{}\nlast", "界".repeat(2490));
+        read(&mut messages, "wide", json!({"path":"a"}), full("a", &text));
+        let cached = full("b", &"α".repeat(3000));
+        let header = cached.lines().next().unwrap();
+        read(
+            &mut messages,
+            "cache",
+            json!({"path":"b"}),
+            format!("{header} [⚡ cached — unchanged since last read]\n{cached}"),
+        );
+        read(
+            &mut messages,
+            "short",
+            json!({"path":"c"}),
+            full("c", "one\ntwo"),
+        );
+        let packet = json!(project(&messages, None));
+        assert_eq!(
+            packet["actions"][0]["read_excerpt"],
+            json!({"observer_complete_lines":[1,1],"coder_complete_lines":[1,3]})
+        );
+        assert_eq!(
+            packet["actions"][1]["read_excerpt"],
+            json!({"observer_complete_lines":null,"coder_complete_lines":[1,1]})
+        );
+        assert!(packet["actions"][2].get("read_excerpt").is_none());
+        assert_eq!(packet["last_observed_read"]["call_id"], "short");
+
+        // Neither history before an implied command nor duplicate/incomplete records establish current coverage.
+        messages.push(
+            json!({"role":"user","origin":"runtime","content":"[implied_exec]\nran a command"}),
+        );
+        read(
+            &mut messages,
+            "invalid",
+            json!({"path":"x"}),
+            full("mismatched", &text),
+        );
+        read(
+            &mut messages,
+            "duplicated",
+            json!({"path":"d"}),
+            full("d", &text),
+        );
+        messages.push(messages.last().unwrap().clone());
+        read(
+            &mut messages,
+            "reused",
+            json!({"path":"first"}),
+            full("first", &text),
+        );
+        read(
+            &mut messages,
+            "reused",
+            json!({"path":"second"}),
+            full("second", &text),
+        );
+        let packet = json!(project(&messages, None));
+        assert!(packet["actions"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|a| a.get("read_excerpt").is_none()));
+        assert_eq!(packet["last_observed_read"]["call_id"], "short");
+        assert_eq!(packet["actions"][0]["freshness"], "before_mutation");
+        for index in [4, 5, 6] {
+            assert_eq!(packet["actions"][index]["freshness"], "ambiguous");
+        }
+    }
 }

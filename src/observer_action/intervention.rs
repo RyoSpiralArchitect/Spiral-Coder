@@ -6,7 +6,10 @@ use serde::{Deserialize, Serialize};
 use serde_json::json;
 use serde_json::Value;
 
+mod outlook;
 mod prior_assist;
+pub(super) use outlook::current_read;
+pub(crate) use outlook::{focused_task_outlook, task_outlook};
 pub(crate) use prior_assist::{first_native_action, previous_assist};
 
 #[derive(Debug, Deserialize, Serialize)]
