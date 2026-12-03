@@ -190,10 +190,30 @@
     return persist(storage, threadId, work);
   }
 
+  function continuationCalls(previousIds, actions) {
+    const prefix = previousIds.length <= actions.length &&
+      previousIds.every((id, index) => id === actions[index].call_id);
+    const seen = new Set(previousIds);
+    return actions.flatMap((action, index) => {
+      if (prefix ? index < previousIds.length : seen.has(action.call_id)) return [];
+      return [{ index, id: action.call_id, tool: action.tool }];
+    });
+  }
+
+  function recordedActions(receipt, actions) {
+    if (Array.isArray(receipt.callRefs)) {
+      return receipt.callRefs.flatMap(({ index, id, tool }) =>
+        actions[index]?.call_id === id && actions[index].tool === tool ? [actions[index]] : []);
+    }
+    const ids = new Set(receipt.callIds || []);
+    return actions.filter(row => ids.has(row.call_id) &&
+      actions.filter(other => other.call_id === row.call_id).length === 1);
+  }
+
   function updateAssists(storage, threadId, work, evidence) {
     if (!evidence || !isActive(storage, threadId, work)) return;
     for (const receipt of work.assists) {
-      const actions = evidence.actions.filter(a => (receipt.callIds || []).includes(a.call_id));
+      const actions = recordedActions(receipt, evidence.actions);
       if (!actions.length) continue;
       Object.assign(receipt, { executed: actions.some(a => a.executed === true), succeeded: actions.every(a => a.succeeded !== null) ? actions.every(a => a.succeeded) : null, completed: work.completed, remainingChecks: evidence.pending_exact_checks });
     }
@@ -282,5 +302,5 @@
         return { text: fullText, finishReason, toolCalls, usage, observerDispatch, observerDispatchIssue };
       };
 
-  window.SpiralCoderWork = { coderTurn, rejectsReportResponse, verificationCwd, read, open, reserve, finish, snapshot, persist, isCurrent, isActive, runCurrent, claimAdvice, resolveApproval, updateAssists, nativeArgumentsIssue, streamChatTools, baselineMutationIssue, flatDoneEvidence, doneEvidenceItems, parseDoneEvidence, resolveDoneCheckReferences, doneEvidenceHint };
+  window.SpiralCoderWork = { coderTurn, rejectsReportResponse, verificationCwd, read, open, reserve, finish, snapshot, persist, isCurrent, isActive, runCurrent, claimAdvice, resolveApproval, continuationCalls, recordedActions, updateAssists, nativeArgumentsIssue, streamChatTools, baselineMutationIssue, flatDoneEvidence, doneEvidenceItems, parseDoneEvidence, resolveDoneCheckReferences, doneEvidenceHint };
 })();

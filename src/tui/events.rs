@@ -3025,7 +3025,28 @@ mod tests {
         assert!(prompt.contains("\"suggestions\""));
         assert!(prompt.contains("\"scores\""));
         assert!(prompt.contains("\"response_contract\""));
-        assert!(prompt.contains("search | read | edit | verify | done | clarify | abandon_path"));
+        let schema = prompt
+            .lines()
+            .find_map(|line| {
+                serde_json::from_str::<serde_json::Value>(line)
+                    .ok()
+                    .filter(|v| v["properties"]["suggestions"].is_object())
+            })
+            .expect("Observer JSON schema");
+        assert_eq!(
+            schema
+                .pointer("/properties/suggestions/items/properties/kind/enum")
+                .unwrap(),
+            &json!([
+                "search",
+                "read",
+                "edit",
+                "verify",
+                "done",
+                "clarify",
+                "abandon_path"
+            ])
+        );
     }
 
     #[test]

@@ -253,3 +253,15 @@ test('file approvals bind the native edit and reject a different path or unexecu
     assert.equal(api.resolveApproval(storage, 'edit-thread', 'pe_1', item, true), false);
   }
 });
+
+test('a reused provider ID keeps the accepted continuation separate from the earlier call', () => {
+  const { api } = setup();
+  const before = { call_id: 'same', tool: 'read_file', executed: true };
+  const selected = { call_id: 'same', tool: 'patch_file', executed: false };
+  const rows = [before, selected];
+  const callRefs = api.continuationCalls(['same'], rows);
+  assert.equal(callRefs.length, 1);
+  assert.equal(api.recordedActions({ callRefs }, rows)[0], selected);
+  assert.equal(api.recordedActions({ callIds: ['same'] }, rows).length, 0);
+  assert.equal(api.recordedActions({ callRefs }, [before]).length, 0);
+});

@@ -4862,7 +4862,7 @@
         showToast("Advice expired after task progress; request a fresh observation.", "info"); return;
       }
       if (!window.SpiralCoderWork.claimAdvice(localStorage, activeThread.id, work, assistId)) return;
-      const beforeIds = new Set(work.messages.flatMap(m => (m.tool_calls || []).map(c => c.id)));
+      const beforeIds = work.messages.flatMap(m => (m.tool_calls || []).map(c => c.id));
       delete work.pendingAdvice;
       window.SpiralCoderWork.persist(localStorage, activeThread.id, work);
       await sendCoder("Continue the current task using the Observer advice.", { origin: "runtime", observerAdvice: advice });
@@ -4871,8 +4871,9 @@
       const contract = await postJson("/api/observer_action", { work_budget: { task_id: work.taskId, root: work.root, limit: work.limit, role: "observer", tool_root: resolvedThreadRoot(config.toolRoot, activeThread.id) }, packet: {}, messages: after.messages, lang });
       const evidence = contract.packet.execution_evidence;
       const receipt = after.assists.find(a => a.assistId === assistId);
-      const actions = evidence ? evidence.actions.filter(a => !beforeIds.has(a.call_id)) : [];
-      Object.assign(receipt, { callIds: actions.map(a => a.call_id), executed: actions.some(a => a.executed === true), succeeded: actions.length && actions.every(a => a.succeeded !== null) ? actions.every(a => a.succeeded) : null, completed: after.completed, remainingChecks: evidence ? evidence.pending_exact_checks : null });
+      const callRefs = window.SpiralCoderWork.continuationCalls(beforeIds, evidence?.actions || []);
+      const actions = window.SpiralCoderWork.recordedActions({ callRefs }, evidence?.actions || []);
+      Object.assign(receipt, { callRefs, callIds: actions.map(a => a.call_id), executed: actions.some(a => a.executed === true), succeeded: actions.length && actions.every(a => a.succeeded !== null) ? actions.every(a => a.succeeded) : null, completed: after.completed, remainingChecks: evidence ? evidence.pending_exact_checks : null });
       window.SpiralCoderWork.persist(localStorage, activeThread.id, after);
       showToast(`Advice result: executed=${receipt.executed}; completed=${receipt.completed}; remaining checks=${JSON.stringify(receipt.remainingChecks)}`, "info");
     };
@@ -5978,7 +5979,7 @@
           if (receipt) window.SpiralCoderWork.finish(localStorage, threadId, work, receipt, j && j.raw && j.raw.usage, "completed");
           if (!current()) return;
           raw = String(j && j.content || "").trim();
-          contract = await postJson("/api/observer_action", { ...contractInput, response: raw }, ac.signal);
+          contract = await postJson("/api/observer_action", { ...contractInput, response: raw, observer_reply_id: j?.observer_reply_id }, ac.signal);
           if (!current()) return;
           setMsg(threadId, asstId, raw || "[Observer] Empty response", observerBodyRef);
           if (!contract.issue) break;
