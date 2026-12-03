@@ -97,6 +97,7 @@ pub(super) fn prepare(
                 crate::task_origin::root_user_text(messages),
                 summary,
                 next_steps,
+                tool_root,
             )?
         } else {
             Vec::new()

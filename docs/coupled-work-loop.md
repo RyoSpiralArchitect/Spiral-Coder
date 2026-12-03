@@ -314,6 +314,23 @@ uncovered. For an incomplete report, list that original case in the
 `Test coverage:` section as `- <requirement / case>: none`. Keep its
 acceptance criterion in `remaining_acceptance` and describe the next test
 edit in `next_steps`. The recorded case travels with the blocked handoff.
+When a test covers only part of a declared case, cite its name first, then
+put each missing subcase in its own semicolon-delimited field. For example:
+
+```text
+Test coverage:
+- records / invalid encoding: `rejects_invalid_header`; truncated body: none
+```
+
+The case label must match the declared case. A partial row must name a current
+test function from the requirement's linked test files. Use the literal ending
+`: none` on the missing subcase field. The blocked handoff retains the full
+summary, the case key, the remaining acceptance criteria and the next step.
+The same row blocks a completion claim. To resolve it, name a different
+current test covering the subcase or extend the cited test and rerun the
+required checks. The runtime checks for a subsequent native edit to its linked
+test file when the report reuses a previously partial citation.
+
 On resume, a completion claim must name a current test in a linked artifact
 for each case previously reported missing. Independent checks still decide
 whether those tests exercise the promised behavior. A claim that does not is
