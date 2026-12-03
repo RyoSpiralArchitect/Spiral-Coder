@@ -32,6 +32,7 @@ async fn http_read_ranges_grant_complete_read_only_when_every_byte_is_rendered()
             defaults: PartialConfig::default(),
             pending_edits: crate::pending_edits::PendingEditStore::new(),
             pending_commands: crate::pending_commands::PendingCommandStore::new(),
+            observer_offers: Default::default(),
             workspace_root: root.path().to_path_buf(),
         };
         let task = tokio::spawn(async move {

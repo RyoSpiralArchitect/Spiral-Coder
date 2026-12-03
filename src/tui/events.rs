@@ -2460,7 +2460,9 @@ fn preview_coder_continuation_messages(app: &App, text: &str) -> Vec<ChatMessage
             .as_ref()
             .and_then(build_observer_response_contract)
             .as_ref()
-            .map(build_observer_response_contract_message),
+            .map(|env| {
+                build_observer_response_contract_message(env, app.pending_observer_hint.as_deref())
+            }),
         &[],
         text,
         persona_prompt,
@@ -2476,15 +2478,26 @@ pub(crate) fn build_observer_suggestion_soft_hint(
     }
     let action = observer_suggested_action(primary);
     let source = env.action_source();
-    let edit_scope = if primary.suggested_tool.as_deref() == Some("patch_file") {
-        "Compare the literal search and replacement with the failed checks. If you choose a different edit first, say override or defer and identify the work still pending.\n"
+    let edit_scope = if matches!(
+        primary.suggested_tool.as_deref(),
+        Some("patch_file" | "apply_diff")
+    ) {
+        format!(
+            "For this edit, supply current evidence or defer if it is missing:\n{}\n",
+            agent::MUTATION_EVIDENCE_FORMAT
+        )
     } else {
-        ""
+        String::new()
     };
     let reason = if primary.reason.is_empty() {
         env.summary.as_str()
     } else {
         primary.reason.as_str()
+    };
+    let reason = if reason == action {
+        String::new()
+    } else {
+        format!("Why: {reason}\n")
     };
     let route = crate::observer_action::work_route::coder_context(env);
     let prediction = primary.output_effect.as_ref().filter(|_| primary.kind == suggestion::ObserverSuggestionKind::Edit).map(|e|
@@ -2492,12 +2505,10 @@ pub(crate) fn build_observer_suggestion_soft_hint(
     Some(format!(
         "<observer_advisory priority=\"soft\" source=\"{source}\">\n\
 [Observer advisory — soft hint only]\n\
-Stay within the current intent anchor and task scope.\n\
-If you are still stuck, prefer this next step before widening search:\n\
+Next action within the current task:\n\
 {action}\n\
 {edit_scope}\
-Why: {reason}\n\
-{prediction}{route}\
+{reason}{prediction}{route}\
 </observer_advisory>"
     ))
 }
@@ -2512,37 +2523,49 @@ pub(crate) fn build_observer_response_contract(
     Some(env.clone())
 }
 
+fn paired_observer_hint(env: &suggestion::ObserverSuggestionEnvelope, hint: Option<&str>) -> bool {
+    let Some(hint) = hint else { return false };
+    build_observer_suggestion_soft_hint(env).is_some_and(|expected| {
+        hint.strip_prefix(&expected)
+            .is_some_and(|tail| tail.is_empty() || tail.starts_with('\n'))
+    })
+}
+
 pub(crate) fn build_observer_response_contract_message(
     env: &suggestion::ObserverSuggestionEnvelope,
+    hint: Option<&str>,
 ) -> String {
     let source = env.action_source();
-    let focus = if env.response_contract.focus_axes.is_empty() {
-        "current blocker".to_string()
+    let paired = paired_observer_hint(env, hint);
+    let action = if paired {
+        "the action above".to_owned()
     } else {
-        env.response_contract.focus_axes.join(", ")
+        suggestion::primary_suggestion(env)
+            .map(observer_suggested_action)
+            .unwrap_or_else(|| "the primary Observer suggestion".to_owned())
     };
-    let quickest = suggestion::primary_suggestion(env)
-        .map(observer_suggested_action)
-        .unwrap_or_else(|| "the primary observer suggestion".to_string());
-    let note = if env.response_contract.note.is_empty() {
-        "If you do not follow the observer's next step on this turn, explicitly choose override or defer and give a short reason."
-            .to_string()
-    } else {
-        env.response_contract.note.clone()
+    let accept = match suggestion::primary_suggestion(env).and_then(|p| p.suggested_tool.as_deref())
+    {
+        None => format!("Accept follows {action} in your own words."),
+        Some("done") => format!("Accept by authoring your own final report for {action}."),
+        Some(_) if paired => format!("Accept selects {action} through the normal gates."),
+        Some(_) => format!("If you accept, make {action} your first call."),
     };
+    let mut details = String::new();
+    if !env.response_contract.focus_axes.is_empty() {
+        details.push_str(&format!(
+            "Focus: {}\n",
+            env.response_contract.focus_axes.join(", ")
+        ));
+    }
+    if !env.response_contract.note.is_empty() {
+        details.push_str(&format!("Note: {}\n", env.response_contract.note));
+    }
     format!(
         "<observer_response_contract required=\"true\" source=\"{source}\">\n\
 [Observer response contract]\n\
-On this coder turn, explicitly address the delivered action before finishing.\n\
-Choose one: accept | override | defer.\n\
-If you accept, follow this next step: {quickest}\n\
-If you override, justify the divergence briefly and keep scope narrow.\n\
-If you defer, explain what missing evidence blocks action.\n\
-In your next <plan> or visible planning text, name how you will handle this Observer input.\n\
-Focus axes: {focus}\n\
-Note: {note}\n\
-Suggested plain-text block:\n\
-[Observer response]\n\
+Start your first reply with this block, then give the next <plan> or visible planning text. Choose accept | override | defer. {accept} Override for another action or defer for a missing prerequisite.\n\
+{details}[Observer response]\n\
 decision: accept|override|defer\n\
 reason: short justification\n\
 </observer_response_contract>"
@@ -3121,11 +3144,32 @@ mod tests {
         assert!(hint.contains("[Observer advisory"));
         assert!(hint.contains("read_file(path=src/tui/prefs.rs)"));
         let contract = build_observer_response_contract(&high).expect("contract");
-        let contract_msg = build_observer_response_contract_message(&contract);
+        let contract_msg = build_observer_response_contract_message(&contract, Some(&hint));
         assert!(contract_msg.contains("<observer_response_contract"));
         assert!(contract_msg.contains("[Observer response contract]"));
         assert!(contract_msg.contains("accept | override | defer"));
         assert!(contract_msg.contains("next <plan>"));
+        assert!(!contract_msg.contains("read_file(path=src/tui/prefs.rs)"));
+        assert!(contract_msg.contains("security"));
+        assert!(contract_msg.contains("Explicitly accept, override, or defer."));
+
+        let mut edit = high;
+        edit.suggestions[0].kind = suggestion::ObserverSuggestionKind::Edit;
+        edit.suggestions[0].suggested_tool = Some("patch_file".into());
+        let literal = "exact-literal-with-quotes".repeat(100);
+        edit.suggestions[0].suggested_args =
+            json!({"path":"src/a.rs","search":"before","replace":literal});
+        let edit_hint = build_observer_suggestion_soft_hint(&edit).unwrap();
+        let with_window = format!("{edit_hint}\n[Native verification handoff]");
+        let paired = build_observer_response_contract_message(&edit, Some(&with_window));
+        assert_eq!(
+            format!("{with_window}\n{paired}").matches(&literal).count(),
+            1
+        );
+        assert!(edit_hint.contains("target_files"));
+        for stale in [None, Some(hint.as_str()), Some("unrelated system message")] {
+            assert!(build_observer_response_contract_message(&edit, stale).contains(&literal));
+        }
     }
 
     #[test]

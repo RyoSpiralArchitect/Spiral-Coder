@@ -53,6 +53,8 @@ pub(crate) struct Response {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub coder_verification_hint: Option<String>,
     pub response_contract: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub dispatch_ticket: Option<String>,
     pub repair_prompt: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub reread_handoff: Option<RereadHandoff>,
@@ -525,6 +527,17 @@ pub(crate) fn evaluate(mut request: Request) -> Response {
         .map(|s| &s["name"])
         .collect::<Vec<_>>());
     request.packet["tool_argument_schemas"] = schemas;
+    if let Some(evidence) = request.packet["execution_evidence"].as_object_mut() {
+        evidence.remove("last_observed_read");
+    }
+    let previous = &mut request.packet["previous_assist_outcome"];
+    if let Some(object) = previous.as_object_mut() {
+        object.remove("first_native_action");
+    } else if let Some(assists) = previous.as_array_mut() {
+        for object in assists.iter_mut().filter_map(Value::as_object_mut) {
+            object.remove("first_native_action");
+        }
+    }
     if !request.messages.is_empty() {
         let evidence =
             agent::evidence_packet::project(&request.messages, request.test_command.as_deref());
@@ -569,7 +582,7 @@ pub(crate) fn evaluate(mut request: Request) -> Response {
             .as_ref()
             .and_then(events::build_observer_response_contract)
             .as_ref()
-            .map(events::build_observer_response_contract_message)
+            .map(|env| events::build_observer_response_contract_message(env, hint.as_deref()))
     } else {
         None
     };
@@ -594,6 +607,7 @@ pub(crate) fn evaluate(mut request: Request) -> Response {
         hint,
         coder_verification_hint,
         response_contract,
+        dispatch_ticket: None,
         repair_prompt,
         reread_handoff,
         native_messages: request.messages,

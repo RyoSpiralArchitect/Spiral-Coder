@@ -127,3 +127,11 @@ Observer advice to the Coder using the budget at delivery. Required diagnosis,
 outstanding artifact edits, baseline reproduction, approval and report repair
 take precedence. Both roles can identify a concrete semantic gap that needs
 work before verification. Only an executed check can supply its result.
+
+## Acting on an accepted suggestion
+
+When the Coder explicitly accepts a delivered edit, read, search or verification on its first reply, the runtime selects that tool and its exact arguments once. The TUI, headless coupled runs and the browser send it through their ordinary plan, evidence, scope and approval checks. The Coder can override the suggestion or defer it when it needs more evidence. A final report still requires the Coder's own completion call.
+
+The session records which tool the provider proposed first, whether its arguments matched the delivered suggestion, and which call the runtime selected. The subsequent tool result records execution. An accepted suggestion can therefore have a blocked or pending outcome. Google tool calls that require signing must match the provider's own call. Expired browser advice requires a fresh Observer handoff.
+
+The decision and the literal action travel together on the first Coder request. The response contract refers to the paired advisory, so verbatim patch arguments appear once across those two messages.

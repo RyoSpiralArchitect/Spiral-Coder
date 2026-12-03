@@ -4865,7 +4865,7 @@
       const beforeIds = new Set(work.messages.flatMap(m => (m.tool_calls || []).map(c => c.id)));
       delete work.pendingAdvice;
       window.SpiralCoderWork.persist(localStorage, activeThread.id, work);
-      await sendCoder("Continue the current task using the Observer advice.", { origin: "runtime", observerAdvice: advice.text });
+      await sendCoder("Continue the current task using the Observer advice.", { origin: "runtime", observerAdvice: advice });
       const after = window.SpiralCoderWork.read(localStorage, activeThread.id);
       if (after !== work) return;
       const contract = await postJson("/api/observer_action", { work_budget: { task_id: work.taskId, root: work.root, limit: work.limit, role: "observer", tool_root: resolvedThreadRoot(config.toolRoot, activeThread.id) }, packet: {}, messages: after.messages, lang });
@@ -5991,7 +5991,7 @@
         }
         if (contract.issue) { showToast(contract.issue, "error"); return; }
         if (work && contract.hint && current()) {
-          work.pendingAdvice = { assistId: asstId, taskId: work.taskId, revision, text: [contract.hint, contract.response_contract].filter(Boolean).join("\n\n") };
+          work.pendingAdvice = { assistId: asstId, taskId: work.taskId, revision, ticket: contract.dispatch_ticket, text: [contract.hint, contract.response_contract].filter(Boolean).join("\n\n") };
           window.SpiralCoderWork.persist(localStorage, threadId, work);
           showToast("Advice ready. Continue with advice to apply it through the Coder's normal approvals.", "info");
         }
@@ -7731,7 +7731,7 @@
         }
         if (!current()) break;
         const sharedObligations = shared.packet?.task_obligations;
-        const turn = window.SpiralCoderWork.coderTurn(observerAdvice, shared, [execTool, writeFileTool, readFileTool, patchFileTool, applyDiffTool, searchFilesTool, listDirTool, globTool, doneTool]);
+        const turn = window.SpiralCoderWork.coderTurn(observerAdvice?.text, shared, [execTool, writeFileTool, readFileTool, patchFileTool, applyDiffTool, searchFilesTool, listDirTool, globTool, doneTool], iter === 0);
         if (turn.phase === "exhausted") break;
 
         // Auto diagnostics (outer-loop): when the governor detects a loop threshold crossing,
@@ -7895,6 +7895,7 @@ state: ${agentState}`);
           if (display) display += "\n\n";
            streamResult = await streamChatTools({
              work_budget: budgetMeta(),
+             observer_dispatch_ticket: iter === 0 && turn.phase === "work" ? observerAdvice?.ticket : undefined,
              messages: wireMessages,
             tools: turn.tools,
              model: String(reqCfg.codeModel || reqCfg.model || ""),
@@ -7944,6 +7945,15 @@ state: ${agentState}`);
 
         // Append assistant turn to conversation history (OpenAI format).
         const asstMsg = { role: "assistant", content: asstText || null };
+        if (streamResult.observerDispatch) asstMsg.observer_dispatch = streamResult.observerDispatch;
+        if (streamResult.observerDispatchIssue) {
+          asstMsg.observer_dispatch = { blocked: streamResult.observerDispatchIssue };
+          messages.push(asstMsg);
+          display += "\n[Observer action blocked] " + streamResult.observerDispatchIssue;
+          flush();
+          agentState = "incomplete";
+          break;
+        }
         if (asstToolCalls.length > 0) asstMsg.tool_calls = asstToolCalls;
         messages.push(asstMsg);
 

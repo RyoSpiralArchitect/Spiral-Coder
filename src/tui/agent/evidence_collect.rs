@@ -369,6 +369,14 @@ pub(crate) fn validate_evidence_block(
     Ok(())
 }
 
+pub(crate) const MUTATION_EVIDENCE_FORMAT: &str = "<evidence>\n\
+target_files: 1) <exact target path>\n\
+target_symbols: 1) <symbol or area>\n\
+evidence: <what previous read/search proved>\n\
+open_questions: <what is still uncertain or `none`>\n\
+next_probe: <exact next action or edit target>\n\
+</evidence>";
+
 pub(crate) fn build_evidence_gate_prompt(
     tc: &ToolCallData,
     observations: &ObservationEvidence,
@@ -381,13 +389,7 @@ You are about to mutate an existing file via {}.\n\
 Target path: {target_path}\n\
 \n\
 Before this mutation, emit exactly:\n\
-<evidence>\n\
-target_files: 1) <exact target path>\n\
-target_symbols: 1) <symbol or area>\n\
-evidence: <what previous read/search proved>\n\
-open_questions: <what is still uncertain or `none`>\n\
-next_probe: <exact next action or edit target>\n\
-</evidence>\n\
+{MUTATION_EVIDENCE_FORMAT}\n\
 \n\
 Rules:\n\
 - `target_files` must include the actual file you are about to change.\n\

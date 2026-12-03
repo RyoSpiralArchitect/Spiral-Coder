@@ -24,6 +24,7 @@ test('browser uses fresh native verification advice on each Coder request and pr
   assert.equal(first.tools, tools);
   const second = api.coderTurn(accepted, projection('work', 'run second-check'), tools);
   assert.equal(second.hint, advisory + '\n\n' + response + '\n\nrun second-check');
+  assert.equal(api.coderTurn(accepted, projection('work', 'run second-check'), tools, false).hint, 'run second-check');
   const last = api.coderTurn(accepted, projection('report_only', null), tools);
   assert.ok(last.hint.startsWith(advisory + '\n\n' + response));
   assert.match(last.hint, /reserved Coder turn/);
@@ -186,7 +187,7 @@ test('meta diagnosis can compute its save digest outside the Coder execution clo
 });
 
 test('native stop calls and a later usage trailer survive fragmented SSE', async () => {
-  const stream = 'event: delta\ndata: {"delta":"hello"}\n\nevent: finish\ndata: {"finish_reason":"stop","tool_calls":[{"id":"c1","function":{"name":"read_file","arguments":"{}"}}]}\n\nevent: usage\ndata: {"prompt_tokens":7,"completion_tokens":2}\n\n';
+  const stream = 'event: delta\ndata: {"delta":"hello"}\n\nevent: finish\ndata: {"finish_reason":"stop","observer_dispatch":{"provider_call_count":0,"selected_call_id":"c1"},"tool_calls":[{"id":"c1","function":{"name":"read_file","arguments":"{}"}}]}\n\nevent: usage\ndata: {"prompt_tokens":7,"completion_tokens":2}\n\n';
   const chunks = [stream.slice(0,17), stream.slice(17,73), stream.slice(73)];
   const context = { window: {}, TextDecoder, fetch: async () => ({ok:true, body: new ReadableStream({start(controller) { for (const chunk of chunks) controller.enqueue(new TextEncoder().encode(chunk)); controller.close(); }})}) };
   vm.runInNewContext(source, context);
@@ -195,6 +196,8 @@ test('native stop calls and a later usage trailer survive fragmented SSE', async
   assert.equal(text, 'hello');
   assert.equal(result.finishReason, 'stop');
   assert.equal(result.toolCalls[0].id, 'c1');
+  assert.equal(result.observerDispatch.provider_call_count, 0);
+  assert.equal(result.observerDispatch.selected_call_id, 'c1');
   assert.equal(result.usage.prompt_tokens, 7);
 });
 

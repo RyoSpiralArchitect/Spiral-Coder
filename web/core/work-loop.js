@@ -12,12 +12,12 @@
     ));
   }
 
-  function coderTurn(advice, projection, tools) {
+  function coderTurn(advice, projection, tools, firstResponse = true) {
     const phase = projection.packet?.work_budget?.next_coder_turn;
     // Persisted advice may have been accepted on an earlier turn. Preserve
     // the Observer's own advice and response contract across the continuation.
     const base = (advice || "").replace(/(<\/observer_advisory>)\n\[Native verification handoff\]\n[^\n]*(?=\n\n<observer_response_contract |$)/, "$1");
-    const instructions = [base];
+    const instructions = firstResponse ? [base] : [];
     if (phase === "report_only") {
       instructions.push("Use the reserved Coder turn for the native done report. List all remaining criteria and checks if incomplete.");
     } else if (phase === "work" && base && projection.coder_verification_hint) {
@@ -248,7 +248,7 @@
         let fullText = "";
         let finishReason = "stop";
         let toolCalls = [];
-        let usage = null;
+        let usage = null, observerDispatch = null, observerDispatchIssue = null;
         try {
           while (true) {
             const { done, value } = await reader.read();
@@ -266,7 +266,7 @@
               if (evtType === "delta") {
                 try { const { delta } = JSON.parse(evtData); if (delta) { fullText += delta; onDelta(delta); } } catch (_) {}
               } else if (evtType === "finish") {
-                try { const f = JSON.parse(evtData); finishReason = f.finish_reason || "stop"; toolCalls = f.tool_calls || []; } catch (_) {}
+                try { const f = JSON.parse(evtData); finishReason = f.finish_reason || "stop"; toolCalls = f.tool_calls || []; observerDispatch = f.observer_dispatch || null; observerDispatchIssue = f.observer_dispatch_issue || null; } catch (_) {}
               } else if (evtType === "usage") {
                 try { usage = JSON.parse(evtData); } catch (_) {}
               } else if (evtType === "error") {
@@ -279,7 +279,7 @@
         } finally {
           reader.releaseLock();
         }
-        return { text: fullText, finishReason, toolCalls, usage };
+        return { text: fullText, finishReason, toolCalls, usage, observerDispatch, observerDispatchIssue };
       };
 
   window.SpiralCoderWork = { coderTurn, rejectsReportResponse, verificationCwd, read, open, reserve, finish, snapshot, persist, isCurrent, isActive, runCurrent, claimAdvice, resolveApproval, updateAssists, nativeArgumentsIssue, streamChatTools, baselineMutationIssue, flatDoneEvidence, doneEvidenceItems, parseDoneEvidence, resolveDoneCheckReferences, doneEvidenceHint };
