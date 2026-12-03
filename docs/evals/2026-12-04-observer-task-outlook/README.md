@@ -15,3 +15,9 @@ Total message content fell from **30,402 to 29,474 o200k_base tokens** (−928, 
 Both revisions replayed the same eight prior Coder tool responses and five unmodified downstream model streams locally. The retained pilot decision executed a read. The env-bool patch changed the file and its automatic check still failed. The replay-json proposal returned work below the confidence threshold, without a delivered Coder turn. All three outcomes matched. There were **zero external calls**. These first-turn results measure native prompt contents and held-response dispatch. Fresh model advice and later task outcomes remain unmeasured.
 
 The baseline was `ae763301cf54` and the measured candidate was `e36cfca4de49`. The exact commands, bounds, input sizes and frozen input digests are in [results.json](results.json).
+
+## Post-review validation
+
+A separate local replay compared `e36cfca4de49` with `881ee957f21b` in the same workspace. All three complete Observer request bodies and the freeform API prompt were byte-identical across the pair. Each revision used 29,493 locally counted tokens across the three packets. The earlier archive used a different workspace path. Replacing only that path in each copy reproduced all four captures. Held actions were unchanged and no external calls were made.
+
+An independent local read returned exactly 2,400 characters for line 2. After a read of a different file, the earlier revision lost the first receipt. The final revision retained the correct bounded range 2–2. Both revisions retained the immediate read and rejected a malformed result with an extra line.

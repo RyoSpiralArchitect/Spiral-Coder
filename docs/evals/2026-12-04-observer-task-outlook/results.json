@@ -244,5 +244,75 @@
       }
     }
   },
-  "interpretation": "Baseline already supplied tasks, paths and requirement links, named checks, check counts, receipt excerpts and a delivery floor. The new upper sections explicitly bind each artifact to native excerpt coverage and quote the numeric edit/check/report shortfall. A continued read can cover fewer lines in the Observer packet than in the Coder transcript. Future model advice, task completion and transfer to later Observer turns were not sampled."
+  "interpretation": "Baseline already supplied tasks, paths and requirement links, named checks, check counts, receipt excerpts and a delivery floor. The new upper sections explicitly bind each artifact to native excerpt coverage and quote the numeric edit/check/report shortfall. A continued read can cover fewer lines in the Observer packet than in the Coder transcript. Future model advice, task completion and transfer to later Observer turns were not sampled.",
+  "post_review_validation": {
+    "paired_prior_revision": "e36cfca4de49fc727aea524078b673daf3d31419",
+    "paired_final_revision": "881ee957f21bf1cf570a1bd5a8f7f883d524f2a5",
+    "new_provider_calls": 0,
+    "original_public_report_sha256": {
+      "README.md": "5679c7b044366f6223b3855dc3839ac40712a1a3e68d371cc82e2dbd718d704e",
+      "results.json": "aa4167459821adddd93c43a90e8077b3589772df30d7163d89ebc65165d2077b"
+    },
+    "same_workspace_root_two_revision_replay": [
+      {
+        "case": "pilot-cli",
+        "prior_revision_o200k_base": 9750,
+        "final_revision_o200k_base": 9750,
+        "message_content_utf8_bytes_both": 42791,
+        "raw_request_equal_within_pair": true,
+        "cross_root_request_equal_after_path_normalization": true,
+        "held_outcome_matches": true
+      },
+      {
+        "case": "env-bool",
+        "prior_revision_o200k_base": 10268,
+        "final_revision_o200k_base": 10268,
+        "message_content_utf8_bytes_both": 45727,
+        "raw_request_equal_within_pair": true,
+        "cross_root_request_equal_after_path_normalization": true,
+        "held_outcome_matches": true
+      },
+      {
+        "case": "replay-json",
+        "prior_revision_o200k_base": 9475,
+        "final_revision_o200k_base": 9475,
+        "message_content_utf8_bytes_both": 41678,
+        "raw_request_equal_within_pair": true,
+        "cross_root_request_equal_after_path_normalization": true,
+        "held_outcome_matches": true
+      }
+    ],
+    "three_request_content_totals_both": {
+      "utf8_bytes": 130196,
+      "o200k_base": 29493
+    },
+    "freeform_api_prompt": {
+      "raw_utf8_equal_within_pair": true,
+      "cross_root_utf8_equal_after_path_normalization": true,
+      "message": {
+        "utf8_bytes": 19408,
+        "o200k_base": 3990
+      },
+      "human_goal_and_both_criteria_still_visible": true,
+      "native_actions": 0
+    },
+    "native_read_boundary_control": {
+      "method": "Two local /api/read_file responses projected through /api/observer_action. The first read selects line 2 at EOF. The second reads a different file. A separate control appends an extra malformed line to the first response.",
+      "first_native_result_chars": 2400,
+      "immediate_read_complete_lines_both": [
+        2,
+        2
+      ],
+      "after_other_path": {
+        "prior": "no_confirmed_current_read",
+        "final": "bounded_read",
+        "final_complete_lines": [
+          2,
+          2
+        ]
+      },
+      "malformed_after_other_path_both": "no_confirmed_current_read"
+    },
+    "parity_scope": "Same-root raw bytes refer to the entire native Observer HTTP request bodies and, separately, the freeform API prompt. Moving from the archived study to the validation sibling changed workspace path literals. All four captures match the old archive byte-for-byte after replacing that path prefix in both arms. The downstream paid streams were held."
+  }
 }
