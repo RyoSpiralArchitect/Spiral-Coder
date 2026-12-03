@@ -1103,16 +1103,7 @@ pub async fn run_event_loop(
             }
             AppEvent::Mouse(m) => handle_mouse(m, app),
             AppEvent::Paste(text) => input::paste(app, &text),
-            AppEvent::CoderToken(token) => {
-                let finished = matches!(
-                    token.payload,
-                    request_stream::Payload::Token(StreamToken::Done)
-                ) && request_stream::is_current(&token, app, PaneId::Coder);
-                request_stream::dispatch(token, app, PaneId::Coder);
-                if finished {
-                    report_closeout::maybe_correct(app, &coder_tx).await;
-                }
-            }
+            AppEvent::CoderToken(token) => request_stream::dispatch(token, app, PaneId::Coder),
             AppEvent::ObserverToken(token) => {
                 request_stream::dispatch(token, app, PaneId::Observer)
             }
@@ -1121,6 +1112,7 @@ pub async fn run_event_loop(
             AppEvent::TaskPlanError(e) => handle_task_plan_error(e, app),
             AppEvent::Tick => {
                 app.tick_count = app.tick_count.wrapping_add(1);
+                report_closeout::maybe_correct(app, &coder_tx).await;
                 observer_request::reconnect::maybe_start(app, &observer_tx).await;
                 maybe_observer_action_repair(app, &observer_tx).await;
                 observer_request::maybe_report_closeout(app, &coder_tx).await;
@@ -1457,6 +1449,7 @@ async fn handle_key(
                 }
                 app.coder_generation = app.coder_generation.wrapping_add(1);
                 app.ignore_coder_tokens = true;
+                app.pending_report_correction = None;
                 app.coder_session = None; // Restore the latest autosave on continuation.
                 app.coder.finish_stream();
                 app.coder.push_tool("(stream canceled)".to_string());
@@ -1711,7 +1704,12 @@ fn handle_coder_token(token: StreamToken, app: &mut App) {
             app.coder_realize_state = Some(s);
         }
         StreamToken::Telemetry(event) => {
-            if event.event == "agent_outcome" {
+            if event.event == "report_closeout_refused" && app.report_closeout_attempted {
+                app.pending_report_correction = event.data["request_cursor"]
+                    .as_u64()
+                    .and_then(|cursor| usize::try_from(cursor).ok())
+                    .zip(event.data["feedback"].as_str().map(str::to_owned));
+            } else if event.event == "agent_outcome" {
                 app.coder_completed = event.data["completed"].as_bool();
                 app.coder_yield_reason =
                     serde_json::from_value(event.data["yield_reason"].clone()).ok();
@@ -1727,6 +1725,7 @@ fn handle_coder_token(token: StreamToken, app: &mut App) {
             }
         }
         StreamToken::Error(e) => {
+            app.pending_report_correction = None;
             app.coder.push_tool(format!("ERROR: {e}"));
             app.coder.finish_stream();
             app.coder_completed = Some(false);

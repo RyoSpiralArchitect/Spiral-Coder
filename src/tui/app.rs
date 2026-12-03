@@ -190,6 +190,8 @@ pub struct App {
     /// Pending advisory-only Observer suggestion for the next Coder continuation turn.
     pub pending_observer_hint: Option<String>,
     pub(crate) report_closeout_attempted: bool,
+    /// Native validator feedback and the wire cursor for the current Coder generation.
+    pub(crate) pending_report_correction: Option<(usize, String)>,
     /// Validated Observer advice queued for the next Coder continuation.
     pub pending_observer_advice: Option<ObserverSuggestionEnvelope>,
     pub coder_max_iters: Option<usize>,
@@ -314,6 +316,7 @@ impl App {
             pending_auto_fix: None,
             pending_observer_hint: None,
             report_closeout_attempted: false,
+            pending_report_correction: None,
             pending_observer_advice: None,
             coder_max_iters,
             quit: false,

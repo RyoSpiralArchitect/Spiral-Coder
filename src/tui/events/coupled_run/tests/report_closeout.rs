@@ -44,13 +44,22 @@ enum Report {
     InvalidComplete,
     CorrectBlocked,
     StillInvalid,
+    ReflectedReference,
 }
 
 #[tokio::test]
 async fn invalid_blocked_closeout_gets_at_most_one_model_authored_correction() {
-    for report in [Report::CorrectBlocked, Report::StillInvalid] {
-        headless_case(report, "", "length", None).await;
-    }
+    headless_case(Report::CorrectBlocked, "", "length", None).await;
+}
+
+#[tokio::test]
+async fn a_report_can_reuse_a_past_checks_id_without_losing_its_one_correction() {
+    headless_case(Report::StillInvalid, "", "length", None).await;
+}
+
+#[tokio::test]
+async fn blocked_report_feedback_keeps_at_check_references_as_data() {
+    headless_case(Report::ReflectedReference, "", "length", None).await;
 }
 
 async fn headless_case(
@@ -66,7 +75,10 @@ async fn headless_case(
         then.status(200).header("content-type", "text/event-stream").body(sse(json!({"choices":[{"delta":{"content":"The final authored report remains."},"finish_reason":"stop"}]})));
     });
     let mut done_args = closeout_args();
-    let correcting = matches!(outcome, Report::CorrectBlocked | Report::StillInvalid);
+    let correcting = matches!(
+        outcome,
+        Report::CorrectBlocked | Report::StillInvalid | Report::ReflectedReference
+    );
     if correcting {
         done_args["completed_acceptance"] = json!([]);
         done_args["remaining_acceptance"] = json!([
@@ -86,15 +98,27 @@ async fn headless_case(
             .unwrap()
             .truncate(2);
     }
+    let report_id = if outcome == Report::StillInvalid {
+        "current-check"
+    } else {
+        "closeout"
+    };
+    if outcome == Report::ReflectedReference {
+        done_args["completed_acceptance"] = json!(["acceptance 1"]);
+        done_args["remaining_acceptance"] = json!(["acceptance 2", "acceptance 3", "acceptance 4"]);
+        done_args["acceptance_evidence"] =
+            json!([{"criterion":"acceptance 1","command":"@note.txt"}]);
+    }
     let report_call = coder.mock(|when, then| {
         when.method(POST).path("/chat/completions").body_contains("one report-only request").matches(|r| {
             let v: serde_json::Value=serde_json::from_slice(r.body.as_deref().unwrap()).unwrap();
             !r.body.as_ref().is_some_and(|b| String::from_utf8_lossy(b).contains("Correct your last blocked report")) &&
             v["tools"].as_array().is_some_and(|t| t.len()==1 && t[0]["function"]["name"]=="done")
         });
-        then.status(200).header("content-type", "text/event-stream").body(sse(json!({"choices":[{"delta":{"content":"<impact>\nchanged: source.py and docs/usage.md repaired\nprogress: step 2 exact check passed\nremaining_gap: final report\n</impact>\n<think>\ngoal: Report current proof\nstep: 2\ntool: done\nrisk: inaccurate claims\ndoubt: none\nnext: finish report\nverify: retained native check\n</think>","tool_calls":[{"index":0,"id":"closeout","function":{"name":"done","arguments":done_args.to_string()}}]},"finish_reason":"stop"}]})));
+        then.status(200).header("content-type", "text/event-stream").body(sse(json!({"choices":[{"delta":{"content":"<impact>\nchanged: source.py and docs/usage.md repaired\nprogress: step 2 exact check passed\nremaining_gap: final report\n</impact>\n<think>\ngoal: Report current proof\nstep: 2\ntool: done\nrisk: inaccurate claims\ndoubt: none\nnext: finish report\nverify: retained native check\n</think>","tool_calls":[{"index":0,"id":report_id,"function":{"name":"done","arguments":done_args.to_string()}}]},"finish_reason":"stop"}]})));
     });
     let correction_call = coder.mock(|when, then| {
+        let when = if outcome == Report::ReflectedReference { when.matches(|r| { let raw = String::from_utf8_lossy(r.body.as_deref().unwrap()); raw.contains("Acceptance check reference @note.txt") && !raw.contains("UNRELATED_FIXTURE_CONTENT") }) } else { when };
         when.method(POST).path("/chat/completions").body_contains("Correct your last blocked report")
             .body_contains("[Blocked report]").matches(|r| {
                 let v: serde_json::Value = serde_json::from_slice(r.body.as_deref().unwrap()).unwrap();
@@ -129,6 +153,7 @@ async fn headless_case(
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path().join("workspace");
     std::fs::create_dir(&root).unwrap();
+    std::fs::write(root.join("note.txt"), "UNRELATED_FIXTURE_CONTENT").unwrap();
     let mut messages = closeout_messages();
     if correcting {
         let root = messages[0]["content"].as_str().unwrap();
@@ -214,7 +239,9 @@ async fn headless_case(
     let termination = match outcome {
         Report::Complete => "completed",
         Report::CorrectBlocked => "blocked",
-        Report::InvalidComplete | Report::StillInvalid => "report_incomplete",
+        Report::InvalidComplete | Report::StillInvalid | Report::ReflectedReference => {
+            "report_incomplete"
+        }
     };
     assert_eq!(report["completed"], outcome == Report::Complete, "{report}");
     assert_eq!(
@@ -229,11 +256,17 @@ async fn headless_case(
     );
     if correcting {
         let actions = report["execution"]["actions"].as_array().unwrap();
-        let refused = actions.iter().find(|a| a["call_id"] == "closeout").unwrap();
-        assert!(refused["result"]
-            .as_str()
-            .unwrap()
-            .contains("add a Test coverage: section"));
+        let refused = actions
+            .iter()
+            .find(|a| a["call_id"] == report_id && a["tool"] == "done")
+            .unwrap();
+        assert!(refused["result"].as_str().unwrap().contains(
+            if outcome == Report::ReflectedReference {
+                "Acceptance check reference @note.txt"
+            } else {
+                "add a Test coverage: section"
+            }
+        ));
         assert_eq!(refused["executed"], false);
         if outcome == Report::CorrectBlocked {
             assert_eq!(actions.last().unwrap()["result"], "OK: blocked");

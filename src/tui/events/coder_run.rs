@@ -75,6 +75,7 @@ pub(super) async fn send_coder_input_with_window(
     app.ignore_coder_tokens = false;
     app.coder_realize_state = None;
     app.report_closeout_attempted = input == CoderInput::ReportCloseout;
+    app.pending_report_correction = None;
 
     // Resolve tool_root early (needed for @ref file reads below).
     let tool_root = app.tool_root.clone().or_else(|| {
@@ -157,7 +158,12 @@ pub(super) async fn send_coder_input_with_window(
         );
     }
     // Expand @file references: read files and collect system messages to inject.
-    let at_refs = parse_at_refs(&text);
+    // Native report instructions may quote a model-authored check reference.
+    let at_refs = if input == CoderInput::ReportCloseout {
+        Vec::new()
+    } else {
+        parse_at_refs(&text)
+    };
     let mut at_ref_messages: Vec<ChatMessage> = Vec::new();
     if let Some(args) = window {
         at_ref_messages.push(ChatMessage { role:"system".into(),content:format!("[Native read window] The prior Observer recommendation was rejected. The native validator derived this optional first read_file window for a pending target: {args}. Only a new ordinary Coder call can read the file. If you already have the necessary observed bytes, advance the outstanding work.") });

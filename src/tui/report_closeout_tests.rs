@@ -482,3 +482,44 @@ async fn coverage_map_follows_the_authored_test_review_once_through_done_dispatc
         .iter()
         .any(|m| m["tool_call_id"] == "claim-3" && m["content"] == "OK: done"));
 }
+
+#[tokio::test]
+async fn report_correction_waits_for_idle_and_uses_only_this_generations_refusal() {
+    use httpmock::prelude::*;
+    let server = MockServer::start();
+    let correction = server.mock(|when, then| {
+        when.method(POST).path("/chat/completions").body_contains("Current refusal");
+        then.status(200).header("content-type", "text/event-stream")
+            .body("data: {\"choices\":[{\"delta\":{\"content\":\"No report.\"},\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n");
+    });
+    let (mut app, _root) = closeout_app();
+    app.coder_cfg.base_url = server.base_url();
+    app.coder_cfg.api_key = Some("offline".into());
+    app.coder_generation = 2;
+    app.report_closeout_attempted = true;
+    app.work_budget.with_report_closeout().begin("coder", &json!({})).unwrap().status("completed");
+    let (tx, mut rx) = mpsc::channel(256);
+
+    // A saved refusal can survive process restart, independent of the latest delivery.
+    app.coder_session.as_mut().unwrap().messages.extend([
+        json!({"role":"assistant","tool_calls":[{"id":"stale","function":{"name":"done","arguments":"{}"}}]}),
+        json!({"role":"tool","tool_call_id":"stale","content":"GOVERNOR BLOCKED\n[Blocked report] Old refusal"}),
+    ]);
+    let refusal = |generation| RequestEvent { generation, payload: request_stream::Payload::Token(
+        StreamToken::Telemetry(crate::streaming::TelemetryEvent {
+            event: "report_closeout_refused".into(), data: json!({"request_cursor":0,"feedback":"[Blocked report] Current refusal"})
+        })) };
+    request_stream::dispatch(refusal(1), &mut app, PaneId::Coder);
+    assert!(!report_closeout::maybe_correct(&mut app, &tx).await);
+
+    app.observer.streaming = true;
+    request_stream::dispatch(refusal(2), &mut app, PaneId::Coder);
+    assert!(!report_closeout::maybe_correct(&mut app, &tx).await);
+    app.work_budget.begin("observer", &json!({})).unwrap().status("completed");
+    app.observer.finish_stream();
+    assert!(report_closeout::maybe_correct(&mut app, &tx).await);
+    closeout_drain(&mut app, &mut rx, PaneId::Coder).await;
+    assert!(!report_closeout::maybe_correct(&mut app, &tx).await);
+    correction.assert_hits(1);
+    assert_eq!(app.work_budget.snapshot().requests.len(), 3);
+}
