@@ -119,11 +119,17 @@ test('actual Gemini App retries a rejected flat done and keeps native check head
   assert.ok(calls[5].body.messages.some(m => m.tool_call_id === 'native-5' && m.content.includes('evidence_row_shape')));
   assert.ok(work.messages.some(m => m.tool_call_id === 'native-6' && m.content === 'OK: done'));
   assert.ok(work.messages.some(m => m.tool_calls?.some(call => call.id === 'native-6' && call.function.arguments.includes('@unit'))));
-  const receipt = work.messages.find(m => m.tool_call_id === 'native-1')?.content;
+  const receipt = calls.at(-1).body.messages.find(m => m.tool_call_id === 'native-1')?.content;
   assert.match(receipt, /^OK \(exit_code: 0\) \[pruned \d+L\]\nduration_ms: 0\ncwd: \/workspace(?:\ncwd_after: [^\n]+)?$/);
   const recentReceipt = calls[1].body.messages.find(m => m.tool_call_id === 'native-1')?.content;
   assert.match(recentReceipt, /\[history digest — kept \d+\/\d+ lines, \d+ chars\]/);
   assert.match(recentReceipt, /stderr: Ran 1 test/, 'preserve recent successful unittest output in native proof');
+  assert.equal(work.messages.find(m => m.tool_call_id === 'native-1').content, recentReceipt);
+  const closeout = app.requests.filter(r => r.url === '/api/observer_action' && r.body.final_summary).at(-1);
+  assert.equal(closeout.body.messages.find(m => m.tool_call_id === 'native-1').content, recentReceipt);
+  assert.ok(closeout.body.messages.every(m => m.role !== 'system'));
+  assert.ok(work.messages.every(m => m.role !== 'system'));
+
   assert.ok(app.requests.filter(r => r.url === '/api/observer_action').every(r => r.body.packet.coder_base_url === google));
 });
 

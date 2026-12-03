@@ -203,6 +203,7 @@ pub(super) fn finalize_observer_next_action_suggestion(app: &mut App) {
     let raw = app.observer.messages[idx].content.clone();
     let coder_remaining = app.work_budget.remaining_for("coder");
     let crate::observer_action::ResolvedAdvice {
+        hint,
         envelope: parsed,
         issue,
         reread_handoff,
@@ -324,12 +325,10 @@ pub(super) fn finalize_observer_next_action_suggestion(app: &mut App) {
                 }
             }
         }
-        if let Some(hint) = build_observer_suggestion_soft_hint(parsed).filter(|_| {
-            coder_remaining > 0
-                && !app
-                    .observer_assist_request
-                    .as_ref()
-                    .is_some_and(|r| r.terminal_diagnosis)
+        if let Some(hint) = hint.filter(|_| {
+            !app.observer_assist_request
+                .as_ref()
+                .is_some_and(|r| r.terminal_diagnosis)
         }) {
             app.pending_observer_hint = Some(hint);
             app.pending_observer_advice = Some(parsed.clone());

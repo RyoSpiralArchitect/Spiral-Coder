@@ -85,6 +85,13 @@ milestone, compare a feasible alternative and explain what must continue in a
 later iteration. Mandatory diagnosis, rechecks and report-only turns keep their
 existing precedence.
 
+The browser derives the current turn from its native request ledger before
+running diagnostics or asking the provider. A pending exact verification runs
+at the task root even if earlier commands changed the working directory. On a
+reserved report turn the browser accepts one native `done` call. Text replies
+and other tool calls on that turn leave the task incomplete. Resuming a session
+rebuilds the prompt from its retained tool receipts and the current budget.
+
 The review also asks where each identity or counter is owned and reset, using
 the declared contract and observed producer or schema. Negative rejection
 tests are paired with a question about valid composition across those
@@ -112,3 +119,11 @@ checks ownership and lifetime, then gives the Coder a public control with two
 valid owners and a single invalid duplicate within one owner when the source
 supports local IDs. Shared or unresolved lifetimes call for different evidence.
 This readback is transient advice and carries no completion credit.
+
+When the pending exact checks and one authored report would use all remaining
+Coder turns or more, the Observer sees the first pending command, the available
+work slots and the shortfall. The same calculation accompanies admissible
+Observer advice to the Coder using the budget at delivery. Required diagnosis,
+outstanding artifact edits, baseline reproduction, approval and report repair
+take precedence. Both roles can identify a concrete semantic gap that needs
+work before verification. Only an executed check can supply its result.

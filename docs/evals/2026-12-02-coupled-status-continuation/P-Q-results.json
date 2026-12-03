@@ -1,0 +1,87 @@
+{
+  "provider": "openai",
+  "coder_model": "gpt-5.6-luna",
+  "observer_model": "gpt-5.6-luna",
+  "per_episode": {
+    "task": 32,
+    "reserved_observer": 8,
+    "additional_framing": 4
+  },
+  "P": {
+    "parent": "O",
+    "commit": "1a15203443ef250f64bc23aa86fb02b2ac7aa294",
+    "task": 32,
+    "framing": 3,
+    "fresh_checks": 4,
+    "independent_checks": 6,
+    "termination": "blocked",
+    "report_sha256": "3137340cc0d3cd42ca61a54643d82ad8548f9d015b22b6c8d786ac5d22806413"
+  },
+  "Q": {
+    "parent": "P",
+    "commit": "cff970b09e2c957ac81673b80d83d3436abc08f2",
+    "task": 19,
+    "framing": 2,
+    "fresh_checks": 6,
+    "independent_checks": 6,
+    "termination": "report_incomplete",
+    "accepted_done": false,
+    "additional_cli_controls": {
+      "finalized": true,
+      "active": false,
+      "interrupted": false,
+      "two_finalized_reuse": true,
+      "unknown_fixture": true
+    },
+    "report_sha256": "b7e9380131255b6f24740987c8af39802a04b32457582161ed9a645f6ece7fd6"
+  },
+  "P_replay": {
+    "input_messages": 601,
+    "same_inputs": true,
+    "old_coder_received_verification_hint": false,
+    "new_coder_received_verification_hint": true,
+    "window": {
+      "check_shortfall": 2,
+      "coder_work_slots": 3,
+      "next_command": "python3 -S -m unittest -v scripts.status_visible",
+      "pending_checks": 5,
+      "report_slots": 1
+    },
+    "archive": {
+      "name": "native-receipts.tar.gz",
+      "episode": "P",
+      "sha256": "838a5c600fc892c65da7ca999b3d686a7097802ce3893ed1bb820c166c45060b",
+      "session_member": "P/session.json",
+      "session_sha256": "b76dd0a4dd61c74d32ce2e473cfbf3a64ecaca0a2b63fc79bb9b9b278540dfcb",
+      "report_member": "P/report.json",
+      "cut_after_result_step": 251
+    },
+    "message_prefix_sha256": "6f046fa30056d43e79d5c4151cc3902792fe8609bec7e83b780c04f96d347050",
+    "message_prefix_encoding": "UTF-8 JSON, sorted object keys, compact separators, unescaped Unicode",
+    "requests": [
+      {
+        "snapshot": "offer",
+        "ledger_length": 28,
+        "request_sha256": "b055ad0389d0d8c434225a0ec64316e104feee487e757d3fdab77ffed8cb8076",
+        "ledger_prefix_sha256": "0d510b6e55490cf171b67b64e8cfc6bd7bd68f416b6e3e231adc875e103236c4"
+      },
+      {
+        "snapshot": "range-rejection",
+        "ledger_length": 29,
+        "request_sha256": "c7dfeda506e80f2e26e9d1d87a490a599c0e1c0bf11b739995414ff6e1de9c1b",
+        "ledger_prefix_sha256": "8434c28dbbc710137cd0447fb3694d2bcf951e94647205b056afda1a6519331d"
+      },
+      {
+        "snapshot": "repaired-read",
+        "ledger_length": 30,
+        "request_sha256": "08bb725404adeb398adb907db0e9316196cc027f7530b50e3cf636ade8366775",
+        "ledger_prefix_sha256": "c5e322efca881c8c0195bc80d10056085b714756e480d26b37ce95fc18aed56a"
+      }
+    ],
+    "public_regression_fixture": {
+      "path": ".spiral-coder/tui_replay.json",
+      "case": "observer-hands-off-pending-check-at-report-reserve"
+    }
+  },
+  "Q_live_verification_handoff_deliveries": 0
+}

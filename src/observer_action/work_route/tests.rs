@@ -264,3 +264,95 @@ fn advice_and_large_case_lists_are_explicitly_bounded() {
     assert_eq!(cases["items"].as_array().unwrap().len(), 12);
     assert_eq!(cases["items"][0]["description"]["truncated"], true);
 }
+
+#[test]
+fn pending_sweep_reaches_both_roles_before_the_report_reservation() {
+    let mut messages = task();
+    for (id, path) in ["src/ledger.rs", "tests/ledger.rs", "guide.md"]
+        .into_iter()
+        .enumerate()
+    {
+        exchange(
+            &mut messages,
+            &id.to_string(),
+            "write_file",
+            json!({"path":path,"content":"new"}),
+            &format!("OK: wrote '{path}'"),
+        );
+    }
+    // Formatting is declared last, so an expensive test would be invalidated
+    // if we followed declaration order and the formatter needed a repair.
+    let original = messages[0]["content"].as_str().unwrap();
+    messages[0]["content"] = json!(original.replace(
+        r#""command":"cargo test""#,
+        r#""command":"cargo fmt --all -- --check""#
+    ));
+    let raw = json!({"summary":"Read the implementation.","suggestions":[{"kind":"read","reason":"Inspect ledger handling.","confidence":0.92,"suggested_tool":"read_file","suggested_args":{"path":"src/ledger.rs"}}]}).to_string();
+    let replay = |messages: &[Value], remaining, raw: &str| {
+        super::super::evaluate(serde_json::from_value(json!({"packet":{"tool_root":"/work","work_budget":{
+            "remaining":remaining+1,"coder_remaining":remaining,"verification_handoff":{"next_command":"untrusted"}}},
+            "messages":messages,"response":raw})).unwrap())
+    };
+    for (remaining, work_slots, shortfall) in [(3, 2, 0), (2, 1, 1)] {
+        let result = replay(&messages, remaining, &raw);
+        assert!(result.issue.is_none(), "{:?}", result.issue);
+        let cmd = "cargo fmt --all -- --check";
+        assert_eq!(
+            result.packet["task_obligations"]["pending_exact_checks"],
+            json!(["cargo test --test ledger", cmd])
+        );
+        assert_eq!(
+            result.packet["work_budget"]["verification_handoff"],
+            json!({
+            "next_command":cmd,"pending_checks":2,"coder_work_slots":work_slots,"report_slots":1,"check_shortfall":shortfall})
+        );
+        assert!(result
+            .prompt
+            .contains("The current verification_handoff accounts for one native exec"));
+        let delivered = result.hint.unwrap();
+        assert!(delivered.contains("[Native verification handoff]"));
+        assert!(delivered.contains(&json!({"command":cmd,"cwd":"/work"}).to_string()));
+        assert_eq!(
+            result.envelope.unwrap().suggestions[0]
+                .suggested_tool
+                .as_deref(),
+            Some("read_file")
+        );
+    }
+    for remaining in [0, 1, 4] {
+        let result = replay(&messages, remaining, &raw);
+        assert!(result.packet["work_budget"]["verification_handoff"].is_null());
+        assert!(!result
+            .hint
+            .unwrap_or_default()
+            .contains("[Native verification handoff]"));
+    }
+    let low = raw.replace("0.92", "0.4");
+    assert!(replay(&messages, 3, &low).hint.is_none());
+    let missing_artifacts = replay(&task(), 3, &raw);
+    assert!(missing_artifacts.packet["work_budget"]["verification_handoff"].is_null());
+    for outcome in [
+        "FAILED (exit_code: 1)\ncwd: /work\nassertion failed",
+        "REJECTED BY USER",
+    ] {
+        let mut blocked = messages.clone();
+        exchange(
+            &mut blocked,
+            "failed",
+            "exec",
+            json!({"command":"cargo test","cwd":"/work"}),
+            outcome,
+        );
+        if outcome.starts_with("FAILED") {
+            blocked.last_mut().unwrap()["recovery_focus"] = json!({"version":2,"state":{"pending":{
+                "check":"cargo test","path":"tests/ledger.rs","diagnostic":"test failed",
+                "location":"current","observation":"awaiting_read"
+            }}});
+        }
+        let result = replay(&blocked, 3, &raw);
+        assert!(
+            result.packet["work_budget"]["verification_handoff"].is_null(),
+            "{outcome}"
+        );
+    }
+}

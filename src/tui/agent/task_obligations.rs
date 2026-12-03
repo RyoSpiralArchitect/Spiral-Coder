@@ -76,6 +76,8 @@ pub(crate) struct TaskObligations {
     pub pending_recovery: Vec<String>,
     #[serde(skip)]
     pub(crate) check_integration_advice: bool,
+    #[serde(skip)]
+    pub(crate) approval_barrier: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub authored_test_failure: Option<super::recovery_focus::AuthoredTestFailure>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -105,6 +107,15 @@ pub(crate) enum CoderTurn {
     Exhausted,
     ReportOnly,
     Work,
+}
+
+pub(crate) fn pending_format_check(pending: &[String]) -> Option<&str> {
+    pending.iter().map(String::as_str).find(|command| {
+        matches!(
+            *command,
+            "cargo fmt --all -- --check" | "cargo fmt -- --check"
+        )
+    })
 }
 
 impl TaskObligations {
@@ -303,6 +314,7 @@ pub(crate) fn project_advisory(
         } else { None },
         prior_failed_revision: super::context_compaction::role_memory::failed_revision::project(messages, tool_root, focus.pending_check(), diagnostic_followup.as_ref()),
         required_exact_checks: required,
+        approval_barrier: evidence.has_approval_barrier(),
         pending_exact_checks: evidence.pending_exact_checks,
         final_answer: final_handoff::report_context(root, messages, test_cmd),
         latest_action_feedback: evidence.actions.into_iter().last().filter(|action| {

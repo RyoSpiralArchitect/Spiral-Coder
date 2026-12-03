@@ -11,6 +11,46 @@ function setup(entries = new Map()) {
   return { api: context.window.SpiralCoderWork, storage, entries };
 }
 
+test('browser uses fresh native verification advice on each Coder request and preserves the report turn', () => {
+  const { api } = setup();
+  const advisory = '<observer_advisory>inspect source</observer_advisory>';
+  const response = '<observer_response_contract required="true">accept or defer</observer_response_contract>';
+  const expired = '\n[Native verification handoff]\nrun old-command while work permits';
+  const accepted = advisory + expired + '\n\n' + response;
+  const tools = ['exec', 'done'].map(name => ({ type: 'function', function: { name } }));
+  const projection = (phase, hint) => ({ packet: { work_budget: { next_coder_turn: phase } }, coder_verification_hint: hint });
+  const first = api.coderTurn(accepted, projection('work', 'run first-check'), tools);
+  assert.equal(first.hint, advisory + '\n\n' + response + '\n\nrun first-check');
+  assert.equal(first.tools, tools);
+  const second = api.coderTurn(accepted, projection('work', 'run second-check'), tools);
+  assert.equal(second.hint, advisory + '\n\n' + response + '\n\nrun second-check');
+  const last = api.coderTurn(accepted, projection('report_only', null), tools);
+  assert.ok(last.hint.startsWith(advisory + '\n\n' + response));
+  assert.match(last.hint, /reserved Coder turn/);
+  assert.doesNotMatch(last.hint, /old-command|first-check|second-check/);
+  assert.deepEqual(last.tools.map(t => t.function.name), ['done']);
+  assert.equal(api.coderTurn(null, projection('work', 'run second-check'), tools).hint, '');
+  assert.equal(api.coderTurn(advisory + expired, projection('work', null), tools).hint, advisory);
+});
+
+test('a reserved report turn only dispatches one native done', () => {
+  const { api } = setup();
+  const call = name => ({ type: 'function', function: { name } });
+  for (const calls of [[], [call('exec')], [call('done'), call('exec')], [call('done'), call('done')]]) {
+    assert.equal(api.rejectsReportResponse('report_only', calls), true);
+    assert.equal(api.rejectsReportResponse('work', calls), false);
+  }
+  assert.equal(api.rejectsReportResponse('report_only', [call('done')]), false);
+});
+
+test('pending exact checks use the candidate root even when the working directory moved', () => {
+  const { api } = setup();
+  const obligations = { pending_exact_checks: ['cargo test -q'] };
+  assert.equal(api.verificationCwd('cargo test -q', obligations, '/repo', '/repo/sub'), '/repo');
+  assert.equal(api.verificationCwd('cargo test --lib', obligations, '/repo', '/repo/sub'), '/repo/sub');
+  assert.equal(api.verificationCwd('ls', undefined, '/repo', '/repo/sub'), '/repo/sub');
+});
+
 test('Coder, Observer and repair share a durable cap across browser reload', () => {
   const { api, storage, entries } = setup();
   const work = api.open(storage, 'thread', 'original task', 3, true);

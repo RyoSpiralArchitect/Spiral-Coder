@@ -3,6 +3,39 @@
   const caches = new WeakMap();
   const clone = value => JSON.parse(JSON.stringify(value));
   const key = id => "spiral-coder.work.v1." + id;
+  function nativeCoderHistory(messages) {
+    // Old browser sessions persisted the per-request system overlay as a
+    // normal conversation message. Match the browser template's signature.
+    return messages.filter(m => m?.role !== "system" || !(
+      /^You are an autonomous coding agent with DIRECT access to the user's (?:local|Windows) machine\.\nWorking directory \(tool_root\): [^\n]*\nCRITICAL RULES — follow these without exception:\n/.test(m.content)
+      && m.content.includes("\n5. When the task is complete, call done with summary + acceptance coverage + verification evidence.")
+    ));
+  }
+
+  function coderTurn(advice, projection, tools) {
+    const phase = projection.packet?.work_budget?.next_coder_turn;
+    // Persisted advice may have been accepted on an earlier turn. Preserve
+    // the Observer's own advice and response contract across the continuation.
+    const base = (advice || "").replace(/(<\/observer_advisory>)\n\[Native verification handoff\]\n[^\n]*(?=\n\n<observer_response_contract |$)/, "$1");
+    const instructions = [base];
+    if (phase === "report_only") {
+      instructions.push("Use the reserved Coder turn for the native done report. List all remaining criteria and checks if incomplete.");
+    } else if (phase === "work" && base && projection.coder_verification_hint) {
+      instructions.push(projection.coder_verification_hint);
+    }
+    return {
+      phase,
+      hint: instructions.filter(Boolean).join("\n\n"),
+      tools: phase === "report_only" ? tools.filter(t => t.function.name === "done") : tools,
+    };
+  }
+  function rejectsReportResponse(phase, calls) {
+    return phase === "report_only" && !(calls.length === 1 &&
+      calls[0]?.type === "function" && calls[0].function?.name === "done");
+  }
+  function verificationCwd(command, obligations, root, current) {
+    return root && obligations?.pending_exact_checks?.includes(command.trim()) ? root : current;
+  }
   function baselineMutationIssue(obligations, tool, args, execKind) {
     const checks = obligations?.task_requirements?.pending_baselines || [];
     const mutates = ["write_file", "patch_file", "apply_diff"].includes(tool)
@@ -80,6 +113,7 @@
     let work = null;
     try { work = JSON.parse(raw); } catch (_) {}
     if (!work || work.version !== 1 || !Array.isArray(work.messages) || !Array.isArray(work.requests)) work = null;
+    if (work) work.messages = nativeCoderHistory(work.messages);
     cache.set(threadId, { work, raw });
     return work;
   }
@@ -130,7 +164,7 @@
   }
   function snapshot(storage, threadId, work, messages, completed = null) {
     if (!isActive(storage, threadId, work)) return false;
-    work.messages = clone(messages);
+    work.messages = clone(nativeCoderHistory(messages));
     work.completed = completed;
     work.revision++;
     return persist(storage, threadId, work);
@@ -248,5 +282,5 @@
         return { text: fullText, finishReason, toolCalls, usage };
       };
 
-  window.SpiralCoderWork = { read, open, reserve, finish, snapshot, persist, isCurrent, isActive, runCurrent, claimAdvice, resolveApproval, updateAssists, nativeArgumentsIssue, streamChatTools, baselineMutationIssue, flatDoneEvidence, doneEvidenceItems, parseDoneEvidence, resolveDoneCheckReferences, doneEvidenceHint };
+  window.SpiralCoderWork = { coderTurn, rejectsReportResponse, verificationCwd, read, open, reserve, finish, snapshot, persist, isCurrent, isActive, runCurrent, claimAdvice, resolveApproval, updateAssists, nativeArgumentsIssue, streamChatTools, baselineMutationIssue, flatDoneEvidence, doneEvidenceItems, parseDoneEvidence, resolveDoneCheckReferences, doneEvidenceHint };
 })();

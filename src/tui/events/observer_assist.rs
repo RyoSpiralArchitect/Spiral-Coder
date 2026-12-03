@@ -295,6 +295,11 @@ fn build_next_action_body(
     } else {
         reason_hint.to_owned()
     };
+    let verification_hint = if packet["work_budget"]["verification_handoff"].is_object() {
+        "The current verification_handoff accounts for one native exec per pending check and one authored report. Propose verify with its next exact command at tool_root while a work slot remains. If a concrete uncovered requirement needs a different action, name it and account for the checks it displaces. Carry any shortfall into the handoff.\n"
+    } else {
+        ""
+    };
     let reason = if packet["task_obligations"]["report_repair"].is_object() {
         "authored_report"
     } else {
@@ -367,7 +372,7 @@ fn build_next_action_body(
     format!(
         "This is intervention mode, not critique.\n\
 Tool calls, code changes, and diff application are forbidden.\n\
-Compare task_obligations.minimum_delivery.minimum_coder_requests with work_budget.next_coder_requests. When little slack remains, name the missing fact before asking for a read. Favor a grounded edit or exact check when permitted. When the minimum no longer fits, identify one achievable advance and what the next iteration must finish. Use task_obligations, work_budget and task_horizon to weigh the objective, unfinished deliverables, pending checks and remaining turns. In summary or why_this_first, connect one immediate action to what it unlocks. Where the next step depends on a result, name that decision in the reason.\n\
+{verification_hint}Compare task_obligations.minimum_delivery.minimum_coder_requests with work_budget.next_coder_requests. When little slack remains, name the missing fact before asking for a read. Favor a grounded edit or exact check when permitted. When the minimum no longer fits, identify one achievable advance and what the next iteration must finish. Use task_obligations, work_budget and task_horizon to weigh the objective, unfinished deliverables, pending checks and remaining turns. In summary or why_this_first, connect one immediate action to what it unlocks. Where the next step depends on a result, name that decision in the reason.\n\
 Write all free-text explanations in {lang_name}. Keep enum values, tool names, and file paths in English.\n\
 Return JSON only. No markdown. No backticks. No prose outside JSON.\n\n\
 Output JSON Schema (return an instance, not this schema):\n\

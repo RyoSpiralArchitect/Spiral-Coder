@@ -77,12 +77,35 @@ test('native Coder starts new evidence and resumes only its correlated native ex
     { role: 'assistant', tool_calls: [{ id: 'current-read', function: { name: 'read_file', arguments: '{"path":"note.txt"}' } }] },
     { role: 'tool', tool_call_id: 'current-read', content: '[note.txt] Current native result.' },
   ];
-  work.messages.push(...exchange);
+  const oldReceipts = Array.from({ length: 32 }, (_, i) => [
+    { role: 'assistant', content: 'Run a workspace check.', tool_calls: [{ id: 'old-exec-' + i, function: { name: 'exec', arguments: '{"command":"cargo test -q"}' } }] },
+    { role: 'tool', tool_call_id: 'old-exec-' + i, content: 'OK (exit_code: 0)\ncwd: /workspace\nold evidence ' + i },
+  ]).flat();
+  const originalSystem = { role: 'system', content: 'Keep this project instruction.' };
+  const runtime = { role: 'user', origin: 'runtime', content: 'Runtime repair marker.' };
+  const staleOverlay = { role: 'system', content: nativeCalls[0].body.messages[0].content + '\n[Native verification handoff]\nexpired-command' };
+  work.messages.push(originalSystem, staleOverlay, runtime, ...oldReceipts, ...exchange);
   app.storage.set(key, JSON.stringify(work));
   await send(app, 'Continue.');
   nativeCalls = app.requests.filter(request => request.url === '/api/chat_tools_stream');
   assert.equal(nativeCalls.length, 2);
   const resumed = nativeCalls[1].body.messages;
   assert.deepEqual(resumed.filter(message => message.tool_call_id === 'current-read' || message.tool_calls?.[0]?.id === 'current-read'), exchange);
-  assert.equal(JSON.parse(app.storage.get(key)).taskId, work.taskId);
+  const stored = JSON.parse(app.storage.get(key));
+  assert.equal(stored.taskId, work.taskId);
+  const projectionRequests = app.requests.filter(r => r.url === '/api/observer_action' && r.body.messages.some(m => m.content === runtime.content));
+  assert.ok(projectionRequests.some(r => r.body.repair_native));
+  assert.ok(projectionRequests.some(r => !r.body.repair_native));
+  for (const native of [stored.messages, ...projectionRequests.map(r => r.body.messages)]) {
+    assert.deepEqual(native.filter(m => m.role === 'system'), [originalSystem]);
+    assert.deepEqual(native.find(m => m.content === runtime.content), runtime);
+    assert.deepEqual(native.filter(m => (m.tool_call_id || m.tool_calls?.[0]?.id || '').startsWith('old-exec-')), oldReceipts);
+  }
+  assert.equal(resumed.filter(m => m.role === 'system').length, 2);
+  assert.ok(resumed.some(m => m.content === originalSystem.content));
+  assert.ok(!resumed.some(m => String(m.content).includes('expired-command')));
+  assert.ok(resumed.length < stored.messages.length);
+  const calls = resumed.flatMap(m => (m.tool_calls || []).map(c => c.id));
+  const results = resumed.filter(m => m.role === 'tool').map(m => m.tool_call_id);
+  assert.deepEqual(results, calls);
 });
