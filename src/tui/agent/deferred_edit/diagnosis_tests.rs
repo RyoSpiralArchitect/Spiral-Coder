@@ -278,8 +278,7 @@ fn whole_json_range_confirms_source_bytes_without_its_diagnostic_appendix() {
     }
 }
 
-#[test]
-fn blocked_boundary_requires_a_fresh_held_patch_and_its_exact_source_read() {
+fn blocked_boundary_fixture() -> (TempDir, Vec<Value>) {
     let (root, mut m) = setup();
     m.truncate(1);
     let focus = json!({"version":2,"state":{"pending":{"path":"a.rs","location":"current","observation":"observed","check":"cargo test","diagnostic":"wrong result"}}});
@@ -306,6 +305,15 @@ fn blocked_boundary_requires_a_fresh_held_patch_and_its_exact_source_read() {
     );
     m.last_mut().unwrap()["blocked_report"] =
         json!({"remaining_acceptance":["acceptance 1"],"next_steps":steps});
+    (root, m)
+}
+
+#[test]
+fn blocked_boundary_requires_a_fresh_held_patch_and_its_exact_source_read() {
+    let (root, m) = blocked_boundary_fixture();
+    let args = json!({"path":"a.rs","start_line":2,"end_line":3});
+    let held = m[4]["content"].as_str().unwrap();
+    let steps = m[8]["blocked_report"]["next_steps"].as_str().unwrap();
     let observe = |messages: &[Value], old: &[&str]| {
         blocked_patch_read(
             messages,
@@ -381,4 +389,105 @@ fn overlapping_search_blocks_cannot_identify_one_diagnostic_window() {
     .unwrap();
     assert_eq!(patch.anchor_lines("row\nrow\n"), Some((1, 2)));
     assert_eq!(patch.anchor_lines("row\nrow\nrow\n"), None);
+}
+
+#[test]
+fn malformed_resumed_evidence_keeps_fix_only_for_its_confirmed_patch() {
+    use crate::tui::agent::{RecoveryGovernor, RecoveryStage};
+    let (root, mut messages) = blocked_boundary_fixture();
+    let restart = crate::task_origin::user_message(
+        format!("{}\nFresh round", crate::task_origin::ITERATION_ALLOWANCE),
+        crate::task_origin::MessageOrigin::Runtime,
+    );
+    messages.push(restart);
+    let check = |m: &[Value], args: Value, active_check: &str| {
+        let call = crate::streaming::ToolCallData {
+            id: "new-patch".into(),
+            name: "patch_file".into(),
+            arguments: args.to_string(),
+            thought_signature: None,
+        };
+        let mut result = messages[6].clone();
+        result["recovery_focus"]["state"]["pending"]["check"] = json!(active_check);
+        let mut recovery = RecoveryGovernor {
+            stage: Some(RecoveryStage::Fix),
+            focus: super::super::recovery_focus::native_snapshot(&result).unwrap(),
+            ..Default::default()
+        };
+        recovery.on_evidence_rejection(&call, m, root.path().to_str());
+        recovery.stage.unwrap()
+    };
+    assert_eq!(check(&messages, patch(), "cargo test"), RecoveryStage::Fix);
+    assert_eq!(
+        check(&messages, patch(), "cargo test other"),
+        RecoveryStage::Diagnose
+    );
+    for field in ["path", "search", "replace"] {
+        let mut changed = patch();
+        changed[field] = json!("other");
+        assert_eq!(
+            check(&messages, changed, "cargo test"),
+            RecoveryStage::Diagnose,
+            "{field}"
+        );
+    }
+    let mut refused = messages.clone();
+    let mut barrier = vec![];
+    exchange(
+        &mut barrier,
+        "denied",
+        "exec",
+        json!({"command":"foo"}),
+        "REJECTED BY USER",
+    );
+    refused.splice(1..1, barrier.clone());
+    assert_eq!(
+        check(&refused, patch(), "cargo test"),
+        RecoveryStage::Diagnose
+    );
+    let mut awaiting = messages.clone();
+    barrier[1]["content"] = json!("Awaiting approval");
+    awaiting.extend(barrier);
+    assert_eq!(
+        check(&awaiting, patch(), "cargo test"),
+        RecoveryStage::Diagnose
+    );
+    let mut new_task = messages.clone();
+    new_task.last_mut().unwrap()["origin"] = json!("user");
+    assert_eq!(
+        check(&new_task, patch(), "cargo test"),
+        RecoveryStage::Diagnose
+    );
+    let mut stale = messages.clone();
+    exchange(
+        &mut stale,
+        "later",
+        "exec",
+        json!({"command":"cargo check"}),
+        "OK (exit_code: 0)",
+    );
+    assert_eq!(
+        check(&stale, patch(), "cargo test"),
+        RecoveryStage::Diagnose
+    );
+    let mut rejected = messages.clone();
+    rejected[8]["content"] = json!("GOVERNOR BLOCKED");
+    assert!(resumed_patch_read(
+        &rejected,
+        root.path().to_str().unwrap(),
+        &crate::streaming::ToolCallData {
+            id: "retry".into(),
+            name: "patch_file".into(),
+            arguments: patch().to_string(),
+            thought_signature: None
+        }
+    )
+    .is_none());
+    for source in ["changed\n", "wrong\nblock\nwrong\nblock\n"] {
+        std::fs::write(root.path().join("a.rs"), source).unwrap();
+        assert_eq!(
+            check(&messages, patch(), "cargo test"),
+            RecoveryStage::Diagnose
+        );
+    }
 }

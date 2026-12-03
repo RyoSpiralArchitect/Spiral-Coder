@@ -2070,6 +2070,10 @@ steps. The child records the read call ID in `iteration_progress.confirmed_patch
 If the driver opens the next round on this evidence, the manifest row records
 that ID in `continued_after_confirmed_patch_read`. The new round requires an
 ordinary governed edit and the original verification receipts for completion.
+If its first retry of the same patch has malformed evidence, the evidence
+gate rejects it. Recovery can retain the repair phase while the Coder
+corrects the evidence fields against that confirmed read. It rechecks the
+proposal, the current source window and the pending failure at the handoff.
 
 A version-1 `iteration_handoff` on the original human message stores the
 source task ID, up to 600 characters of an accepted terminal Observer

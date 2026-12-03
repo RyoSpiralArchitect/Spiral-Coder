@@ -283,6 +283,14 @@ pub(crate) fn blocked_patch_read(
     workspace: &str,
     prior_calls: &std::collections::BTreeSet<String>,
 ) -> Option<String> {
+    confirmed_blocked_patch(messages, workspace, prior_calls).map(|(_, read)| read.id.to_owned())
+}
+
+fn confirmed_blocked_patch<'a>(
+    messages: &'a [Value],
+    workspace: &str,
+    prior_calls: &std::collections::BTreeSet<String>,
+) -> Option<(Patch, Exchange<'a>)> {
     let task = crate::task_origin::current_task_messages(messages);
     let mut history = task;
     let report = take_exchange(&mut history)?;
@@ -350,7 +358,41 @@ pub(crate) fn blocked_patch_read(
     (governor.ends_with(&read_hint(&args))
         && serde_json::from_str::<Value>(read.args).ok()? == args
         && confirmed(&read, &patch, &source, first, last))
-    .then(|| read.id.to_owned())
+    .then_some((patch, read))
+}
+
+/// An accepted report can separate a confirmed read from the first proposal
+/// on the next allowance. Revalidate the exact held patch and current file.
+/// The caller still validates the evidence envelope and runs the normal gates.
+pub(in crate::tui::agent) fn resumed_patch_read<'a>(
+    messages: &'a [Value],
+    workspace: &str,
+    call: &crate::streaming::ToolCallData,
+) -> Option<&'a Value> {
+    let task = crate::task_origin::current_task_messages(messages);
+    let allowance = task.iter().rposition(|m| m["role"] == "user")?;
+    let restart = &task[allowance];
+    if restart["origin"] != "runtime"
+        || restart["content"].as_str()?.lines().next()
+            != Some(crate::task_origin::ITERATION_ALLOWANCE)
+        || task[allowance + 1..].iter().any(|m| m["role"] != "system")
+        || call.name != "patch_file"
+        || call.arguments.len() > 4608
+        || call.id.is_empty()
+    {
+        return None;
+    }
+    let before = &task[..allowance];
+    if before
+        .iter()
+        .any(|m| m["role"] == "tool" && m["tool_call_id"] == call.id)
+        || super::super::evidence_packet::project(before, None).has_approval_barrier()
+    {
+        return None;
+    }
+    let submitted: Patch = serde_json::from_str(&call.arguments).ok()?;
+    let (held, read) = confirmed_blocked_patch(before, workspace, &Default::default())?;
+    (submitted == held).then_some(read.result)
 }
 
 pub(in crate::tui::agent) fn project(messages: &[Value], workspace: &str) -> Option<NextAction> {
