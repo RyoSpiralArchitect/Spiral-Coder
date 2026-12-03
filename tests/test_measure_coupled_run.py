@@ -118,11 +118,31 @@ class CoupledRunMetricsTest(unittest.TestCase):
         )
         save(self.root / "iterations.json", self.manifest)
         self.assertIsNone(report_metrics(self.root)["usage"])
-        save(self.second / "state" / "tui-work.json", self.pending)
-        result = report_metrics(self.root)
-        self.assertIsNone(result["usage"])
-        self.assertIsNone(result["iterations"][1]["usage"])
-        self.assertEqual(result["iterations"][0]["usage"]["wire_requests"], 2)
+        ledger = self.second / "state" / "tui-work.json"
+        ledger.parent.mkdir(parents=True)
+        for partial in (json.dumps(self.pending), '{"task_id":"round-2"}', '{"requests":['):
+            with self.subTest(partial=partial):
+                ledger.write_text(partial, encoding="utf-8")
+                result = report_metrics(self.root)
+                self.assertIsNone(result["usage"])
+                self.assertIsNone(result["iterations"][1]["usage"])
+                self.assertEqual(result["iterations"][0]["usage"]["provider_input_tokens"], 45)
+
+    def test_interrupted_round_with_confirmed_counts_still_validates_its_ledger(self):
+        self.manifest.update(
+            wire_requests=3, task_requests=2, stop_reason="interrupted",
+            interrupted_iteration={"directory": self.second.name, "task_requests": 1,
+                                   "wire_requests": 1},
+        )
+        save(self.root / "iterations.json", self.manifest)
+        ledger = self.second / "state" / "tui-work.json"
+        ledger.parent.mkdir(parents=True)
+        ledger.write_text('{"requests":[', encoding="utf-8")
+        with self.assertRaises(json.JSONDecodeError):
+            report_metrics(self.root)
+        save(ledger, {**self.pending, "requests": []})
+        with self.assertRaisesRegex(ValueError, "Manifest iteration counts"):
+            report_metrics(self.root)
 
     def test_ledger_without_report_preserves_unknown_provider_fields(self):
         self.work["requests"][0]["provider_usage"] = {"completion_tokens": 4}

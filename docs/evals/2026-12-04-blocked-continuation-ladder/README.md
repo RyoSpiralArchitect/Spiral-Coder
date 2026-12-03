@@ -1,6 +1,6 @@
 # Automatic continuation from a blocked report
 
-A Luna Coder and Luna Observer resumed three saved tasks in increasing difficulty. Each seed contained the original task, a real failing baseline command and a native accepted `blocked` report. On the improved harness, one of three tasks reached native `done` and passed the original independent evaluator. Two advanced to a second iteration. The third stopped when its first iteration produced no new edit or verification. [Frozen protocol](protocol.json) · [Results, native receipt hashes and per-role usage](results.json)
+A Luna Coder and Luna Observer resumed three saved tasks in increasing difficulty. Each seed contained the original task, a real failing baseline command and a native accepted `blocked` report. On the improved harness, one of three tasks reached native `done` and passed the original independent evaluator. Two advanced to a second iteration. The third stopped when its first iteration produced no new edit or verification. [Public study protocol](protocol.json) · [Results, native receipt hashes and per-role usage](results.json)
 
 | Case | First iteration → terminal | Original independent evaluator | Strict result | Requests (task + framing) | Process wall | Provider tokens (input / output) |
 | --- | --- | --- | --- | --- | --- | --- |

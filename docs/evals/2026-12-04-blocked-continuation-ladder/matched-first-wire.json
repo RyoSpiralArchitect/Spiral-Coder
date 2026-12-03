@@ -5,7 +5,16 @@
     "baseline_harness": "d06abf8dbde2b4dff72ed2234ec334d1e386dc11",
     "updated_harness": "5c1f305cdc4cc19784daecb2ab33d73e9f25e857"
   },
-  "frozen_protocol_sha256": "3b75af736ff3f16f282b2de4a84034c68d7565a271f63f527bfd7871aa1a4404",
+  "protocol_files": {
+    "private_freeze": {
+      "path": "evidence/freeze.json",
+      "sha256": "3b75af736ff3f16f282b2de4a84034c68d7565a271f63f527bfd7871aa1a4404"
+    },
+    "public_protocol": {
+      "path": "protocol.json",
+      "sha256": "1b52a7a91861e3f045cabbe3a32ccb5e64d645f770f1987ea9af6894362a52ad"
+    }
+  },
   "method": {
     "provider_calls": 0,
     "input": "Each harness used --seed-session with the same frozen native receipt, original public prompt and isolated copy at the same workspace path. The working directory in the private seed was relocated reversibly for the comparison.",

@@ -114,6 +114,10 @@ def work_receipts(work):
 
 
 def iteration_requests(root, report, row):
+    expected = counts(row) if "wire_requests" in row else None
+    if "wire_requests" in row and expected is None:
+        # Native interruption accounting could not recover this ledger.
+        return None
     snapshots = []
     if report.get("work") is not None:
         snapshots.append(work_receipts(report["work"]))
@@ -135,10 +139,7 @@ def iteration_requests(root, report, row):
         if (not isinstance(reported, dict) or set(reported) != {"coder", "observer"}
                 or any(type(n) is not int or n != roles[role] for role, n in reported.items())):
             raise ValueError("Report role counts disagree with its ledger")
-    if "wire_requests" in row:
-        expected = counts(row)
-        if expected is None:
-            return None  # Interrupted before native accounting could confirm its totals.
+    if expected is not None:
         if expected != (len(requests), sum(r.get("charge", "task") == "task" for r in requests)):
             raise ValueError("Manifest iteration counts disagree with its ledger")
     return requests
