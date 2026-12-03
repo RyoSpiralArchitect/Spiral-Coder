@@ -16,11 +16,11 @@ pub(crate) struct Selection {
     pub receipt: Value,
 }
 
-/// A decision must be the Coder's own protocol block. Text before it can
-/// contain structured planning, but arbitrary prose, examples and quotes do
-/// not introduce an executable response.
+/// A bare decision must open the Coder's reply. A labeled response block
+/// may also follow structured planning.
 fn accepts(text: &str) -> bool {
-    let mut rest = text.trim_start_matches(['\r', '\n']);
+    let leading = text.trim_start_matches(['\r', '\n']);
+    let mut rest = leading;
     loop {
         let Some(tag) = ["plan", "think", "reflect", "impact", "realize"]
             .into_iter()
@@ -37,17 +37,15 @@ fn accepts(text: &str) -> bool {
     let Some(header) = lines.next() else {
         return false;
     };
-    let xml = header
-        .trim_end()
-        .eq_ignore_ascii_case("<observer_response>");
-    if !xml
-        && !header
-            .trim_end()
-            .eq_ignore_ascii_case("[Observer response]")
-    {
-        return false;
-    }
-    let Some(decision) = lines.next().and_then(|line| line.split_once(':')) else {
+    let header = header.trim_end();
+    let xml = header.eq_ignore_ascii_case("<observer_response>");
+    let labeled = xml || header.eq_ignore_ascii_case("[Observer response]");
+    let decision_line = if labeled {
+        lines.next()
+    } else {
+        (rest == leading).then_some(header)
+    };
+    let Some(decision) = decision_line.and_then(|line| line.split_once(':')) else {
         return false;
     };
     if !decision.0.eq_ignore_ascii_case("decision")
@@ -60,10 +58,12 @@ fn accepts(text: &str) -> bool {
         let line = line.trim();
         if xml && !closed && line.eq_ignore_ascii_case("</observer_response>") {
             closed = true;
-        } else if line.to_ascii_lowercase().starts_with("decision:")
-            || line.to_ascii_lowercase().starts_with("observer_response:")
-            || line.eq_ignore_ascii_case("[Observer response]")
+        } else if line.split_once(':').is_some_and(|(key, _)| {
+            let key = key.trim_end();
+            key.eq_ignore_ascii_case("decision") || key.eq_ignore_ascii_case("observer_response")
+        }) || line.to_ascii_lowercase().starts_with("[observer response]")
             || line.eq_ignore_ascii_case("<observer_response>")
+            || line.eq_ignore_ascii_case("</observer_response>")
         {
             return false;
         }

@@ -293,7 +293,7 @@ async fn browser_claims_only_its_current_observer_offer_once_before_normal_tool_
         (status, wire)
     }
     let provider = MockServer::start();
-    let model_reply = json!({"choices":[{"delta":{"content":"[Observer response]\ndecision: accept\nreason: inspect the target"},
+    let model_reply = json!({"choices":[{"delta":{"content":"decision: accept\nreason: inspect the target"},
         "finish_reason":"stop"}]});
     let mock = provider.mock(|when, then| {
         when.method(POST)

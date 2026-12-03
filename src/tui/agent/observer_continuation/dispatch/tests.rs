@@ -26,13 +26,28 @@ fn read(id: &str, path: &str) -> ToolCallData {
 fn only_a_current_explicit_protocol_decision_can_choose_the_offer() {
     for text in [
         ACCEPT,
+        "decision: accept",
+        "\r\ndecision: accept\r\nreason: Use the current source.\r\n\r\n<plan>Repair the parser.</plan>\n<evidence>The source was read.</evidence>\n<think>Apply the bounded edit.</think>",
         "<observer_response>\ndecision: accept\n</observer_response>",
         "<plan>current work</plan>\n[Observer response]\ndecision: accept",
     ] {
         assert!(accepts(text), "{text}");
     }
     for text in [
-        "decision: accept",
+        "decision: override",
+        "decision: defer",
+        "decision: accept or defer",
+        "decision: accept\nreason: Inspect the target.\ndecision : override",
+        "decision: accept\n[Observer response] defer",
+        "decision: accept\nobserver_response: override",
+        "decision: accept\n</observer_response>",
+        "The previous Coder wrote:\ndecision: accept",
+        "> decision: accept",
+        "    decision: accept",
+        "`decision: accept`",
+        "```text\ndecision: accept\n```",
+        "<think>decision: accept</think>",
+        "<plan>A decision example follows.</plan>\ndecision: accept",
         "An example:\n[Observer response]\ndecision: accept",
         "    [Observer response]\n    decision: accept",
         "> [Observer response]\n> decision: accept",
@@ -215,7 +230,7 @@ async fn selected_native_read_is_first_and_once_with_omitted_wrong_or_parallel_c
     ] {
         let server = MockServer::start();
         let think = "<think>\ngoal: Inspect both files\nstep: 1\ntool: read_file\nrisk: wrong path\ndoubt: unknown contents\nnext: read the requested file\nverify: inspect its bytes\n</think>";
-        let text = format!("{ACCEPT}\n{think}");
+        let text = format!("decision: accept\nreason: Inspect the selected file.\n\n{think}");
         let first = server.mock(|when, then| {
             when.method(POST).path("/chat/completions").matches(|r| {
                 !String::from_utf8_lossy(r.body.as_deref().unwrap_or_default())
