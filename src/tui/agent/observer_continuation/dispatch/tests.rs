@@ -401,3 +401,100 @@ async fn accepted_text_completion_without_tools_cannot_dispatch_or_finalize() {
         .iter()
         .all(|m| m.get("observer_dispatch_issue").is_none()));
 }
+
+#[tokio::test]
+async fn diagnostic_observation_uses_only_the_current_native_selection() {
+    let quoted = "Quoted example:\n```text\ndecision: accept\n```";
+    for (offered, decision, provider_path, actual_path, accepted) in [
+        (true, quoted, "other.txt", "other.txt", false),
+        (true, quoted, "selected.txt", "selected.txt", false),
+        (
+            false,
+            "decision: accept",
+            "selected.txt",
+            "selected.txt",
+            false,
+        ),
+        (true, "decision: accept", "other.txt", "selected.txt", true),
+    ] {
+        let server = MockServer::start();
+        let think = "<think>\ngoal: Inspect both files\nstep: 1\ntool: read_file\nrisk: wrong path\ndoubt: unknown contents\nnext: read the requested file\nverify: inspect its bytes\n</think>";
+        let reply = response(
+            &format!("{decision}\n\n{think}"),
+            &[read("wire", provider_path)],
+        );
+        server.mock(|when, then| {
+            when.method(POST).path("/chat/completions");
+            then.status(200)
+                .header("content-type", "text/event-stream")
+                .body(reply);
+        });
+        let dir = tempfile::tempdir().unwrap();
+        for path in ["selected.txt", "other.txt"] {
+            std::fs::write(dir.path().join(path), format!("contents of {path}")).unwrap();
+        }
+        let start = agent::AgenticStartState {
+            messages: vec![
+                json!({"role":"user","content":"Inspect both files selected.txt and other.txt."}),
+                json!({"role":"assistant","accepted_plan":{"goal":"Inspect both files","steps":["Read the first file","Read the other file"],
+                    "acceptance_criteria":["Both files were inspected"],"risks":"wrong path","assumptions":"files exist"}}),
+            ],
+            checkpoint: None,
+            cur_cwd: None,
+            observation_cache: None,
+            session_bridge: None,
+            create_checkpoint: false,
+        };
+        // Model a pending diagnostic source read, including an unpaired leftover
+        // observation, so neither redirection nor receipt stamping can rely on it.
+        let args = json!({"path":"selected.txt"});
+        let observation = super::super::Observation {
+            tool: "read_file",
+            arguments: args.clone(),
+            wire_arguments: args,
+            source_range: true,
+        };
+        let (tx, _rx) = tokio::sync::mpsc::channel(512);
+        let cfg = agent::check_catalog_tests::mock_config(&server);
+        let result = super::super::scope(
+            Some(observation),
+            offered.then(offer),
+            Box::pin(agent::run_agentic_json(
+                start,
+                &cfg,
+                dir.path().to_str(),
+                1,
+                tx,
+                None,
+                None,
+                None,
+                true,
+                Some(agent::RealizePreset::Off),
+                None,
+                &crate::approvals::AutoApprover,
+            )),
+        )
+        .await
+        .unwrap();
+        let tool = result
+            .messages
+            .iter()
+            .find(|m| m["role"] == "tool")
+            .expect("native read result");
+        assert!(
+            tool["content"]
+                .as_str()
+                .unwrap()
+                .contains(&format!("contents of {actual_path}")),
+            "{tool}"
+        );
+        assert_eq!(super::super::accepted_read_result(tool), accepted);
+        assert_eq!(
+            result
+                .messages
+                .iter()
+                .any(|m| m.get("observer_dispatch").is_some()),
+            accepted
+        );
+    }
+}

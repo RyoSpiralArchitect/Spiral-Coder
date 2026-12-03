@@ -117,7 +117,7 @@ pub(super) async fn send_coder_input_with_window(
     observer_request::prepare_coder_continuation(app, &intent_anchor);
     let observer_soft_hint = app.pending_observer_hint.take();
     let observer_advice = app.pending_observer_advice.take();
-    let dispatch = if matches!(
+    let paired_advice = if matches!(
         input,
         CoderInput::RuntimeContinuation | CoderInput::HumanSteering
     ) && intent_anchor.last_update_no_op
@@ -129,22 +129,18 @@ pub(super) async fn send_coder_input_with_window(
         observer_advice
             .as_ref()
             .filter(|env| paired_observer_hint(env, observer_soft_hint.as_deref()))
-            .and_then(agent::observer_continuation::Dispatch::from_advice)
     } else {
         None
     };
-    let observation = if input != CoderInput::ReportCloseout && intent_anchor.last_update_no_op {
-        observer_advice.as_ref().and_then(|advice| {
-            agent::observer_continuation::Observation::from_advice(
-                advice,
-                app.coder_session.as_ref()?,
-                app.project_test_cmd.as_deref(),
-                tool_root.as_deref()?,
-            )
-        })
-    } else {
-        None
-    };
+    let dispatch = paired_advice.and_then(agent::observer_continuation::Dispatch::from_advice);
+    let observation = paired_advice.and_then(|advice| {
+        agent::observer_continuation::Observation::from_advice(
+            advice,
+            app.coder_session.as_ref()?,
+            app.project_test_cmd.as_deref(),
+            tool_root.as_deref()?,
+        )
+    });
     let observer_soft_hint = observer_soft_hint.map(|hint| match &observation {
         Some(action) => format!("{hint}\n\n{}", action.guidance()),
         None => hint,

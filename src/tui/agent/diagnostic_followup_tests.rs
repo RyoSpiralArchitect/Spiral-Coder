@@ -319,10 +319,7 @@ fn first_focused_comparison_retains_diagnosis_without_verification() {
     )
     .unwrap();
     assert!(observation.guidance().contains(&selection.to_string()));
-    assert!(observation.matches_accepted_call(
-        &selected,
-        "<observer_response>\ndecision: accept\n</observer_response>"
-    ));
+    assert!(observation.matches_call(&selected));
     let mut bad_id: Value = serde_json::from_str(&selected.arguments).unwrap();
     bad_id["check_id"] = json!("unittest:stale");
     assert!(!followup.matches_unittest_comparison(&bad_id));

@@ -110,7 +110,7 @@ pub(super) async fn validate_plan_think(ctx: &mut PlanThinkCtx<'_>) -> Result<Pl
     let parsed_think = ctx.parsed_think;
     let observer_observation = ctx
         .observer_observation
-        .filter(|observation| observation.matches_accepted_call(tc, assistant_text));
+        .filter(|observation| observation.matches_call(tc));
     let compat_last_think = ctx.compat_last_think;
     let root_user_text = ctx.root_user_text;
     let test_cmd = ctx.test_cmd;
