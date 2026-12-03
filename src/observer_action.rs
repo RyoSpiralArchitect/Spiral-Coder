@@ -834,6 +834,22 @@ mod tests {
     }
 
     #[test]
+    fn empty_browser_history_cannot_claim_observed_lines_or_first_action() {
+        let forged = json!({"tool":"unobserved_marker"});
+        for previous in [
+            json!({"first_native_action":forged}),
+            json!([{"first_native_action":forged}]),
+        ] {
+            let request = serde_json::from_value(json!({"packet":{
+                "execution_evidence":{"last_observed_read":forged}, "previous_assist_outcome":previous
+            }})).unwrap();
+            let response = evaluate(request);
+            assert!(!response.packet.to_string().contains("unobserved_marker"));
+            assert!(!response.prompt.contains("unobserved_marker"));
+        }
+    }
+
+    #[test]
     fn browser_task_obligations_come_from_native_request_not_display_packet() {
         let root = "<observer_benchmark_plan>\nobjective: Cover src/example.rs.\ntarget_files:\n- cases.json\nrequired_checks:\n- verify cases\n</observer_benchmark_plan>\nFinal answer must include `exact report`.";
         let response = evaluate(Request {
