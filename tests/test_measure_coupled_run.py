@@ -110,6 +110,31 @@ class CoupledRunMetricsTest(unittest.TestCase):
         self.assertEqual(usage["requests_with_input_and_output"], 2)
         self.assertIsNone(usage["provider_input_tokens"])
 
+    def test_partial_report_falls_back_to_ledger_only_before_finalization(self):
+        save(self.second / "state" / "tui-work.json", self.pending)
+        for state in [
+            {"stop_reason": None, "active_iteration": self.second.name},
+            {"stop_reason": "interrupted", "wire_requests": 3, "task_requests": 2,
+             "interrupted_iteration": {"directory": self.second.name, "wire_requests": 1,
+                                       "task_requests": 1}},
+        ]:
+            with self.subTest(state=state):
+                save(self.root / "iterations.json", {**self.manifest, **state})
+                for cut in (b'{"work":', b'{"text":"\xe3'):
+                    (self.second / "report.json").write_bytes(cut)
+                    result = report_metrics(self.root)
+                    self.assertEqual(result["iterations"][0]["usage"]["provider_input_tokens"], 45)
+                    pending = result["iterations"][1]
+                    self.assertIsNone(pending["termination"])
+                    self.assertIsNone(pending["wall_elapsed_ms"])
+                    self.assertEqual(pending["usage"]["wire_requests"], 1)
+                    self.assertEqual(result["usage"]["wire_requests"], 3)
+
+        (self.first / "report.json").write_text('{"work":', encoding="utf-8")
+        save(self.first / "state" / "tui-work.json", self.work)
+        with self.assertRaises(json.JSONDecodeError):
+            report_metrics(self.root)
+
     def test_unavailable_interrupted_accounting_stays_unknown(self):
         self.manifest.update(
             wire_requests=None, task_requests=None, stop_reason="interrupted",

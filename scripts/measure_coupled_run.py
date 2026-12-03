@@ -151,11 +151,18 @@ def report_metrics(directory):
     all_requests = []
     rows = []
     complete_ledgers = True
-    for row in iteration_records(manifest):
+    for index, row in enumerate(iteration_records(manifest)):
         name = row.get("directory")
         root = directory / name if name else directory
         report_path = root / "report.json"
-        report = read(report_path) if report_path.is_file() else {}
+        try:
+            report = read(report_path) if report_path.is_file() else {}
+        except (json.JSONDecodeError, UnicodeDecodeError):
+            # report.json may have been interrupted mid-write. Only the
+            # appended, unfinalized round can fall back to its durable ledger.
+            if manifest is None or index < len(manifest["iterations"]):
+                raise
+            report = {}
         if report.get("termination") not in (None, *TERMINATIONS):
             raise ValueError("Invalid native termination")
         if report.get("completed") is not None and type(report["completed"]) is not bool:
