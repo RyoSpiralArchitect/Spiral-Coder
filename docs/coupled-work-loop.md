@@ -442,6 +442,11 @@ unrecoverable response can still use the existing one explicit repair request.
 
 `work_budget.rs` owns durable `WorkState`: task identity, workspace, original request, request limit, request receipts, assist receipts, and explicit replay-preservation baselines. It reserves a slot before every supported provider HTTP attempt, including compatibility retries and Observer repair. Interrupted attempts remain spent after restart.
 
+For hosted OpenAI Chat Completions, both Coder and Observer request the final
+usage chunk. The ledger retains the returned prompt, completion and total
+token counts and any provider-supplied details. If the final counts are
+missing or incomplete, `provider_usage` stays null.
+
 Anthropic non-streaming chat reserves at this same boundary, including TUI
 meta-diagnose and Web Observer calls. An exhausted scope prevents network I/O;
 HTTP errors and invalid responses remain spent. Successful replies record the
