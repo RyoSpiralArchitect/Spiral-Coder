@@ -131,6 +131,33 @@ mod tests {
     }
 
     #[test]
+    fn first_native_action_binds_only_the_observed_id_tool_and_arguments() {
+        use crate::observer_action::intervention::first_native_action;
+        let first = (
+            "actual".into(),
+            "exec".into(),
+            r#"{"command":"cargo test"}"#.into(),
+        );
+        let mut row = action(
+            "actual",
+            "exec",
+            json!({"command":"cargo test"}),
+            Some(false),
+            None,
+        );
+        row.result = Some("Awaiting approval".into());
+        let result = first_native_action(Some(&first), &[&row]).unwrap();
+        assert_eq!(
+            json!(result),
+            json!({"call_id":"actual","tool":"exec","target":"cargo test","disposition":"awaiting_approval","succeeded":null})
+        );
+        assert!(first_native_action(Some(&first), &[&row, &row]).is_none());
+        assert!(first_native_action(None, &[&row]).is_none());
+        assert!(first_native_action(Some(&first), &[]).is_none());
+        row.arguments = json!({"command":"cargo check"});
+        assert!(first_native_action(Some(&first), &[&row]).is_none());
+    }
+    #[test]
     fn an_executed_runtime_comparison_is_not_an_executed_observer_rollback() {
         let rollback = suggestion(
             Some("patch_file"),

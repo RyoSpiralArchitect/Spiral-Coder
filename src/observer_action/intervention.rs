@@ -1,12 +1,13 @@
 //! A short decision brief derived from native receipts before prompt compaction.
 //! It grants no authority, fabricates no patch, and changes no acceptance gate.
+use crate::work_budget::ActionDisposition as Disposition;
 use serde::{Deserialize, Serialize};
 #[cfg(test)]
 use serde_json::json;
 use serde_json::Value;
 
 mod prior_assist;
-pub(crate) use prior_assist::previous_assist;
+pub(crate) use prior_assist::{first_native_action, previous_assist};
 
 #[derive(Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
@@ -26,17 +27,6 @@ struct Attempt<'a> {
     succeeded: &'a Value,
     freshness: &'a Value,
     disposition: Disposition,
-}
-
-#[derive(Debug, Serialize)]
-#[serde(rename_all = "snake_case")]
-enum Disposition {
-    Executed,
-    PlanGate,
-    OtherGovernor,
-    UserRefusal,
-    AwaitingApproval,
-    Unconfirmed,
 }
 
 fn disposition(executed: Option<bool>, result: Option<&str>) -> Disposition {
@@ -76,6 +66,8 @@ struct Brief<'a> {
     next_coder_requests: &'a Value,
     next_coder_turn: &'a Value,
     previous_assist_outcome: &'a Value,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    last_observed_read: Option<&'a Value>,
     #[serde(skip_serializing_if = "Option::is_none")]
     diagnostic_followup: Option<&'a Value>,
 }
@@ -180,6 +172,9 @@ fn project(packet: &Value) -> Brief<'_> {
         next_coder_requests: &packet["work_budget"]["next_coder_requests"],
         next_coder_turn: &packet["work_budget"]["next_coder_turn"],
         previous_assist_outcome: &packet["previous_assist_outcome"],
+        last_observed_read: packet["execution_evidence"]
+            .get("last_observed_read")
+            .filter(|v| v.is_object()),
         diagnostic_followup: packet["task_obligations"]
             .get("diagnostic_followup")
             .filter(|value| value.is_object()),
@@ -189,7 +184,17 @@ fn project(packet: &Value) -> Brief<'_> {
 pub(crate) fn prompt(packet: &Value) -> String {
     let brief = project(packet);
     let follow_up = if brief.previous_assist_outcome.is_object() {
-        "Use previous_assist_outcome to choose what changes this time. A Coder decision records intent. Check the exact suggestion's matched calls and latest retained result. If it was blocked before execution, address the current prerequisite before retrying; respect approval refusals and pending approval. If there was no exact match, consider why the Coder took a different route and use its actual evidence. If the action ran, identify what its result resolved and which different action now advances the task. A missing retained result is unknown. Name the changed condition, missing region, or prerequisite in the primary reason before recommending the same action again.\n"
+        "Compare previous_assist_outcome.first_native_action with the exact suggested action. The Coder's decision records intent. Use the recorded result to explain what changed or which prerequisite still blocks execution. A missing first action or result is unknown.\n"
+    } else {
+        ""
+    };
+    let observed = if brief.last_observed_read.is_some() {
+        "last_observed_read lists the complete lines the Coder actually received. Use current retained evidence. If a decision needs missing lines, exact bytes absent from your excerpt, or fresh evidence after a change, request that window. Quote source only from retained text.\n"
+    } else {
+        ""
+    };
+    let plan = if brief.immediate_admission_block == Some("plan") {
+        "Resolve the Plan Gate first. Quote the goal and each acceptance item verbatim from admitted_plan_fields when present. Revise only steps, risks and assumptions.\n"
     } else {
         ""
     };
@@ -325,12 +330,9 @@ pub(crate) fn prompt(packet: &Value) -> String {
             )
         })
         .unwrap_or_default();
-    format!("{fixture_repair}[Observer decision brief]\n{}\n{follow_up}{after_diagnosis}{comparison}{source_repair}{failure_site_guidance}{fixture_guidance}{caller_read}{test_guidance}{accepted_test}{link_review}{fixture_input}{document_ending}{ordered_output}{explicit_cases}{nullable_comparisons}{unchanged_patch}\
-For a bounded read or exact check under the admitted plan, put the immediate purpose in the primary reason and keep the original goal and acceptance criteria. The Coder can act under the current plan; a new diagnostic step does not require a new task objective.\n\
-Put the short actionable decision rationale in the primary suggestion reason, which is forwarded to the Coder with bounded why_this_first and fallback advice. Identify the immediate blocker separately from the unfinished product work. A proposed action with executed=false obtained no observation and changed no file. If immediate_admission_block is plan, first tell the Coder how to satisfy that native gate; when admitted_plan_fields are present, quote the goal and each acceptance item verbatim in the primary reason and revise only steps, risks and assumptions. Recommending the same blocked read without this prerequisite does not unblock it. Other native restrictions and approval refusals remain binding.\n\
-Use recent_attempts.disposition to distinguish a governor rejection, a user refusal and an action awaiting approval. A pending approval needs a decision before that action can proceed.\n\
-For an information gap, name the specific missing fact, why retained observations do not answer it, and what different result would change the next action. Consider a different feasible route when the previous suggestion did not execute or made no progress. Explain why the chosen action is better than one plausible alternative, using current evidence and remaining requests; do not infer success from acceptance of advice. A repeated read is justified only by a changed/stale target or a specific missing region. Preserve required_diagnostic_read and required_recheck precedence.\n\
-Only offer an edit when every replacement byte is a concrete supported implementation. Never put TODOs, pseudocode, instructions to the Coder, or an ellipsis standing for missing implementation in executable patch arguments. If the implementation is not known, choose a bounded observation with a decision consequence or a no-tool clarification. Explain the unlock and fallback briefly in the existing fields. One primary action is enough; no extra model turn or budget is granted. Unknown facts remain unknown.\n{test_review}",
+    format!("{fixture_repair}[Observer decision brief]\n{}\n{follow_up}{observed}{plan}{after_diagnosis}{comparison}{source_repair}{failure_site_guidance}{fixture_guidance}{caller_read}{test_guidance}{accepted_test}{link_review}{fixture_input}{document_ending}{ordered_output}{explicit_cases}{nullable_comparisons}{unchanged_patch}\
+Keep the admitted goal and acceptance criteria. In the primary reason cite what changed in native evidence, which obligation remains, and how the next result will decide the following action. For an information gap, name the missing fact and why the retained evidence cannot settle it. Choose one action that fits the remaining requests. Each pending exact check needs its own exec turn and receipt.\n\
+Honor required_diagnostic_read, required_recheck and approval decisions. A governor refusal records no execution; pending approval needs a decision. Offer executable edits only with concrete supported bytes. Otherwise suggest a bounded observation or no-tool clarification.\n{test_review}",
         serde_json::to_string(&brief).expect("decision brief serializes"))
 }
 

@@ -47,7 +47,7 @@ pub(in crate::tui::events) fn finish(app: &mut App) {
         None
     };
     let inferred = match (suggestion::primary_suggestion(&env), first_tool.as_ref()) {
-        (Some(primary), Some((tool, args)))
+        (Some(primary), Some((_, tool, args)))
             if tool_call_matches_observer_suggestion(tool, args, primary) =>
         {
             Some(suggestion::ObserverResponseMode::Accept)
@@ -115,6 +115,10 @@ pub(in crate::tui::events) fn finish(app: &mut App) {
             pending_exact_checks: evidence.pending_exact_checks,
             suggestion_execution,
             runtime_selected_execution,
+            first_native_action: crate::observer_action::intervention::first_native_action(
+                first_tool.as_ref(),
+                &actions,
+            ),
         };
         if let Err(error) = app.work_budget.record_assist(receipt) {
             app.coder

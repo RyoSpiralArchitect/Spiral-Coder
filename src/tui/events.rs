@@ -1694,7 +1694,7 @@ fn handle_coder_token(token: StreamToken, app: &mut App) {
         StreamToken::ToolCall(call) => {
             app.coder_iter = app.coder_iter.saturating_add(1);
             if app.active_observer_advice.is_some() && app.active_observer_first_tool.is_none() {
-                app.active_observer_first_tool = Some((call.name, call.arguments));
+                app.active_observer_first_tool = Some((call.id, call.name, call.arguments));
             }
         }
         StreamToken::GovernorState(s) => {

@@ -344,6 +344,10 @@ fn build_next_action_body(
         });
     }
     let mut view = agent::current_evidence::observer_prompt_packet(packet);
+    // The decision brief already carries the Coder's observed interval.
+    if let Some(evidence) = view["execution_evidence"].as_object_mut() {
+        evidence.remove("last_observed_read");
+    }
     if let Some(fields) = view.as_object_mut() {
         fields.remove("previous_assist_outcome");
         fields.remove("role_history");
@@ -378,8 +382,6 @@ Return JSON only. No markdown. No backticks. No prose outside JSON.\n\n\
 Output JSON Schema (return an instance, not this schema):\n\
 {}\n\n\
 Rules:\n\
-- Prefer small, local, reversible actions.\n\
-- Mention exact files, commands, or symbols when possible.\n\
 - task_obligations is projected from the original task and native results. Its explicit artifact_scope.target_files takes precedence over a heuristic intent_anchor.target. referenced_subjects are mentioned as data, not assumed source-edit or read dependencies. Do not widen scope.\n\
 - task_obligations.work_progress preserves the original human task separately from declared proof requirements. Compare the original task and acceptance_criteria with native_file_edits, pending checks and last_done_claims before saying that only documentation or verification remains. A documentation-only requirement does not erase a source repair. A zero edit count is no recorded native file write, not proof the workspace is unchanged; exec can mutate files. Successful writes and old tests do not prove semantic repair.\n\
 - Read pending items within each task requirement. Choose from the actual remaining obligation: repair the artifact if needed, run a pending exact check, or author the final report once the other obligations are satisfied. Do not default to read_file.\n\
@@ -391,24 +393,17 @@ Rules:\n\
 - Use final_answer.check_facts for test counts, preserving phase, exact command and runner units. Null counts are unknown. Keep failure events distinct from failed test methods. Check that any example output states its input condition; do not turn the empty-input example into a constant result for every input.\n\
 - For done, use acceptance_criteria.reference exactly in completed_acceptance, remaining_acceptance and acceptance_evidence.criterion. Provide exactly one evidence row for every completed criterion, citing current_commands verbatim or @<id> from citable_checks in the command field. Do not paraphrase references or cover only the test-related criteria. Available command choices are not proof for every criterion: decide each mapping from native evidence and leave unsupported criteria remaining. Keep the envelope concise; one primary suggestion is sufficient.\n\
 - When task_obligations.report_repair is non-null, its native feedback is the current blocker. Suggest done with a corrected authored summary using final_answer and current_commands, or no-tool clarify when uncertain. Do not restart reading, editing or passed checks based on selected historical failures. Preserve exact case and spaces.\n\
-- If recent_tool_results already contain useful evidence, continue from that evidence instead of restarting broad search.\n\
 - execution_evidence.actions is chronological history. An earlier governor rejection is not a current blocker or a user approval rejection; use the latest action feedback and current pending checks.\n\
 - Use tool_argument_schemas as the tool catalog. Shell programs such as cargo are commands for exec, not tool names.\n\
 - If the only gap is a required verification, suggest kind=verify with exec and the exact required command. Do not substitute another read or append commands.\n\
-- Use kind=edit only when the packet supports the exact edit arguments; otherwise read the target first.\n\
 - An attempted edit or command is not a successful result. Failed automatic tests preserve the edit but do not verify it.\n\
 - Read retained diagnostics as well as short digests. A source path mentioned as data does not establish that the file exists.\n\
-- If the blocker is repo code, say so directly.\n\
-- If the blocker is instruction/harness/tooling, say so directly.\n\
-- Do not broaden into a full review.\n\
 - If evidence is weak, make quickest_check purely diagnostic.\n\
 - scores must be normalized 0..1 floats for: correctness, security, efficiency, readability\n\
 - response_contract.required should be true when the next coder turn must explicitly accept, override, or defer your primary suggestion\n\
 - response_contract.focus_axes should name the dimensions that most need attention (correctness|security|efficiency|readability)\n\
 - response_contract.note should briefly explain when override/defer is acceptable\n\
-- suggestions.kind must be exactly one of: search | read | edit | verify | done | clarify | abandon_path\n\
 - Match kind to tool: search=search_files/glob/list_dir; read=read_file; edit=patch_file/apply_diff/write_file; verify=exec; done=done. clarify/abandon_path have no tool.\n\
-- suggestions.suggested_args must be an object (or empty object)\n\
 - quickest_check is an optional display string, not an object. Put tool arguments only in suggestions.suggested_args.\n\
 - suggestions.based_on should cite coarse facts only: task_obligations, execution_evidence, intent_anchor, recent_tool_results, recovery_stage, failure_kind\n\
 - Keep suggestions advisory-only; do not claim you already executed anything.\n\n\

@@ -56,8 +56,19 @@ pub(crate) struct CargoInputHandoff {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+pub(crate) struct ObservedRead {
+    call_id: String,
+    path: String,
+    freshness: super::current_evidence::Freshness,
+    #[serde(flatten)]
+    lines: crate::file_tools::read_range::ObservedLines,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub(crate) struct ExecutionPacket {
     pub actions: Vec<ActionEvidence>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub last_observed_read: Option<ObservedRead>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cargo_input_handoff: Option<CargoInputHandoff>,
     pub mutation_step: Option<usize>,
@@ -100,6 +111,8 @@ pub(crate) fn project(messages: &[serde_json::Value], test_cmd: Option<&str>) ->
     let mut actions = Vec::<ActionEvidence>::new();
     let mut cargo_input_handoff = None;
     let mut result_step = 0;
+    let mut read_results = Vec::new();
+    let mut implied_barrier = 0;
     for message in messages {
         if message["role"] == "user"
             && message["origin"] == "runtime"
@@ -109,6 +122,7 @@ pub(crate) fn project(messages: &[serde_json::Value], test_cmd: Option<&str>) ->
         {
             // An implied action has no native call ID. It can supersede a previous
             // observation, but it never becomes an action or verification receipt.
+            implied_barrier = result_step;
             cargo_input_handoff =
                 crate::cargo_inputs::Receipt::from_message(message).map(|inputs| {
                     CargoInputHandoff {
@@ -143,10 +157,11 @@ pub(crate) fn project(messages: &[serde_json::Value], test_cmd: Option<&str>) ->
         }
         if message["role"] == "tool" {
             result_step += 1;
-            let Some(action) = actions
+            let Some((index, action)) = actions
                 .iter_mut()
+                .enumerate()
                 .rev()
-                .find(|a| message["tool_call_id"] == a.call_id && a.result.is_none())
+                .find(|(_, a)| message["tool_call_id"] == a.call_id && a.result.is_none())
             else {
                 continue;
             };
@@ -157,6 +172,12 @@ pub(crate) fn project(messages: &[serde_json::Value], test_cmd: Option<&str>) ->
                 result.starts_with("GOVERNOR BLOCKED") || result.starts_with("REJECTED BY USER");
             let pending = result.starts_with("Awaiting approval");
             action.executed = Some(!rejected && !pending);
+            if action.tool == "read_file"
+                && action.executed == Some(true)
+                && result.starts_with('[')
+            {
+                read_results.push((index, result));
+            }
             if action.tool == "exec" && action.executed == Some(true) {
                 action.exec_cwd = crate::execution_evidence::exec_cwd(result).map(str::to_owned);
             }
@@ -206,8 +227,38 @@ pub(crate) fn project(messages: &[serde_json::Value], test_cmd: Option<&str>) ->
     let (_, mutation_step, build, behavioral, _) =
         restore_done_gate_from_messages(messages, test_cmd);
     super::current_evidence::mark(&mut actions, messages, test_cmd, mutation_step);
+    let last_observed_read = read_results.into_iter().rev().find_map(|(index, output)| {
+        let a = &actions[index];
+        let path = a.arguments["path"].as_str()?;
+        if a.call_id.is_empty() || a.call_id.len() > 240 || path.len() > 512 {
+            return None;
+        }
+        let lines = crate::file_tools::read_range::observed_lines(&a.arguments, output)?;
+        if actions
+            .iter()
+            .filter(|other| other.call_id == a.call_id)
+            .take(2)
+            .count()
+            != 1
+        {
+            return None;
+        }
+        Some(ObservedRead {
+            lines,
+            call_id: a.call_id.clone(),
+            path: path.to_owned(),
+            freshness: if a.freshness == super::current_evidence::Freshness::Current
+                && a.result_step.is_some_and(|step| step <= implied_barrier)
+            {
+                super::current_evidence::Freshness::BeforeMutation
+            } else {
+                a.freshness
+            },
+        })
+    });
     ExecutionPacket {
         actions,
+        last_observed_read,
         cargo_input_handoff,
         mutation_step,
         verification_step: build.max(behavioral),

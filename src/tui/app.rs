@@ -215,8 +215,8 @@ pub struct App {
     pub last_observer_suggestion: Option<ObserverSuggestionEnvelope>,
     /// Observer advice delivered to the current Coder continuation.
     pub active_observer_advice: Option<ObserverSuggestionEnvelope>,
-    /// First tool action observed after the advice was delivered.
-    pub active_observer_first_tool: Option<(String, String)>,
+    /// First observed native call (ID, tool, JSON arguments) after delivery.
+    pub active_observer_first_tool: Option<(String, String, String)>,
     /// Running task handles used for Ctrl+K cancellation.
     pub(crate) coder_chunk_reserve: usize,
     pub(crate) coder_chunk_requests: Option<usize>,
