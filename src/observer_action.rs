@@ -241,10 +241,15 @@ pub(crate) fn resolve_advice(
         .filter(|_| issue.is_none() && remaining != Some(0))
         .and_then(events::build_observer_suggestion_soft_hint)
         .map(|mut hint| {
-            if let Some(comparison) = envelope
-                .as_ref()
-                .and_then(|env| preaccept::coder_hint(env, messages, test_command, tool_root))
-            {
+            if let Some(comparison) = envelope.as_ref().and_then(|env| {
+                preaccept::coder_hint(
+                    env,
+                    messages,
+                    test_command,
+                    tool_root,
+                    work.get().zip(remaining),
+                )
+            }) {
                 hint.push_str(&comparison);
             }
             if let Some(verification) = work

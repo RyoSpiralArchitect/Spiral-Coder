@@ -89,6 +89,53 @@ pub(crate) struct ExecutionPacket {
     pub available_checks: Vec<super::check_catalog::Check>,
 }
 
+/// Link a short failure digest to the current exact check and its native result.
+pub(crate) fn retained_check_failure(
+    packet: &ExecutionPacket,
+    messages: &[serde_json::Value],
+    root: &str,
+) -> Option<serde_json::Value> {
+    let action = packet.actions.iter().rev().find(|a| {
+        a.tool == "exec"
+            && a.executed == Some(true)
+            && a.succeeded == Some(false)
+            && a.freshness == super::current_evidence::Freshness::Current
+            && a.exec_cwd.as_deref() == Some(root)
+            && a.arguments["command"]
+                .as_str()
+                .is_some_and(|command| packet.pending_exact_checks.iter().any(|c| c == command))
+    })?;
+    let messages = crate::task_origin::current_task_messages(messages);
+    let mut calls = messages.iter().flat_map(|m| {
+        m["tool_calls"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter(|call| call["id"] == action.call_id)
+            .map(|_| &m["role"])
+    });
+    if calls.next()?.as_str()? != "assistant" || calls.next().is_some() {
+        return None;
+    }
+    let mut results = messages
+        .iter()
+        .filter(|m| m["role"] == "tool" && m["tool_call_id"] == action.call_id);
+    let result = results.next()?["content"].as_str()?;
+    if results.next().is_some() {
+        return None;
+    }
+    let lines = super::failure_diagnostics::retained_digest_lines(result)?;
+    let excerpt: Vec<_> = lines
+        .iter()
+        .take(4)
+        .map(|line| super::failure_diagnostics::failure_excerpt(line, 300))
+        .collect();
+    Some(serde_json::json!({
+        "call_id":action.call_id,"command":action.arguments["command"],
+        "excerpt":excerpt,"more_lines":lines.len().saturating_sub(excerpt.len())
+    }))
+}
+
 impl ExecutionPacket {
     pub(crate) fn current_actions(&self) -> Vec<&ActionEvidence> {
         self.actions

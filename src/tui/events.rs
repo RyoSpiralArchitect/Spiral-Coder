@@ -2043,7 +2043,10 @@ fn parse_tui_meta_target_index(selector: &str) -> Result<Option<usize>, String> 
     })
 }
 
-fn resolve_tui_meta_target(messages: &[Message], selector: &str) -> Result<usize, String> {
+pub(crate) fn resolve_tui_meta_target(
+    messages: &[Message],
+    selector: &str,
+) -> Result<usize, String> {
     if let Some(target_idx) = parse_tui_meta_target_index(selector)? {
         let Some(target_msg) = messages.get(target_idx) else {
             return Err(format!(
@@ -2790,10 +2793,23 @@ async fn send_meta_diagnose(app: &mut App, tx: &mpsc::Sender<RequestEvent>, sele
     app.observer_task = Some(handle);
 }
 
-fn latest_tui_next_action_target_impl(app: &App) -> Option<(usize, String)> {
-    let (idx, msg) = app.coder.messages.iter().enumerate().rev().find(|(_, m)| {
+fn latest_complete_coder_reply(messages: &[Message]) -> Option<(usize, &Message)> {
+    messages.iter().enumerate().rev().find(|(_, m)| {
         matches!(m.role, Role::Assistant) && m.complete && !m.content.trim().is_empty()
-    })?;
+    })
+}
+
+fn failure_kind_for_message(message: &Message) -> Option<&'static str> {
+    meta_failure_like(&message.content).then(|| meta_failure_kind(&message.content))
+}
+
+pub(crate) fn latest_replay_failure_target(messages: &[Message]) -> Option<(usize, &'static str)> {
+    let (idx, message) = latest_complete_coder_reply(messages)?;
+    Some((idx, failure_kind_for_message(message)?))
+}
+
+fn latest_tui_next_action_target_impl(app: &App) -> Option<(usize, String)> {
+    let (idx, msg) = latest_complete_coder_reply(&app.coder.messages)?;
     if app.coder_yield_reason == Some(super::coder_yield::CoderYieldReason::Blocked) {
         return Some((idx, "blocked_terminal_diagnosis".into()));
     }
@@ -2809,10 +2825,7 @@ fn latest_tui_next_action_target_impl(app: &App) -> Option<(usize, String)> {
     if app.coder_yield_reason == Some(super::coder_yield::CoderYieldReason::AuthoredTestReview) {
         return Some((idx, "authored_test_review".into()));
     }
-    if !meta_failure_like(&msg.content) {
-        return None;
-    }
-    let failure_kind = meta_failure_kind(&msg.content);
+    let failure_kind = failure_kind_for_message(msg)?;
     let reason = if let Some(governor) = app.coder_governor.as_ref() {
         let stage = governor
             .recovery_stage

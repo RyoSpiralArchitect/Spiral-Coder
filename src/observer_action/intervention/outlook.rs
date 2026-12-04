@@ -183,15 +183,27 @@ fn project(packet: &Value, focused: bool) -> Value {
 fn render(packet: &Value, focused: bool) -> String {
     let outlook = project(packet, focused);
     let budget = match (outlook["coder_requests_left"].as_u64(), outlook["minimum_coder_requests"].as_u64()) {
-        (Some(slots), Some(floor)) => format!(" In the primary reason use {slots} remaining slots against a minimum of {floor}. Spend one slot per tool. Name the exact check that must carry to the next iteration if your chosen probe displaces it; leave it unverified."),
+        (Some(slots), Some(floor)) => format!(" In the primary reason use {slots} remaining slots against a minimum of {floor}. Each tool takes its own slot, including each file edit. Reserve the report. Name the exact checks and any unfinished artifact you must carry to the next iteration."),
         _ => String::new(),
     };
     let source = if outlook["retained_source_window"].is_object() {
-        " Compare two alternatives in why_this_first: what specific new fact could a bounded read reveal outside the recorded lines, and does your proposed edit match the old source bytes already shown? For a diff compare all original context lines. If the quote supports a repair, prefer that edit; a partial match leaves whole-file uniqueness unknown."
+        " Start why_this_first with the visible line and failed result that support your diagnosis. If that line accounts for the failure, offer a minimal edit using its actual bytes. For an optional read give two plausible findings that lead to different edits, and target the smallest interval that can distinguish them. Use coder_read_gaps to separate unread lines from lines available to the Coder. For a diff compare all original context lines."
     } else {
         ""
     };
-    format!("[Task outlook]\n{outlook}\nGround the primary action in a current observation. When choosing an edit, cite the literal existing anchor or the structural precondition. When choosing a read, identify the missing fact and how either outcome changes the edit.{source}{budget}\n")
+    let replay = packet["task_obligations"]["task_requirements"]["pending_artifact_paths"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .chain(outlook["retained_source_window"].get("path"))
+        .filter_map(Value::as_str)
+        .any(crate::tui_replay::is_replay_spec);
+    let replay = if replay {
+        " When adding a replay case, copy the input shape of a working case that exercises the same behavior. Include top-level coder_messages with a completed failure-like assistant reply. The optional selector chooses that reply. Checks assert the selected target."
+    } else {
+        ""
+    };
+    format!("[Task outlook]\n{outlook}\nGround the primary action in a current observation. When choosing an edit, cite the literal existing anchor or the structural precondition. When choosing a read, identify the missing fact and how either outcome changes the edit.{source}{replay}{budget}\n")
 }
 
 pub(crate) fn task_outlook(packet: &Value) -> String {

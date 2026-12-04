@@ -7,6 +7,7 @@ use crate::tui::{
     agent::{
         current_evidence::Freshness,
         evidence_packet::{self, ExecutionPacket},
+        task_obligations::TaskObligations,
     },
     suggestion,
 };
@@ -132,7 +133,13 @@ impl<'a> Reads<'a> {
     }
 }
 
-fn assess(reads: &Reads<'_>, tool: &str, args: &Value, path: &str) -> Option<Value> {
+fn assess(
+    reads: &Reads<'_>,
+    tool: &str,
+    args: &Value,
+    path: &str,
+    delivery: Option<(&TaskObligations, usize)>,
+) -> Option<Value> {
     match tool {
         "read_file" => {
             let req: ReadRequest = serde_json::from_value(args.clone()).ok()?;
@@ -141,10 +148,30 @@ fn assess(reads: &Reads<'_>, tool: &str, args: &Value, path: &str) -> Option<Val
             } else {
                 (1, reads.total)
             };
+            let last = last.min(reads.total);
             let gaps = reads.gaps(first, last);
-            Some(
-                json!({"file_lines":reads.total,"requested_lines_without_complete_receipt":gaps.iter().take(4).collect::<Vec<_>>(),"more_gaps":gaps.len().saturating_sub(4)}),
-            )
+            let requested = last.checked_sub(first).map_or(0, |span| span + 1);
+            let unobserved: usize = gaps.iter().map(|[a, b]| b - a + 1).sum();
+            let mut assessment = json!({
+                "file_lines": reads.total,
+                "requested_lines_without_complete_receipt": gaps.iter().take(4).collect::<Vec<_>>(),
+                "more_gaps": gaps.len().saturating_sub(4),
+                "requested_complete_lines_already_read": requested - unobserved,
+                "requested_lines_without_complete_receipt_count": unobserved,
+            });
+            if let Some((work, remaining)) = delivery {
+                if let Some(floor) = &work.minimum_delivery {
+                    let after_read = remaining.saturating_sub(1);
+                    assessment["delivery_if_read_first"] = json!({
+                        "minimum_request_shortfall": floor.minimum_coder_requests.saturating_sub(after_read),
+                        "minimum_artifact_edits_deferred": floor.artifact_edits.saturating_sub(after_read.saturating_sub(floor.authored_reports)),
+                    });
+                }
+                if work.required_diagnostic_read.is_some() {
+                    assessment["required_diagnostic_read_pending"] = json!(true);
+                }
+            }
+            Some(assessment)
         }
         "patch_file" | "apply_diff" => Some(json!({"patch_fit":reads.patch_fit(tool,args,path)})),
         _ => None,
@@ -157,6 +184,7 @@ pub(super) fn coder_hint(
     messages: &[Value],
     test: Option<&str>,
     root: Option<&str>,
+    delivery: Option<(&TaskObligations, usize)>,
 ) -> Option<String> {
     let primary = suggestion::primary_suggestion(env)?;
     let tool = primary.suggested_tool.as_deref()?;
@@ -166,9 +194,27 @@ pub(super) fn coder_hint(
     let args = &primary.suggested_args;
     let path = args["path"].as_str()?;
     let evidence = evidence_packet::project(messages, test);
-    let reads = Reads::for_path(messages, &evidence, path, root)?;
-    let comparison = assess(&reads, tool, args, path)?;
-    Some(format!("\n[Before choosing the Observer action]\n{comparison} Compare the new fact a read could reveal with the old text of the edit you would actually send. For a diff include every context line. Accept to select the offered action, or override to send your grounded alternative."))
+    let retained = Reads::for_path(messages, &evidence, path, root)
+        .and_then(|reads| assess(&reads, tool, args, path, delivery));
+    let replay = (tool == "patch_file")
+        .then(|| crate::tui_replay::case_append_preflight(path, args))
+        .flatten();
+    if retained.is_none() && replay.is_none() {
+        return None;
+    }
+    let mut comparison = retained.unwrap_or_else(|| json!({}));
+    let invalid_replay = replay
+        .as_ref()
+        .is_some_and(|r| r["status"] == "invalid_case_input");
+    if let Some(replay) = replay {
+        comparison["tui_replay_case_preflight"] = replay;
+    }
+    let guidance = match tool {
+        _ if invalid_replay => "The proposed replay case cannot run as supplied. Override with a case that fixes the reported detail. Use the target shape from a working case when fixing target selection.",
+        "read_file" => "Honor required observations first. For an optional read, name the finding that would change your edit and where the proposed interval could reveal it. Reuse current bytes if they already explain the failure. If the decision needs only new lines, request just that window.",
+        _ => "Check the actual replacement against the old text. For a diff include every context line.",
+    };
+    Some(format!("\n[Before choosing the Observer action]\n{comparison} {guidance} Accept to select the offered action, or override to send your grounded alternative."))
 }
 
 pub(crate) fn observer_packet(packet: &mut Value, messages: &[Value], evidence: &ExecutionPacket) {
@@ -180,6 +226,12 @@ pub(crate) fn observer_packet(packet: &mut Value, messages: &[Value], evidence: 
     {
         let gaps = reads.gaps(1, reads.total);
         let data = json!({"path":path,"file_lines":reads.total,"lines_without_complete_coder_receipt":gaps.iter().take(4).collect::<Vec<_>>(),"more_gaps":gaps.len().saturating_sub(4)});
+        if let Some(failure) =
+            root.and_then(|root| evidence_packet::retained_check_failure(evidence, messages, root))
+        {
+            packet["execution_evidence"]["retained_source_window"]["current_check_failure"] =
+                failure;
+        }
         packet["execution_evidence"]["retained_source_window"]["coder_read_gaps"] = data;
     }
     // A failed or blocked native edit can provide an actual candidate before the next Observer reply.
@@ -229,6 +281,34 @@ mod tests {
         let evidence = evidence_packet::project(&rows, None);
         let reads = Reads::for_path(&rows, &evidence, "sample.txt", None).unwrap();
         assert_eq!(reads.gaps(2, 6), vec![[5, 6]]);
+        let mut work = crate::tui::agent::task_obligations::project(&rows, None);
+        work.minimum_delivery = Some(
+            crate::tui::agent::task_obligations::project(
+                &[json!({"role":"user","content":concat!(
+                    "Repair and document the parser.\n<task_requirements>\n",
+                    r#"{"version":1,"requirements":[{"id":"parser","description":"Repair parser","artifacts":[{"path":"sample.txt","kind":"source"},{"path":"guide.md","kind":"documentation"}],"checks":[{"command":"test parser"}]}]}"#,
+                    "\n</task_requirements>"
+                )})],
+                None,
+            )
+            .minimum_delivery
+            .unwrap(),
+        );
+        assert_eq!(
+            assess(
+                &reads,
+                "read_file",
+                &json!({"path":"sample.txt","start_line":2,"end_line":10}),
+                "sample.txt",
+                Some((&work, 3)),
+            ),
+            Some(json!({
+                "file_lines":6,"requested_complete_lines_already_read":3,
+                "requested_lines_without_complete_receipt_count":2,
+                "requested_lines_without_complete_receipt":[[5,6]],"more_gaps":0,
+                "delivery_if_read_first":{"minimum_request_shortfall":2,"minimum_artifact_edits_deferred":1}
+            }))
+        );
         let clean = json!({"path":"sample.txt","diff":"@@\n b\n-c\n+C"});
         let unclean = json!({"path":"sample.txt","diff":"@@\n b\n-c\n+C\n***"});
         assert_eq!(

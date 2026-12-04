@@ -138,6 +138,8 @@ Before accepting a read, the Coder can compare the proposed interval with the un
 
 When edits are pending, both roles see the exact checks that would be deferred under an edit-first schedule, allowing one tool per request and one authored report. A separate probe may displace one additional check. A deferred check remains unverified until its own execution receipt arrives.
 
+With a retained source window, the Observer can compare a current failed exact check's digest with the quoted source before requesting another read. The Coder also sees how much of the proposed interval was already read and how many artifact edits a read would defer after reserving the report. A structured append to `tui_replay.json` can be checked against the replay runner's case and target-selection rules before acceptance, even from a partial file read. The preflight covers the proposed case input. The exact replay command still supplies the verification receipt.
+
 ## Acting on an accepted suggestion
 
 When the Coder explicitly accepts a delivered edit, read, search or verification on its first reply, the runtime selects that tool and its exact arguments once. The TUI, headless coupled runs and the browser send it through their ordinary plan, evidence, scope and approval checks. The Coder can override the suggestion or defer it when it needs more evidence. A final report still requires the Coder's own completion call.

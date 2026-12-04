@@ -10,6 +10,8 @@ use crate::tui::{events, intent};
 
 pub(crate) mod catalog;
 pub(crate) mod diagnostics;
+mod preflight;
+pub(crate) use preflight::{case_append_preflight, is_replay_spec};
 
 pub(crate) fn select_cases(
     spec: &TuiReplaySpec,
@@ -319,11 +321,7 @@ fn run_case(
         intent::normalize_intent_update(&case.prompt, None),
         &case.prompt,
     ));
-    app.coder.messages = case
-        .coder_messages
-        .iter()
-        .map(|m| Message::new_complete(map_role(m.role), m.content.clone()))
-        .collect();
+    app.coder.messages = case_messages(case);
     if !case.session_messages.is_empty() {
         app.coder_session = Some(crate::agent_session::AgentSession::new(
             Some(root.clone()),
@@ -357,7 +355,8 @@ fn run_case(
         }
     }
 
-    let (selector, reason_hint) = resolve_selector_and_reason(&app, case).map_err(input_error)?;
+    let (selector, reason_hint) =
+        resolve_selector_and_reason(&app.coder.messages, case).map_err(input_error)?;
     let observer_response_raw =
         render_observer_response(&case.observer_response).map_err(input_error)?;
     let outcome = events::replay_observer_next_action_round(
@@ -472,20 +471,33 @@ fn build_app(common: &crate::CommonArgs, root: &str, lang: &str) -> Result<App> 
     ))
 }
 
-fn resolve_selector_and_reason(app: &App, case: &TuiReplayCase) -> Result<(String, String)> {
+fn case_messages(case: &TuiReplayCase) -> Vec<Message> {
+    case.coder_messages
+        .iter()
+        .map(|m| Message::new_complete(map_role(m.role), m.content.clone()))
+        .collect()
+}
+
+fn resolve_selector_and_reason(
+    messages: &[Message],
+    case: &TuiReplayCase,
+) -> Result<(String, String)> {
     if let Some(selector) = case.selector.clone() {
+        events::resolve_tui_meta_target(messages, &selector).map_err(anyhow::Error::msg)?;
         let reason = case
             .reason_hint
             .clone()
             .unwrap_or_else(|| "manual_replay".to_string());
         return Ok((selector, reason));
     }
-    let Some((idx, reason)) = events::latest_tui_next_action_target(app) else {
+    let Some((idx, reason)) = events::latest_replay_failure_target(messages) else {
         return Err(diagnostics::missing_target(case));
     };
     Ok((
         format!("msg:coder-{idx}"),
-        case.reason_hint.clone().unwrap_or(reason),
+        case.reason_hint
+            .clone()
+            .unwrap_or_else(|| reason.to_owned()),
     ))
 }
 
