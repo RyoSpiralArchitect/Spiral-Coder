@@ -144,6 +144,8 @@ When a later native read extends the earlier source window, the Observer sees bo
 
 After a current native source or fixture write, a remaining declared documentation artifact can get its own closeout view. It names the guide, its current read evidence, any mandatory diagnosis or recheck, and the exact commands to run after the guide edit. The view counts those prerequisites and the report when estimating what must carry forward.
 
+The Coder evidence gate accepts its normal path list. When an authored `target_files` entry joins exactly two different paths with `and`, the runtime can also recover the list if both names are declared by the original task and one is the exact mutation target. A declared filename that contains the conjunction stays literal. The normal evidence check still requires a prior observation supporting the mutation target.
+
 If the primary Observer proposal appends a replay case and its nested JSON ends with one extra closing brace, framing recovery can remove that byte once. The preceding bytes must be one object with unique keys, and the case must satisfy the native input and target-selection rules. The runtime records the recovery. The original response remains available, and the Coder still decides whether to accept the corrected arguments.
 
 ## Acting on an accepted suggestion

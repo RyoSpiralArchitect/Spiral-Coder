@@ -1079,7 +1079,7 @@ pub(super) async fn validate_plan_think(ctx: &mut PlanThinkCtx<'_>) -> Result<Pl
 
     if mutation_tool_requires_evidence(tc) {
         let observations = &observation_evidence;
-        let evidence_block = match parse_evidence_block(&assistant_text) {
+        let mut evidence_block = match parse_evidence_block(&assistant_text) {
             Some(block) => block,
             None => {
                 if let Some(block) = rescue_missing_evidence_for_tool_turn(
@@ -1135,6 +1135,19 @@ pub(super) async fn validate_plan_think(ctx: &mut PlanThinkCtx<'_>) -> Result<Pl
                 }
             }
         };
+        if super::evidence_collect::normalize_evidence_target_pair(
+            &mut evidence_block,
+            tc,
+            crate::task_origin::root_user_text(messages),
+            tool_root_abs.as_deref(),
+        ) {
+            let _ = tx
+                .send(StreamToken::Delta(
+                    "\n[compat] normalized two authored, declared evidence target paths\n"
+                        .to_string(),
+                ))
+                .await;
+        }
         if let Err(e) = validate_evidence_block(&evidence_block, tc, &observations) {
             *state = AgentState::Recovery;
             let mut block = format!(
