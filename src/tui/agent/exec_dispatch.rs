@@ -368,13 +368,15 @@ This is blocked to prevent nested-repo / accidental repo-root modifications.\n\n
     };
     let cargo_inputs =
         cargo_input_probe.map(|p| p.finish(effective_exit_code == 0, &stdout, &stderr));
-    let mut message = report_counts::capture(
+    let mut message = report_counts::capture_exec(
         CargoInputReceipt::attach(
             cargo_inputs,
             ctx.recovery.focus.tool_message(tc, history_tool_output),
         ),
+        &command,
         &stdout,
         &stderr,
+        effective_exit_code == 0,
     );
     if let Some(receipt) = fixture_receipt {
         receipt.attach(&mut message);

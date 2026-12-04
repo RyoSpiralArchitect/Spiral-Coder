@@ -8,6 +8,7 @@ use serde_json::{json, Value};
 enum Runner {
     Unittest,
     Libtest,
+    TuiReplay,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -47,16 +48,17 @@ fn unittest_summary(run: &str, status: &str) -> Option<Counts> {
         return None;
     }
     words[4].strip_suffix('s')?.parse::<f64>().ok()?;
-    let tests_run = Some(words[1].parse().ok()?);
+    let tests_run: u64 = words[1].parse().ok()?;
     let mut counts = Counts {
         runner: Runner::Unittest,
-        tests_run,
+        tests_run: Some(tests_run),
         passed: None,
         failure_events: 0,
         errors: Some(0),
         skipped: 0,
     };
     if status == "OK" {
+        counts.passed = Some(tests_run);
         return Some(counts);
     }
     let fields = status
@@ -78,6 +80,9 @@ fn unittest_summary(run: &str, status: &str) -> Option<Counts> {
         }
     }
     let failed = counts.failure_events > 0 || counts.errors != Some(0);
+    if !failed {
+        counts.passed = Some(tests_run.checked_sub(counts.skipped)?);
+    }
     (failed == status.starts_with("FAILED (")).then_some(counts)
 }
 
@@ -148,6 +153,52 @@ pub(super) fn capture(mut message: Value, stdout: &str, stderr: &str) -> Value {
         message["test_counts"] = serde_json::to_value(counts).expect("counts serialize");
     }
     message
+}
+
+/// Replay prints its completed aggregate on stderr even when the display
+/// drops stderr from a successful exec. Other commands cannot supply it.
+pub(super) fn capture_exec(
+    mut message: Value,
+    command: &str,
+    stdout: &str,
+    stderr: &str,
+    success: bool,
+) -> Value {
+    use super::exec_classification::{is_required_harness_check, HarnessCheck};
+    if !is_required_harness_check(command, HarnessCheck::Replay) {
+        return capture(message, stdout, stderr);
+    }
+    if stderr.len() > 64 * 1024 {
+        return message;
+    }
+    let mut summaries = stderr
+        .lines()
+        .filter_map(|line| line.strip_prefix("[tui-replay] summary: "));
+    if let Some(summary) = summaries.next().filter(|_| summaries.next().is_none()) {
+        if let Some(counts) = replay_summary(summary, success) {
+            message["test_counts"] = json!(counts);
+        }
+    }
+    message
+}
+
+fn replay_summary(summary: &str, success: bool) -> Option<Counts> {
+    let (ratio, report) = summary.split_once(" passed, report=")?;
+    if !report.ends_with("/report.json") {
+        return None;
+    }
+    let (passed, total) = ratio.split_once('/')?;
+    let passed = passed.parse::<u64>().ok()?;
+    let total = total.parse::<u64>().ok()?;
+    let failed = total.checked_sub(passed)?;
+    (total > 0 && success == (failed == 0)).then_some(Counts {
+        runner: Runner::TuiReplay,
+        tests_run: Some(total),
+        passed: Some(passed),
+        failure_events: failed,
+        errors: None,
+        skipped: 0,
+    })
 }
 
 /// Only structured native test receipts can make a reproduced baseline eligible for a new iteration.
@@ -373,13 +424,28 @@ fn count_claims(lower: &str, spans: &[(&str, usize, usize)]) -> Vec<(usize, u64,
                 .all(char::is_whitespace)
                 .then_some(*word)
         };
+        if let Some(previous) = i.checked_sub(1) {
+            if &lower[spans[previous].2..spans[i].1] == "/"
+                && matches!(
+                    (following(1), following(2)),
+                    (Some("passed"), _)
+                        | (Some("test" | "tests" | "case" | "cases"), Some("passed"))
+                )
+            {
+                if let Some(passed) = number(words[previous]) {
+                    claims.push((i, passed, "passed"));
+                    claims.push((i, value, "tests_run"));
+                    continue;
+                }
+            }
+        }
         let field = field_first.or_else(|| match (following(1), following(2)) {
             (Some("failures" | "failure"), _) => Some("failure_events"),
             (Some("failed"), _) => Some("failed_tests"),
             (Some("errors" | "error"), _) => Some("errors"),
             (Some("skipped"), _) => Some("skipped"),
             (Some("passed"), _) => Some("passed"),
-            (Some("tests" | "test"), Some("passed")) => Some("passed"),
+            (Some("tests" | "test" | "cases" | "case"), Some("passed")) => Some("passed"),
             (Some("tests" | "test"), Some("failed")) => Some("failed_tests"),
             (Some("tests" | "test"), _) => Some("tests_run"),
             _ => None,
