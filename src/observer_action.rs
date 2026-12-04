@@ -5,6 +5,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
 pub(crate) mod diagnostic;
+mod guide_anchor;
 pub(crate) mod identity_scope;
 pub(crate) mod intervention;
 mod output_effect;
@@ -222,6 +223,16 @@ pub(crate) fn resolve_advice(
                         &action.suggested_args,
                     );
                 }
+            }
+            if issue.is_none() {
+                issue = guide_anchor::select_read(
+                    env,
+                    work,
+                    messages,
+                    test_command,
+                    tool_root,
+                    remaining,
+                );
             }
             if let (Some(original), Some(delivered)) =
                 (authored, suggestion::primary_suggestion(env))

@@ -217,7 +217,7 @@ fn render(packet: &Value, focused: bool) -> String {
         ""
     };
     let closeout = if outlook["documentation_closeout"].is_object() {
-        " Use documentation_closeout to plan the remaining guide edit and exact checks. Follow its mandatory prerequisite first when listed. Once the current diagnosis permits the guide edit, use a current literal anchor when available. If a read is needed, limit it to the missing anchor or required diagnosis and name the work it displaces. A write receipt records a changed artifact. Run the listed checks after the final edit before reporting verified outcomes."
+        " Use documentation_closeout to plan the remaining guide edit and exact checks. Follow its mandatory prerequisite first when listed. Ground an edit in literal bytes from the guide. If neither a read nor a search returned its anchor, offer read_file for that guide before proposing a patch. Limit a read to the missing anchor or required diagnosis and name the work it displaces. Run the listed checks after the final edit before reporting verified outcomes."
     } else {
         ""
     };
