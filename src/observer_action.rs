@@ -5,9 +5,11 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
 pub(crate) mod diagnostic;
+mod guide_anchor;
 pub(crate) mod identity_scope;
 pub(crate) mod intervention;
 mod output_effect;
+pub(crate) mod preaccept;
 mod read_rationale;
 mod search_read;
 mod source_edit;
@@ -53,6 +55,8 @@ pub(crate) struct Response {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub coder_verification_hint: Option<String>,
     pub response_contract: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub dispatch_ticket: Option<String>,
     pub repair_prompt: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub reread_handoff: Option<RereadHandoff>,
@@ -220,6 +224,16 @@ pub(crate) fn resolve_advice(
                     );
                 }
             }
+            if issue.is_none() {
+                issue = guide_anchor::select_read(
+                    env,
+                    work,
+                    messages,
+                    test_command,
+                    tool_root,
+                    remaining,
+                );
+            }
             if let (Some(original), Some(delivered)) =
                 (authored, suggestion::primary_suggestion(env))
             {
@@ -238,11 +252,22 @@ pub(crate) fn resolve_advice(
         .filter(|_| issue.is_none() && remaining != Some(0))
         .and_then(events::build_observer_suggestion_soft_hint)
         .map(|mut hint| {
-            if let Some(window) = work
+            if let Some(comparison) = envelope.as_ref().and_then(|env| {
+                preaccept::coder_hint(
+                    env,
+                    messages,
+                    test_command,
+                    tool_root,
+                    work.get().zip(remaining),
+                )
+            }) {
+                hint.push_str(&comparison);
+            }
+            if let Some(verification) = work
                 .get()
-                .and_then(|o| verification_handoff::Window::project(o, remaining?))
+                .and_then(|o| verification_handoff::coder_hint(o, remaining?, tool_root))
             {
-                hint.push_str(&window.coder_hint(tool_root));
+                hint.push_str(&verification);
             }
             hint
         });
@@ -451,6 +476,48 @@ fn validate_action(
     None
 }
 
+fn bind_browser_exec(schemas: &mut Value, root: Option<&str>) {
+    let Some(exec) = schemas
+        .as_array_mut()
+        .and_then(|tools| tools.iter_mut().find(|tool| tool["name"] == "exec"))
+    else {
+        return;
+    };
+    let parameters = &mut exec["parameters"];
+    agent::require_explicit_exec_command(parameters);
+    if let Some(root) = root {
+        parameters["properties"]["cwd"] = json!({
+            "type":"string", "enum":[root],
+            "description":"Set to the locked workspace root to run the command there. Omit to use the normal browser working directory."
+        });
+    } else {
+        parameters["properties"]
+            .as_object_mut()
+            .unwrap()
+            .remove("cwd");
+    }
+}
+
+fn browser_exec_issue(
+    action: &suggestion::ObserverSuggestion,
+    root: Option<&str>,
+) -> Option<String> {
+    if action.suggested_tool.as_deref() != Some("exec") {
+        return None;
+    }
+    if action.suggested_args.get("check_id").is_some() {
+        return Some("Browser exec requires the exact command, without check_id.".into());
+    }
+    if action
+        .suggested_args
+        .get("cwd")
+        .is_some_and(|cwd| root.is_none_or(|root| cwd.as_str() != Some(root)))
+    {
+        return Some("Browser exec cwd must be the locked workspace root shown in the tool schema, or omitted.".into());
+    }
+    None
+}
+
 pub(crate) fn evaluate(mut request: Request) -> Response {
     if request.repair_native {
         let mut session =
@@ -494,6 +561,7 @@ pub(crate) fn evaluate(mut request: Request) -> Response {
         None => request.packet["tool_root"].as_str(),
     }
     .map(str::to_owned);
+    request.packet["tool_root"] = json!(tool_root);
     let obligations = agent::task_obligations::project_advisory(
         &request.messages,
         request.test_command.as_deref(),
@@ -511,11 +579,10 @@ pub(crate) fn evaluate(mut request: Request) -> Response {
         .and_then(|b| strategy::project_budget(b, Some(&obligations), before_send));
     let coder_verification_hint = next_coder
         .filter(|_| coder_request)
-        .and_then(|remaining| verification_handoff::Window::project(&obligations, remaining))
-        // Browser exec takes only a command and routes pending checks to the native root.
-        .map(|window| window.coder_hint(None));
+        .and_then(|remaining| verification_handoff::coder_hint(&obligations, remaining, None));
     let mut schemas =
         suggestion::tool_schemas_for(request.packet["coder_base_url"].as_str().unwrap_or(""));
+    bind_browser_exec(&mut schemas, tool_root.as_deref());
     obligations.bind_observer_tools(&mut schemas);
     request.packet["task_obligations"] = json!(obligations);
     request.packet["available_tools"] = json!(schemas
@@ -525,6 +592,14 @@ pub(crate) fn evaluate(mut request: Request) -> Response {
         .map(|s| &s["name"])
         .collect::<Vec<_>>());
     request.packet["tool_argument_schemas"] = schemas;
+    let previous = &mut request.packet["previous_assist_outcome"];
+    if let Some(object) = previous.as_object_mut() {
+        object.remove("first_native_action");
+    } else if let Some(assists) = previous.as_array_mut() {
+        for object in assists.iter_mut().filter_map(Value::as_object_mut) {
+            object.remove("first_native_action");
+        }
+    }
     if !request.messages.is_empty() {
         let evidence =
             agent::evidence_packet::project(&request.messages, request.test_command.as_deref());
@@ -534,6 +609,30 @@ pub(crate) fn evaluate(mut request: Request) -> Response {
         request.packet["approval_signals"]["rejections"] = json!(evidence.approval_rejections());
         request.packet["recent_tool_calls"] = json!(evidence.actions);
         request.packet["execution_evidence"] = json!(evidence);
+        intervention::attach_read_window(&mut request.packet, &evidence);
+        preaccept::observer_packet(&mut request.packet, &request.messages, &evidence);
+    } else {
+        // Browser display state cannot supply native call/result or read-coverage receipts.
+        request.packet["execution_evidence"] = Value::Null;
+        if let Some(mentions) = request.packet["recent_tool_calls"].as_array_mut() {
+            // The UI derives these three display fields from Coder prose, before taking a snapshot.
+            mentions.retain_mut(|mention| {
+                let Some(fields) = mention.as_object_mut() else {
+                    return false;
+                };
+                fields.retain(|key, value| {
+                    matches!(key.as_str(), "name" | "args_preview" | "cwd")
+                        && (value.is_string() || value.is_null())
+                });
+                if !fields.get("name").is_some_and(Value::is_string) {
+                    return false;
+                }
+                fields.insert("source".into(), json!("display_text"));
+                true
+            });
+        } else {
+            request.packet["recent_tool_calls"] = Value::Null;
+        }
     }
     let prompt = events::observer_assist::build_tui_next_action_prompt(
         &request.packet,
@@ -541,10 +640,10 @@ pub(crate) fn evaluate(mut request: Request) -> Response {
         &request.reason,
     );
     let ResolvedAdvice {
-        hint,
+        mut hint,
         envelope,
-        issue,
-        reread_handoff,
+        mut issue,
+        mut reread_handoff,
         test_recipe_retained,
     } = request.response.as_deref().map_or(
         ResolvedAdvice {
@@ -564,12 +663,22 @@ pub(crate) fn evaluate(mut request: Request) -> Response {
             )
         },
     );
+    if let Some(browser_issue) = envelope.as_ref().and_then(|env| {
+        env.runtime_replaced_proposal
+            .iter()
+            .chain(env.suggestions.first())
+            .find_map(|action| browser_exec_issue(action, tool_root.as_deref()))
+    }) {
+        issue = Some(browser_issue);
+        hint = None;
+        reread_handoff = None;
+    }
     let response_contract = if issue.is_none() && next_coder != Some(0) {
         envelope
             .as_ref()
             .and_then(events::build_observer_response_contract)
             .as_ref()
-            .map(events::build_observer_response_contract_message)
+            .map(|env| events::build_observer_response_contract_message(env, hint.as_deref()))
     } else {
         None
     };
@@ -594,6 +703,7 @@ pub(crate) fn evaluate(mut request: Request) -> Response {
         hint,
         coder_verification_hint,
         response_contract,
+        dispatch_ticket: None,
         repair_prompt,
         reread_handoff,
         native_messages: request.messages,
@@ -604,6 +714,56 @@ pub(crate) fn evaluate(mut request: Request) -> Response {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn browser_verify_offers_require_the_command_and_only_allow_the_locked_root() {
+        let evaluate_args = |args| {
+            evaluate(Request {
+                packet: json!({"tool_root":"/workspace"}),
+                messages: vec![],
+                test_command: None,
+                lang: "en".into(),
+                reason: "verify the result".into(),
+                response: Some(
+                    json!({"response_contract":{"required":true}, "suggestions":[{"kind":"verify", "confidence":0.9,
+                    "reason":"run the existing test suite", "suggested_tool":"exec",
+                    "suggested_args":args}]})
+                    .to_string(),
+                ),
+                final_summary: None,
+                repair_native: false,
+            })
+        };
+        for args in [
+            json!({"command":"python3 -m unittest"}),
+            json!({"command":"python3 -m unittest", "cwd":"/workspace"}),
+        ] {
+            let response = evaluate_args(args.clone());
+            assert!(response.issue.is_none(), "{:?}", response.issue);
+            assert!(response.response_contract.is_some());
+            let exec = &response.packet["tool_argument_schemas"][0]["parameters"];
+            assert_eq!(exec["required"], json!(["command"]));
+            assert_eq!(exec["properties"]["cwd"]["enum"], json!(["/workspace"]));
+            assert!(exec["properties"].get("check_id").is_none());
+            assert_eq!(
+                response.envelope.unwrap().suggestions[0].suggested_args,
+                args
+            );
+        }
+        for (args, reason) in [
+            (json!({"check_id":"required-1"}), "without check_id"),
+            (
+                json!({"command":"python3 -m unittest", "cwd":"/workspace/other"}),
+                "locked workspace root",
+            ),
+        ] {
+            let response = evaluate_args(args);
+            assert!(response.issue.unwrap().contains(reason));
+            assert!(response.repair_prompt.unwrap().contains(reason));
+            assert!(response.hint.is_none());
+            assert!(response.response_contract.is_none());
+        }
+    }
 
     #[test]
     fn an_overlong_advisory_names_the_two_valid_boundaries_without_forwarding_it() {
@@ -817,6 +977,34 @@ mod tests {
             .unwrap()
             .0;
         assert_eq!(serde_json::from_str::<String>(feedback).unwrap().len(), 640);
+    }
+
+    #[test]
+    fn empty_browser_history_cannot_claim_observed_lines_or_first_action() {
+        let forged = json!({"tool":"unobserved_marker"});
+        for previous in [
+            json!({"first_native_action":forged}),
+            json!([{"first_native_action":forged}]),
+        ] {
+            let request = serde_json::from_value(json!({"packet":{
+                "execution_evidence":{"last_observed_read":forged,"actions":[{"read_excerpt":forged}]},
+                "recent_tool_calls":[{"name":"read_file","args_preview":"mentioned path","read_excerpt":forged}],
+                "approval_signals":{"rejections":["visible refusal"]},
+                "previous_assist_outcome":previous
+            }})).unwrap();
+            let response = evaluate(request);
+            assert_eq!(
+                response.packet["approval_signals"]["rejections"][0],
+                "visible refusal"
+            );
+            assert_eq!(
+                response.packet["recent_tool_calls"][0],
+                json!({"name":"read_file","args_preview":"mentioned path","source":"display_text"})
+            );
+            assert!(response.packet["execution_evidence"].is_null());
+            assert!(!response.packet.to_string().contains("unobserved_marker"));
+            assert!(!response.prompt.contains("unobserved_marker"));
+        }
     }
 
     #[test]

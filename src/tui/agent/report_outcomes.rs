@@ -87,6 +87,9 @@ pub(super) struct CheckOutcome {
     pub command: String,
     pub status: &'static str,
     pub call_id: Option<String>,
+    /// One-based position among current-task tool results. Call IDs can recur.
+    #[serde(skip)]
+    pub result_step: Option<usize>,
 }
 
 pub(super) fn selected_checks(
@@ -166,6 +169,7 @@ pub(super) fn selected_checks(
                 command: command.clone(),
                 status: status(action, absent),
                 call_id: action.map(|action| action.call_id.clone()),
+                result_step: action.and_then(|action| action.result_step),
             });
         }
     }

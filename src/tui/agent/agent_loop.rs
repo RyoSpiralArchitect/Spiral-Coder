@@ -175,11 +175,23 @@ Fix: use --provider openai-compatible (or --provider mistral).",
     // multi-attempt receipts cannot be misclassified into the transport pool.
     let mut last_request_cursor: Option<usize> = None;
     let mut first_observer_observation = observer_continuation::current();
-    let mut source_read_selection_repaired = false;
+    let mut first_dispatch = observer_continuation::current_dispatch();
+    // Contract-only advice also needs the first raw provider reply for its
+    // receipt. This flag grants no action; only a native Dispatch can select one.
+    let record_first_decision = first_dispatch.is_some()
+        || messages.iter().any(|m| {
+            m["role"] == "system"
+                && m["ui_context"] == true
+                && m["content"]
+                    .as_str()
+                    .is_some_and(|s| s.starts_with("<observer_response_contract "))
+        });
+    let mut dispatch_refused = false;
     for iter in 0..max_iters
         .saturating_add(repair_iterations)
         .saturating_add(GOVERNOR_BLOCK_ITER_RELIEF)
     {
+        observer_continuation::stamp_selection(&mut messages);
         let observer_observation = first_observer_observation.take();
         let observed_blocked_turns = count_governor_blocked_tool_turns(&messages);
         let newly_blocked = observed_blocked_turns.saturating_sub(prev_blocked_turns);
@@ -591,11 +603,13 @@ This is the LAST model call for this run.\n\
         })
         .await;
 
+        let dispatch = first_dispatch.take();
         let turn = turn_stream::request_turn_stream(
             &client,
             cfg,
             msgs_for_call,
             tools_clone,
+            iter == 0 && record_first_decision,
             &tx,
             &mut last_request_cursor,
         )
@@ -606,12 +620,73 @@ This is the LAST model call for this run.\n\
         let stream_error = turn.error;
 
         if stream_error.is_some() {
+            dispatch_refused = dispatch.is_some();
             let _ = tx
                 .send(StreamToken::Delta(
                     "\n[agent] aborted due to stream error; session can be resumed.\n".to_string(),
                 ))
                 .await;
             break;
+        }
+
+        // Bind the receipt and selection to the same first provider reply. A
+        // reconnect discards the original offer and cannot acknowledge it.
+        let decision = turn
+            .dispatch_input
+            .as_ref()
+            .and_then(|(text, _)| crate::tui::suggestion::explicit_response_decision(text));
+        if let Some(mode) = decision {
+            if matches!(turn.delivery.finish_reason.as_str(), "stop" | "tool_calls") {
+                emit_telemetry_event(&tx, "coder_response_decision", json!({"decision":mode}))
+                    .await;
+            }
+        }
+        let mut selected = false;
+        if let (Some(dispatch), Some((_, raw))) = (dispatch, turn.dispatch_input) {
+            let fresh_id = observer_continuation::fresh_id(&messages, &raw);
+            match dispatch.select(
+                decision,
+                &raw,
+                &turn.delivery.offered_tools,
+                &turn.delivery.finish_reason,
+                &cfg.base_url,
+                &fresh_id,
+            ) {
+                Ok(Some(selection)) => {
+                    selected = true;
+                    emit_telemetry_event(
+                        &tx,
+                        "observer_dispatch_selected",
+                        selection.receipt.clone(),
+                    )
+                    .await;
+                    observer_continuation::record_selection(
+                        observer_continuation::TranscriptReceipt {
+                            start: messages.len(),
+                            data: selection.receipt,
+                        },
+                    );
+                    tool_calls = vec![selection.call];
+                }
+                Ok(None) => {}
+                Err(hint) => {
+                    dispatch_refused = true;
+                    let assistant_index = messages.len();
+                    provider_turn::retain_rejected_calls(
+                        &mut messages,
+                        &assistant_text,
+                        &raw,
+                        hint,
+                    );
+                    messages[assistant_index]["observer_dispatch_issue"] = json!(hint);
+                    emit_telemetry_event(&tx, "observer_dispatch_refused", json!({"reason":hint}))
+                        .await;
+                    let _ = tx
+                        .send(StreamToken::Delta(format!("\n[GOVERNOR BLOCK] {hint}\n")))
+                        .await;
+                    break;
+                }
+            }
         }
 
         if let Some(hint) =
@@ -883,7 +958,7 @@ This is the LAST model call for this run.\n\
             }
         }
 
-        if tool_calls.len() == 1 {
+        if !selected && tool_calls.len() == 1 {
             if let Some((rewritten, original, repaired)) =
                 repair_truncated_patch_tool_call_from_recent_mismatch(
                     &messages,
@@ -905,7 +980,7 @@ This is the LAST model call for this run.\n\
         }
 
         // ── Reflection enforcement (before any tool call) ─────────────────
-        {
+        let early_gate_rejected = {
             let mut gate = reflection_gate::ReflectionGateCtx {
                 tx: &tx,
                 provider: cfg.provider.clone(),
@@ -927,15 +1002,11 @@ This is the LAST model call for this run.\n\
                 working_mem: &mut working_mem,
                 assumption_ledger: &mut assumption_ledger,
             };
-            if matches!(
+            matches!(
                 reflection_gate::enforce_reflection(&mut gate, &assistant_text, &tool_calls).await,
                 reflection_gate::ReflectionGate::Reject
-            ) {
-                continue;
-            }
-        }
-
-        {
+            )
+        } || {
             let mut gate = impact_gate::ImpactGateCtx {
                 tx: &tx,
                 provider: cfg.provider.clone(),
@@ -963,12 +1034,30 @@ This is the LAST model call for this run.\n\
                 recovery: &mut recovery,
                 last_verify_ok_step: &mut last_verify_ok_step,
             };
-            if matches!(
+            matches!(
                 impact_gate::enforce_impact(&mut gate, &assistant_text, &tool_calls).await,
                 impact_gate::ImpactGate::Reject
-            ) {
-                continue;
+            )
+        };
+        if early_gate_rejected {
+            if selected {
+                observer_continuation::retain_early_gate_refusal(
+                    &mut messages,
+                    &tool_calls,
+                    pending_system_hint.as_deref().unwrap_or_default(),
+                );
+                step_seq = step_seq.saturating_add(1);
+                autosave_best_effort(
+                    &autosaver,
+                    &tx,
+                    tool_root_abs.as_deref(),
+                    checkpoint.as_deref(),
+                    cur_cwd.as_deref(),
+                    &messages,
+                )
+                .await;
             }
+            continue;
         }
 
         let realize_reason = parse_realize_block(&assistant_text);
@@ -986,70 +1075,32 @@ This is the LAST model call for this run.\n\
         let mut validated_think_for_turn: Option<ThinkBlock> = None;
 
         let mut tool_call: Option<ToolCallData> = tool_calls.pop();
-        if !source_read_selection_repaired {
-            if let (Some(observation), Some(call)) =
-                (observer_observation.as_ref(), tool_call.as_ref())
-            {
-                if let Some(block) = observation.source_read_selection_issue(call, &assistant_text)
-                {
-                    // Reject only the conflicting selection. Do not admit its
-                    // plan or start a new recovery cycle before the agreed read.
-                    source_read_selection_repaired = true;
-                    first_observer_observation = Some(observation.clone());
-                    step_seq = step_seq.saturating_add(1);
-                    tool_calls_this_run = tool_calls_this_run.saturating_add(1);
-                    messages.push(json!({
-                        "role": "assistant", "content": assistant_text_clean,
-                        "tool_calls": [call.to_json()]
-                    }));
-                    messages.push(json!({
-                        "role": "tool", "tool_call_id": call.id,
-                        "content": format!("GOVERNOR BLOCKED\n\n{block}")
-                    }));
-                    emit_telemetry_event(
-                        &tx,
-                        "observer_source_read_selection_blocked",
-                        json!({
-                            "call_id": call.id, "attempted_tool": call.name,
-                        }),
-                    )
-                    .await;
-                    pending_system_hint = Some(block);
-                    autosave_best_effort(
-                        &autosaver,
-                        &tx,
-                        tool_root_abs.as_deref(),
-                        checkpoint.as_deref(),
-                        cur_cwd.as_deref(),
-                        &messages,
-                    )
-                    .await;
-                    continue;
-                }
-            }
-        }
+        // The raw provider response and the current offer have already been bound by Dispatch.
         let observer_observation = observer_observation.as_ref().filter(|observation| {
-            tool_call
-                .as_ref()
-                .is_some_and(|call| observation.matches_accepted_call(call, &assistant_text))
+            selected
+                && tool_call
+                    .as_ref()
+                    .is_some_and(|call| observation.matches_call(call))
         });
-        tool_coercion::coerce_authored_tool_call(
-            &tool_coercion::CoercionCtx {
-                tx: &tx,
-                messages: &messages,
-                task_harness,
-                root_user_text: &root_user_text,
-                root_read_only,
-                observation_evidence: &observation_evidence,
-                active_plan: active_plan.as_ref(),
-                tool_root_abs: tool_root_abs.as_deref(),
-                recovery_stage: recovery.stage,
-                test_cmd: test_cmd.as_deref(),
-                reflection_ledger: &reflection_ledger,
-            },
-            &mut tool_call,
-        )
-        .await;
+        if !selected {
+            tool_coercion::coerce_authored_tool_call(
+                &tool_coercion::CoercionCtx {
+                    tx: &tx,
+                    messages: &messages,
+                    task_harness,
+                    root_user_text: &root_user_text,
+                    root_read_only,
+                    observation_evidence: &observation_evidence,
+                    active_plan: active_plan.as_ref(),
+                    tool_root_abs: tool_root_abs.as_deref(),
+                    recovery_stage: recovery.stage,
+                    test_cmd: test_cmd.as_deref(),
+                    reflection_ledger: &reflection_ledger,
+                },
+                &mut tool_call,
+            )
+            .await;
+        }
 
         if realize_cfg.enabled {
             let materialize_reason =
@@ -1186,6 +1237,7 @@ This is the LAST model call for this run.\n\
                 "tool_calls": [tc.to_json()],
                 "accepted_plan": plan_revision::snapshot(validated_plan_for_turn.as_ref(), &messages, &task_contract)
             }));
+            observer_continuation::stamp_selection(&mut messages);
         } else {
             let mut no_tool_ctx = no_tool_call::NoToolCtx {
                 tx: &tx,
@@ -1618,11 +1670,13 @@ Execute this minimal action instead: {}",
         }
     }
 
+    observer_continuation::stamp_selection(&mut messages);
     Ok(run_closeout(Closeout {
         tx: &tx,
         messages: &mut messages,
         task_outcome: &mut task_outcome,
         observer_handoff,
+        dispatch_refused,
         blocked_terminal,
         state,
         root_user_text: &root_user_text,

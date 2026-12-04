@@ -12,12 +12,12 @@
     ));
   }
 
-  function coderTurn(advice, projection, tools) {
+  function coderTurn(advice, projection, tools, firstResponse = true) {
     const phase = projection.packet?.work_budget?.next_coder_turn;
     // Persisted advice may have been accepted on an earlier turn. Preserve
     // the Observer's own advice and response contract across the continuation.
-    const base = (advice || "").replace(/(<\/observer_advisory>)\n\[Native verification handoff\]\n[^\n]*(?=\n\n<observer_response_contract |$)/, "$1");
-    const instructions = [base];
+    const base = (advice || "").replace(/(<\/observer_advisory>(?:\n\[Before choosing the Observer action\]\n[^\n]*)?)\n\[Native verification handoff\]\n[^\n]*(?=\n\n<observer_response_contract |$)/, "$1");
+    const instructions = firstResponse ? [base] : [];
     if (phase === "report_only") {
       instructions.push("Use the reserved Coder turn for the native done report. List all remaining criteria and checks if incomplete.");
     } else if (phase === "work" && base && projection.coder_verification_hint) {
@@ -190,10 +190,30 @@
     return persist(storage, threadId, work);
   }
 
+  function continuationCalls(previousIds, actions) {
+    const prefix = previousIds.length <= actions.length &&
+      previousIds.every((id, index) => id === actions[index].call_id);
+    const seen = new Set(previousIds);
+    return actions.flatMap((action, index) => {
+      if (prefix ? index < previousIds.length : seen.has(action.call_id)) return [];
+      return [{ index, id: action.call_id, tool: action.tool }];
+    });
+  }
+
+  function recordedActions(receipt, actions) {
+    if (Array.isArray(receipt.callRefs)) {
+      return receipt.callRefs.flatMap(({ index, id, tool }) =>
+        actions[index]?.call_id === id && actions[index].tool === tool ? [actions[index]] : []);
+    }
+    const ids = new Set(receipt.callIds || []);
+    return actions.filter(row => ids.has(row.call_id) &&
+      actions.filter(other => other.call_id === row.call_id).length === 1);
+  }
+
   function updateAssists(storage, threadId, work, evidence) {
     if (!evidence || !isActive(storage, threadId, work)) return;
     for (const receipt of work.assists) {
-      const actions = evidence.actions.filter(a => (receipt.callIds || []).includes(a.call_id));
+      const actions = recordedActions(receipt, evidence.actions);
       if (!actions.length) continue;
       Object.assign(receipt, { executed: actions.some(a => a.executed === true), succeeded: actions.every(a => a.succeeded !== null) ? actions.every(a => a.succeeded) : null, completed: work.completed, remainingChecks: evidence.pending_exact_checks });
     }
@@ -223,11 +243,20 @@
     work.revision++;
     return persist(storage, threadId, work);
   }
-  function nativeArgumentsIssue(call) {
+  function nativeArgumentsIssue(call, workspaceRoot) {
     const fn = call && call.function;
     let args;
     try { args = JSON.parse(fn && fn.arguments); } catch (_) {}
-    if (args && typeof args === "object" && !Array.isArray(args)) return null;
+    if (args && typeof args === "object" && !Array.isArray(args)) {
+      if (fn.name !== "exec") return null;
+      if (Object.hasOwn(args, "check_id") || typeof args.command !== "string" || !args.command.trim()) {
+        return "[Tool arguments] exec requires a nonempty command string. Use the exact command without check_id. No command was executed.";
+      }
+      if (Object.hasOwn(args, "cwd") && (!workspaceRoot || args.cwd !== workspaceRoot)) {
+        return "[Tool arguments] exec cwd must be the locked workspace root shown in the tool schema, or omitted. No command was executed.";
+      }
+      return null;
+    }
     return "[Tool arguments] " + String(fn && fn.name || "unknown") + ": arguments must be a complete JSON object. The response may have ended at the output limit.\nNo tool was executed and no workspace failure was observed. Retry one native tool call matching its schema. For edits, prefer a small patch_file search/replace and split large edits across calls. Do not send a raw shell command as exec arguments. Preserve the existing task, checks and report obligations.";
   }
 
@@ -248,7 +277,7 @@
         let fullText = "";
         let finishReason = "stop";
         let toolCalls = [];
-        let usage = null;
+        let usage = null, observerDispatch = null, observerDispatchIssue = null;
         try {
           while (true) {
             const { done, value } = await reader.read();
@@ -266,7 +295,7 @@
               if (evtType === "delta") {
                 try { const { delta } = JSON.parse(evtData); if (delta) { fullText += delta; onDelta(delta); } } catch (_) {}
               } else if (evtType === "finish") {
-                try { const f = JSON.parse(evtData); finishReason = f.finish_reason || "stop"; toolCalls = f.tool_calls || []; } catch (_) {}
+                try { const f = JSON.parse(evtData); finishReason = f.finish_reason || "stop"; toolCalls = f.tool_calls || []; observerDispatch = f.observer_dispatch || null; observerDispatchIssue = f.observer_dispatch_issue || null; } catch (_) {}
               } else if (evtType === "usage") {
                 try { usage = JSON.parse(evtData); } catch (_) {}
               } else if (evtType === "error") {
@@ -279,8 +308,8 @@
         } finally {
           reader.releaseLock();
         }
-        return { text: fullText, finishReason, toolCalls, usage };
+        return { text: fullText, finishReason, toolCalls, usage, observerDispatch, observerDispatchIssue };
       };
 
-  window.SpiralCoderWork = { coderTurn, rejectsReportResponse, verificationCwd, read, open, reserve, finish, snapshot, persist, isCurrent, isActive, runCurrent, claimAdvice, resolveApproval, updateAssists, nativeArgumentsIssue, streamChatTools, baselineMutationIssue, flatDoneEvidence, doneEvidenceItems, parseDoneEvidence, resolveDoneCheckReferences, doneEvidenceHint };
+  window.SpiralCoderWork = { coderTurn, rejectsReportResponse, verificationCwd, read, open, reserve, finish, snapshot, persist, isCurrent, isActive, runCurrent, claimAdvice, resolveApproval, continuationCalls, recordedActions, updateAssists, nativeArgumentsIssue, streamChatTools, baselineMutationIssue, flatDoneEvidence, doneEvidenceItems, parseDoneEvidence, resolveDoneCheckReferences, doneEvidenceHint };
 })();

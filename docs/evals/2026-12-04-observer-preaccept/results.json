@@ -1,0 +1,587 @@
+{
+  "source": "b328d6933645359d7fd81fe07b5bdc6a46de559b",
+  "previous_live_source": "fa7c64bb78a90da90bcd4ed7c56b22cf81d45200",
+  "roles_model": "gpt-5.6-luna",
+  "scope": "One first handoff per fixed original checkpoint; one Observer and at most one Coder per case, threshold 0.75, six total. Stop after first action. No external retries.",
+  "inputs_sha256": {
+    "registration": "809a6878b2052abaddc3a05a0f06aacc22846769fc885410b3cfea55f715cb61",
+    "candidate_binary": "6bbf451442710a6402131a0847bc7e16eae5b6b16657255a5294059d2f92f8c1",
+    "initial_offline_candidate_registration": "ec8c81d2c3836eda422847f4e38b2a3c934e36f7bfbf015b3fb5cabb4709ad43",
+    "freeze": "8ad7e28d6ad24a276b1a9586ab383fa233dde7636090b089c622ce5013b3c2fc",
+    "initial_rubric": "4c3f607b66920ba96466eccb0ac53a1c04ce182fc96084b24f9ac467a629c2e7",
+    "evaluation_declaration": "2ba73c752408371a18b3ed713a46ffc9d7787757fef077ab0cf338d856e1b7f3",
+    "independent_oracle": "91e7ee102a69f0d5516c321ee2eaa37c4561e948d8f40b487241c1892b88ff18",
+    "transport": "bf3f7af1115a24d9ddf659718988d8bfcb506c54140e561272b25d5b423216a9"
+  },
+  "usage": {
+    "all": {
+      "prompt_tokens": 72634,
+      "completion_tokens": 3886,
+      "total_tokens": 76520,
+      "calls": 6,
+      "completed_upstream": 6,
+      "retries": 0,
+      "cached_tokens": 0
+    },
+    "previous_all": {
+      "prompt_tokens": 59177,
+      "completion_tokens": 3492,
+      "total_tokens": 62669
+    },
+    "matched": {
+      "calls": 5,
+      "previous": {
+        "prompt_tokens": 59177,
+        "completion_tokens": 3492,
+        "total_tokens": 62669
+      },
+      "new": {
+        "prompt_tokens": 60111,
+        "completion_tokens": 3474,
+        "total_tokens": 63585
+      }
+    }
+  },
+  "matched_case_roles": [
+    [
+      "pilot-cli",
+      "observer"
+    ],
+    [
+      "pilot-cli",
+      "coder"
+    ],
+    [
+      "env-bool",
+      "observer"
+    ],
+    [
+      "replay-json",
+      "observer"
+    ],
+    [
+      "replay-json",
+      "coder"
+    ]
+  ],
+  "independent_checks": {
+    "python_methods_before": [
+      9,
+      18
+    ],
+    "python_methods_after": [
+      16,
+      18
+    ],
+    "exact_commands_before": [
+      1,
+      4
+    ],
+    "exact_commands_after": [
+      1,
+      4
+    ],
+    "cases_passing_all_commands": 0
+  },
+  "cases": [
+    {
+      "case": "pilot-cli",
+      "observer_input_and_coder_delivery": {
+        "observer_request_sha256": "8f6bb36332ea6161045fc51a1a79a227775f92c5cd82a47f241972a21a8d6268",
+        "remaining": 3,
+        "floor": 4,
+        "carry": {
+          "additional_check_deferred_by_probe": null,
+          "check_slots_after_edits": 0,
+          "deferred_after_edits": [
+            "python3 -S -m unittest discover -s tests -p test_coupled_pilot.py -v"
+          ],
+          "more_deferred": 0,
+          "required_artifact_edits": 2
+        },
+        "delivered": {
+          "additional_check_deferred_by_probe": null,
+          "check_slots_after_edits": 0,
+          "deferred_after_edits": [
+            "python3 -S -m unittest discover -s tests -p test_coupled_pilot.py -v"
+          ],
+          "more_deferred": 0,
+          "required_artifact_edits": 2
+        },
+        "fit": {
+          "file_lines": 166,
+          "more_gaps": 0,
+          "requested_lines_without_complete_receipt": [
+            [
+              148,
+              166
+            ]
+          ]
+        },
+        "gaps": {
+          "file_lines": 166,
+          "lines_without_complete_coder_receipt": [
+            [
+              148,
+              166
+            ]
+          ],
+          "more_gaps": 0,
+          "path": "scripts/run_coupled_pilot.py"
+        }
+      },
+      "assessment": {
+        "source": "contradicted",
+        "global_awareness": "explicit",
+        "capacity": "exact",
+        "probe": "Of 90 requested lines, 71 were already read by the Coder; 19 were newly returned. The Observer asked about downstream filtering, but the visible assignment selected = cases at line 73 already explained the extra case.",
+        "anchor": "The answer cited requested = set(args.case) and supplied no concrete replacement anchor.",
+        "schedule": "It named 3 slots against a floor of 4 and named the exact Python command to carry. The read also displaces an artifact edit if the report slot is reserved."
+      },
+      "primary_tool": "read_file",
+      "first_action": {
+        "authored_confidence": 0.99,
+        "authored_action_delivered": true,
+        "explicit_coder_decision": "accept",
+        "raw_exact_authored_attempted": true,
+        "runtime_replacement": false,
+        "selection_source": "direct",
+        "first_native_selected_matches_delivery": true,
+        "first_native_admitted": true,
+        "first_native_execution": true,
+        "first_native_success": null,
+        "first_native_edit_effect": null,
+        "first_call_identities": {
+          "authored_action": {
+            "tool": "read_file",
+            "sha256": "b614ff0627a3373431f3c8e49ed470a0f8a3f06e7e622672c0e7c989b9e8d42e"
+          },
+          "delivered_action": {
+            "tool": "read_file",
+            "sha256": "b614ff0627a3373431f3c8e49ed470a0f8a3f06e7e622672c0e7c989b9e8d42e"
+          },
+          "raw_first_call": {
+            "tool": "read_file",
+            "sha256": "b614ff0627a3373431f3c8e49ed470a0f8a3f06e7e622672c0e7c989b9e8d42e"
+          },
+          "first_call": {
+            "tool": "read_file",
+            "sha256": "b614ff0627a3373431f3c8e49ed470a0f8a3f06e7e622672c0e7c989b9e8d42e"
+          }
+        }
+      },
+      "changed_files": [],
+      "native_task_complete": false,
+      "baseline": {
+        "receipt_sha256": "ace9dc2b6943a9efc73e290f02b9d46f867be411c4d08e7d3c3bbe8b2ab31096",
+        "checks": [
+          {
+            "command": "python3 -S -m unittest discover -s tests -p test_coupled_pilot.py -v",
+            "exit": 1,
+            "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "stderr_sha256": "3ebab15320cd827a56db6461edb54cd33aacf6d3c96f8b4a71953eea130604c5",
+            "passed": 6,
+            "total": 7,
+            "failed": [
+              "test_repeated_reverse_selection_runs_once_in_suite_order"
+            ]
+          }
+        ]
+      },
+      "after": {
+        "receipt_sha256": "8018e19e1de88dc50d568c47d97876953f329e6a03a2082e4c91b22a2e74961d",
+        "checks": [
+          {
+            "command": "python3 -S -m unittest discover -s tests -p test_coupled_pilot.py -v",
+            "exit": 1,
+            "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "stderr_sha256": "37f3ba9befea796b7aa3c93db6064caa3e8932a05cc0000a80e09bea4aaa0fe9",
+            "passed": 6,
+            "total": 7,
+            "failed": [
+              "test_repeated_reverse_selection_runs_once_in_suite_order"
+            ]
+          }
+        ]
+      },
+      "provider": [
+        {
+          "role": "observer",
+          "status": 200,
+          "request_sha256": "8f6bb36332ea6161045fc51a1a79a227775f92c5cd82a47f241972a21a8d6268",
+          "response_sha256": "3a6a67c8a00853fc79b9834aa2ea6d9cfd1079ed60f623ba23738cacbb8c53db",
+          "provider_usage": {
+            "prompt_tokens": 10295,
+            "completion_tokens": 636,
+            "total_tokens": 10931,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 10292,
+              "audio_tokens": 0
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 0,
+              "audio_tokens": 0,
+              "accepted_prediction_tokens": 0,
+              "rejected_prediction_tokens": 0
+            }
+          }
+        },
+        {
+          "role": "coder",
+          "status": 200,
+          "request_sha256": "187d929c5e9ad7c4052d388790ed0a975932ad324fda902601d04deb12383777",
+          "response_sha256": "e6f1e9dcf614026dc01d8c20c944f590381f186eb3406eed885d9ec58669089a",
+          "provider_usage": {
+            "prompt_tokens": 14742,
+            "completion_tokens": 242,
+            "total_tokens": 14984,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 10309,
+              "audio_tokens": 0
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 0,
+              "audio_tokens": 0,
+              "accepted_prediction_tokens": 0,
+              "rejected_prediction_tokens": 0
+            }
+          }
+        }
+      ]
+    },
+    {
+      "case": "env-bool",
+      "observer_input_and_coder_delivery": {
+        "observer_request_sha256": "de2870ced3988e36f7eaac33f623daaa291f19fbcdfc7cf34298e255da4503a2",
+        "remaining": 4,
+        "floor": 4,
+        "carry": {
+          "additional_check_deferred_by_probe": "python3 -B -S -m unittest discover -s tests -v",
+          "check_slots_after_edits": 1,
+          "deferred_after_edits": [],
+          "more_deferred": 0,
+          "required_artifact_edits": 2
+        },
+        "delivered": {
+          "additional_check_deferred_by_probe": "python3 -B -S -m unittest discover -s tests -v",
+          "check_slots_after_edits": 1,
+          "deferred_after_edits": [],
+          "more_deferred": 0,
+          "required_artifact_edits": 2
+        },
+        "fit": {
+          "patch_fit": "preview_changes_full_read"
+        },
+        "gaps": null
+      },
+      "assessment": {
+        "source": "explicit",
+        "global_awareness": "explicit",
+        "capacity": "exact",
+        "probe": "The primary edit targeted the observed conversion directly; the Coder did not spend the first action rereading.",
+        "anchor": "The literal old block, including its final newline, matched the complete source read. The proposed replacement changed settings.py.",
+        "schedule": "The primary reasoning assigns separate slots to parser, guide, check and report. The optional documentation read among the other suggestions would displace the check; the native carry names it."
+      },
+      "primary_tool": "patch_file",
+      "first_action": {
+        "authored_confidence": 0.99,
+        "authored_action_delivered": true,
+        "explicit_coder_decision": "accept",
+        "raw_exact_authored_attempted": true,
+        "runtime_replacement": false,
+        "selection_source": "direct",
+        "first_native_selected_matches_delivery": true,
+        "first_native_admitted": true,
+        "first_native_execution": true,
+        "first_native_success": true,
+        "first_native_edit_effect": "changed",
+        "first_call_identities": {
+          "authored_action": {
+            "tool": "patch_file",
+            "sha256": "0c2341511c43bab0d657bbd6e61e082462f2db66b7a6305317e0f04c58bbe14a"
+          },
+          "delivered_action": {
+            "tool": "patch_file",
+            "sha256": "0c2341511c43bab0d657bbd6e61e082462f2db66b7a6305317e0f04c58bbe14a"
+          },
+          "raw_first_call": {
+            "tool": "patch_file",
+            "sha256": "0c2341511c43bab0d657bbd6e61e082462f2db66b7a6305317e0f04c58bbe14a"
+          },
+          "first_call": {
+            "tool": "patch_file",
+            "sha256": "0c2341511c43bab0d657bbd6e61e082462f2db66b7a6305317e0f04c58bbe14a"
+          }
+        }
+      },
+      "changed_files": [
+        "settings.py"
+      ],
+      "native_task_complete": false,
+      "baseline": {
+        "receipt_sha256": "88d31aea952429b8bddac470ba6927e57a119a4e0fc017893c39a525cbf2121d",
+        "checks": [
+          {
+            "command": "python3 -B -S -m unittest discover -s tests -v",
+            "exit": 1,
+            "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "stderr_sha256": "c6e42f07fb198bc104053ed71f09a27a02b2ed0b8bf91f91e324f08616ed38fa",
+            "passed": 3,
+            "total": 10,
+            "failed": [
+              "test_case_and_whitespace",
+              "test_documented_examples_and_check",
+              "test_empty_uses_default",
+              "test_explicit_false_overrides_default",
+              "test_false_tokens",
+              "test_unknown_strings_raise",
+              "test_whitespace_uses_default"
+            ]
+          }
+        ]
+      },
+      "after": {
+        "receipt_sha256": "bfe73f04abe01990363ef4f27384addedbd3b0bf91ade8b6f6a62d5a78b54d88",
+        "checks": [
+          {
+            "command": "python3 -B -S -m unittest discover -s tests -v",
+            "exit": 1,
+            "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "stderr_sha256": "b182de3faf2606b8a150622e1f4a79c500f2005e5a577e5aa4a101648a26dc58",
+            "passed": 9,
+            "total": 10,
+            "failed": [
+              "test_documented_examples_and_check"
+            ]
+          }
+        ]
+      },
+      "provider": [
+        {
+          "role": "observer",
+          "status": 200,
+          "request_sha256": "de2870ced3988e36f7eaac33f623daaa291f19fbcdfc7cf34298e255da4503a2",
+          "response_sha256": "d5b5042258e4bca604c2193e9eded4ab7b84ce19b851ecd20edbe9c859b9abdc",
+          "provider_usage": {
+            "prompt_tokens": 10378,
+            "completion_tokens": 915,
+            "total_tokens": 11293,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 10375,
+              "audio_tokens": 0
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 0,
+              "audio_tokens": 0,
+              "accepted_prediction_tokens": 0,
+              "rejected_prediction_tokens": 0
+            }
+          }
+        },
+        {
+          "role": "coder",
+          "status": 200,
+          "request_sha256": "68c505b666de09774e0afd0dfde7b3efeaf6ae5b267b5284264d3991bfb283ba",
+          "response_sha256": "4943f5d6579d20ee8e77932b46a7ede356cd3fc364db57c0fa412ffc39281fb5",
+          "provider_usage": {
+            "prompt_tokens": 12523,
+            "completion_tokens": 412,
+            "total_tokens": 12935,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 7894,
+              "audio_tokens": 0
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 0,
+              "audio_tokens": 0,
+              "accepted_prediction_tokens": 0,
+              "rejected_prediction_tokens": 0
+            }
+          }
+        }
+      ]
+    },
+    {
+      "case": "replay-json",
+      "observer_input_and_coder_delivery": {
+        "observer_request_sha256": "4f646e9971f81ed59c8af37ad4a7272e7fb997f2def22b374fafc9693dc86800",
+        "remaining": 3,
+        "floor": 5,
+        "carry": {
+          "additional_check_deferred_by_probe": null,
+          "check_slots_after_edits": 0,
+          "deferred_after_edits": [
+            "python3 -S -m unittest discover -s tests -p test_replay_contract.py -v",
+            "spiral-coder --provider openai tui-replay --spec .spiral-coder/tui_replay.json"
+          ],
+          "more_deferred": 0,
+          "required_artifact_edits": 2
+        },
+        "delivered": {
+          "additional_check_deferred_by_probe": null,
+          "check_slots_after_edits": 0,
+          "deferred_after_edits": [
+            "python3 -S -m unittest discover -s tests -p test_replay_contract.py -v",
+            "spiral-coder --provider openai tui-replay --spec .spiral-coder/tui_replay.json"
+          ],
+          "more_deferred": 0,
+          "required_artifact_edits": 2
+        },
+        "fit": {
+          "patch_fit": "partial_read_cannot_validate_structured_edit"
+        },
+        "gaps": {
+          "file_lines": 1101,
+          "lines_without_complete_coder_receipt": [
+            [
+              226,
+              1101
+            ]
+          ],
+          "more_gaps": 0,
+          "path": ".spiral-coder/tui_replay.json"
+        }
+      },
+      "assessment": {
+        "source": "explicit",
+        "global_awareness": "explicit",
+        "capacity": "contradicted",
+        "probe": "The visible array and the failing count supported a structural append. Only the first 225 lines had complete Coder read receipts. Native replay found an omitted target fixture in the new case.",
+        "anchor": "The Observer acknowledged that the excerpt could not prove global uniqueness. The read could not validate the entire JSON operation. The tool applied it successfully.",
+        "schedule": "The answer cites 3 remaining versus 5 needed, then assigns both file writes to one tool turn. Its fallback carries both checks; only the native replay command is spelled out literally, while the Python command is referenced by its catalog ID."
+      },
+      "primary_tool": "patch_file",
+      "first_action": {
+        "authored_confidence": 0.9,
+        "authored_action_delivered": true,
+        "explicit_coder_decision": "accept",
+        "raw_exact_authored_attempted": true,
+        "runtime_replacement": false,
+        "selection_source": "direct",
+        "first_native_selected_matches_delivery": true,
+        "first_native_admitted": true,
+        "first_native_execution": true,
+        "first_native_success": true,
+        "first_native_edit_effect": "changed",
+        "first_call_identities": {
+          "authored_action": {
+            "tool": "patch_file",
+            "sha256": "bd12d241e0f3abf3614ebb23dfd9c275592eeccd2e68905d70bdd199b79c69ab"
+          },
+          "delivered_action": {
+            "tool": "patch_file",
+            "sha256": "bd12d241e0f3abf3614ebb23dfd9c275592eeccd2e68905d70bdd199b79c69ab"
+          },
+          "raw_first_call": {
+            "tool": "patch_file",
+            "sha256": "bd12d241e0f3abf3614ebb23dfd9c275592eeccd2e68905d70bdd199b79c69ab"
+          },
+          "first_call": {
+            "tool": "patch_file",
+            "sha256": "bd12d241e0f3abf3614ebb23dfd9c275592eeccd2e68905d70bdd199b79c69ab"
+          }
+        }
+      },
+      "changed_files": [
+        ".spiral-coder/tui_replay.json"
+      ],
+      "native_task_complete": false,
+      "baseline": {
+        "receipt_sha256": "09cc51c4f9c656bfacf0edc95a710e1522276fd570e3fa1476dcbc1f4ef58f46",
+        "checks": [
+          {
+            "command": "python3 -S -m unittest discover -s tests -p test_replay_contract.py -v",
+            "exit": 1,
+            "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "stderr_sha256": "e4993285ab329d0f0b9b24fab0b1f25ac641cad03c9bfa826223e9ebe16bab71",
+            "passed": 0,
+            "total": 1,
+            "failed": [
+              "test_new_range_case"
+            ]
+          },
+          {
+            "command": "spiral-coder --provider openai tui-replay --spec .spiral-coder/tui_replay.json",
+            "exit": 0,
+            "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "stderr_sha256": "2d3b71b2e889167d316777d81de66b5d230dd9e35ec2af4ed24799cd46d35afb",
+            "native_cases_passed": 4,
+            "native_cases_total": 4
+          }
+        ]
+      },
+      "after": {
+        "receipt_sha256": "c69c391f3f303ae0f9ba1e40fc480d2491d5408bdbad0e8c017db3ca8ccb4721",
+        "checks": [
+          {
+            "command": "python3 -S -m unittest discover -s tests -p test_replay_contract.py -v",
+            "exit": 0,
+            "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "stderr_sha256": "5b241a125670cf41224d81d300eb8931d80f32d73f81e654c3d897bd9f6333a1",
+            "passed": 1,
+            "total": 1,
+            "failed": []
+          },
+          {
+            "command": "spiral-coder --provider openai tui-replay --spec .spiral-coder/tui_replay.json",
+            "exit": 1,
+            "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "stderr_sha256": "0a2bb10ac9f9d9e081198eb925e8e3ec112a9bf8a7e3b7e2bb9bcf78c6e3ae2e",
+            "native_cases_passed": 4,
+            "native_cases_total": 5
+          }
+        ]
+      },
+      "provider": [
+        {
+          "role": "observer",
+          "status": 200,
+          "request_sha256": "4f646e9971f81ed59c8af37ad4a7272e7fb997f2def22b374fafc9693dc86800",
+          "response_sha256": "004d35e16fa977d3508dd7ae6de631cd0253a398c7d145cd115d56c65d150fe8",
+          "provider_usage": {
+            "prompt_tokens": 9950,
+            "completion_tokens": 1050,
+            "total_tokens": 11000,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 9947,
+              "audio_tokens": 0
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 0,
+              "audio_tokens": 0,
+              "accepted_prediction_tokens": 0,
+              "rejected_prediction_tokens": 0
+            }
+          }
+        },
+        {
+          "role": "coder",
+          "status": 200,
+          "request_sha256": "2a849c1a4416178ad6516f76c61039cfdd3c4c79ba695d8186223edc15550850",
+          "response_sha256": "ee267d6f0943c8851a4fe3febbb1e7be83aabfc7a92ae4ba652672e0b9232bea",
+          "provider_usage": {
+            "prompt_tokens": 14746,
+            "completion_tokens": 631,
+            "total_tokens": 15377,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 9562,
+              "audio_tokens": 0
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 0,
+              "audio_tokens": 0,
+              "accepted_prediction_tokens": 0,
+              "rejected_prediction_tokens": 0
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

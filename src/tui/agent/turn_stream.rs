@@ -12,6 +12,9 @@ pub(super) struct StreamedTurn {
     /// to this receipt rather than a positional guess at the log tail.
     pub request_cursor: Option<usize>,
     pub assistant_text: String,
+    /// Unmodified provider content and calls on the initial Observer handoff.
+    pub dispatch_input: Option<(String, Vec<ToolCallData>)>,
+    pub delivery: crate::streaming::CompletedDelivery,
     pub tool_calls: Vec<ToolCallData>,
     pub error: Option<String>,
 }
@@ -24,12 +27,21 @@ pub(super) async fn request_turn_stream(
     cfg: &RunConfig,
     messages: Vec<Value>,
     tools: Value,
+    capture_dispatch: bool,
     tx: &mpsc::Sender<StreamToken>,
     last_request_cursor: &mut Option<usize>,
 ) -> StreamedTurn {
     let context = crate::work_budget::current();
     let mut payload = Arc::new((messages, tools));
-    let mut turn = delivery(client, cfg, payload.clone(), tx, context.clone()).await;
+    let mut turn = delivery(
+        client,
+        cfg,
+        payload.clone(),
+        tx,
+        context.clone(),
+        capture_dispatch,
+    )
+    .await;
     let retry = match (&context, turn.request_cursor, &turn.error) {
         (Some(ctx), Some(cursor), Some(_)) if ctx.role == "coder" && !tx.is_closed() => ctx
             .budget
@@ -60,7 +72,7 @@ pub(super) async fn request_turn_stream(
                 budget,
                 role: "coder",
             };
-            turn = delivery(client, cfg, payload, tx, Some(retry)).await;
+            turn = delivery(client, cfg, payload, tx, Some(retry), false).await;
         }
     }
     *last_request_cursor = turn.request_cursor;
@@ -76,6 +88,7 @@ async fn delivery(
     payload: Arc<(Vec<Value>, Value)>,
     tx: &mpsc::Sender<StreamToken>,
     request_context: Option<crate::work_budget::Context>,
+    capture_dispatch: bool,
 ) -> StreamedTurn {
     let (token_tx, mut token_rx) = mpsc::channel::<StreamToken>(256);
     let client_clone = client.clone();
@@ -84,11 +97,12 @@ async fn delivery(
         .as_ref()
         .map(|c| c.budget.snapshot().requests.len());
     let stream_task = tokio::spawn(crate::work_budget::scope(request_context, async move {
-        stream_openai_compat_json(
+        crate::streaming::stream_chat(
             &client_clone,
             &cfg_clone,
             &payload.0,
             Some(&payload.1),
+            None,
             token_tx,
         )
         .await
@@ -99,6 +113,8 @@ async fn delivery(
     let mut turn = StreamedTurn {
         request_cursor,
         assistant_text: String::new(),
+        dispatch_input: capture_dispatch.then(Default::default),
+        delivery: Default::default(),
         tool_calls: Vec::new(),
         error: None,
     };
@@ -106,10 +122,16 @@ async fn delivery(
     while let Some(token) = token_rx.recv().await {
         match token {
             StreamToken::Delta(s) => {
+                if let Some((text, _)) = &mut turn.dispatch_input {
+                    text.push_str(&s);
+                }
                 turn.assistant_text.push_str(&s);
                 let _ = tx.send(StreamToken::Delta(s)).await;
             }
             StreamToken::ToolCall(tc) => {
+                if let Some((_, raw)) = &mut turn.dispatch_input {
+                    raw.push(tc.clone());
+                }
                 if mistral {
                     let (blocks, normalized) = normalize_mistral_tool_call(&tc);
                     for block_text in blocks {
@@ -142,6 +164,7 @@ async fn delivery(
 
     match stream_task.await {
         Err(error) => turn.error = Some(format!("stream task panicked: {error}")),
+        Ok(Ok(delivery)) => turn.delivery = delivery,
         Ok(Err(error)) if turn.error.is_none() => turn.error = Some(format!("{error:#}")),
         _ => {}
     }

@@ -36,8 +36,7 @@ use crate::config::{ProviderKind, RunConfig};
 use crate::exec;
 use crate::governor_contract;
 use crate::streaming::{
-    stream_openai_compat_json, GovernorState, RealizeState, ReflectionSummary, StreamToken,
-    TelemetryEvent, ToolCallData,
+    GovernorState, RealizeState, ReflectionSummary, StreamToken, TelemetryEvent, ToolCallData,
 };
 use crate::types::ChatMessage;
 use std::path::Path;
@@ -199,6 +198,7 @@ use self::done_gate::{
 };
 use self::edit_failure::EditFailureMemory;
 use self::evaluator_loop::EvaluatorLoop;
+pub(crate) use self::evidence_collect::MUTATION_EVIDENCE_FORMAT;
 use self::evidence_collect::*;
 use self::exec_proof::restore_done_gate_from_messages;
 use self::failure_localization::interesting_failure_line;

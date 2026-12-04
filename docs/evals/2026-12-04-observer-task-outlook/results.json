@@ -1,0 +1,318 @@
+{
+  "design": "Three paired native Observer input captures on the first Observer checkpoint of each task. The same eight prior Coder tool responses and five downstream Observer/Coder streams were replayed locally in each arm. One additional synthetic freeform native API control was evaluated separately.",
+  "source": {
+    "base_revision": "ae763301cf54994967b6ae6c123f542dbdfb3730",
+    "base_binary_source": "b0c69db5d53a9203066630b6dde790c06e986a6a",
+    "candidate_revision": "e36cfca4de49fc727aea524078b673daf3d31419",
+    "preliminary_candidate_revision": "433bcf6503102cce1bdb6d353de91287c0f2a280",
+    "declaration_sha256": "347a939fb0f9e39b8bd3297003da4dcf6b6f8f0ed0ff64a3c4221680ac5b4d9b",
+    "retained_checkpoint_bundle_sha256": "f9a55af1a5b1db28c3f7acb79e8a8a14f58d2691f0b9b6e8ba9270a34887d3cb"
+  },
+  "new_provider_calls": 0,
+  "measurement": "UTF-8 bytes and o200k_base tokens summed separately for the full string content of each Observer request message. These are local content counts, excluding API framing, JSON schema and tool declarations.",
+  "cases": [
+    {
+      "case": "pilot-cli",
+      "observer_input": {
+        "base": {
+          "utf8_bytes": 44699,
+          "o200k_base": 10046
+        },
+        "candidate": {
+          "utf8_bytes": 42791,
+          "o200k_base": 9746
+        },
+        "candidate_outlook_block": {
+          "utf8_bytes": 133,
+          "o200k_base": 32
+        }
+      },
+      "open_artifacts": [
+        {
+          "path": "docs/pilot.md",
+          "observed_in_native_excerpt": "none_confirmed",
+          "complete_lines": null,
+          "file_lines_if_read": null,
+          "recorded_edit": false,
+          "base_explicit_read_binding": false,
+          "candidate_explicit_read_binding": true
+        },
+        {
+          "path": "scripts/run_coupled_pilot.py",
+          "observed_in_native_excerpt": "partial",
+          "complete_lines": [
+            1,
+            60
+          ],
+          "file_lines_if_read": 166,
+          "recorded_edit": false,
+          "base_explicit_read_binding": false,
+          "candidate_explicit_read_binding": true
+        }
+      ],
+      "exact_checks_due": [
+        "python3 -S -m unittest discover -s tests -p test_coupled_pilot.py -v"
+      ],
+      "admitted_criteria_count": 1,
+      "remaining_coder_requests": 3,
+      "minimum_edit_check_report_requests": 4,
+      "shortfall": 1,
+      "candidate_explicit_shortfall": 1,
+      "base_explicit_shortfall": null,
+      "held_result_both_arms": {
+        "native_dispatch": true,
+        "raw_first_tool_matches_selected": true,
+        "first_tool_executed": "read_file",
+        "tool_succeeded": null,
+        "file_changed": false,
+        "automatic_check": null,
+        "low_confidence_return": false
+      },
+      "assignment_at_line_73_present_in_observer_input": false
+    },
+    {
+      "case": "env-bool",
+      "observer_input": {
+        "base": {
+          "utf8_bytes": 47801,
+          "o200k_base": 10596
+        },
+        "candidate": {
+          "utf8_bytes": 45727,
+          "o200k_base": 10257
+        },
+        "candidate_outlook_block": {
+          "utf8_bytes": 133,
+          "o200k_base": 32
+        }
+      },
+      "open_artifacts": [
+        {
+          "path": "docs/settings.md",
+          "observed_in_native_excerpt": "none_confirmed",
+          "complete_lines": null,
+          "file_lines_if_read": null,
+          "recorded_edit": false,
+          "base_explicit_read_binding": false,
+          "candidate_explicit_read_binding": true
+        },
+        {
+          "path": "settings.py",
+          "observed_in_native_excerpt": "full",
+          "complete_lines": [
+            1,
+            7
+          ],
+          "file_lines_if_read": 7,
+          "recorded_edit": false,
+          "base_explicit_read_binding": false,
+          "candidate_explicit_read_binding": true
+        }
+      ],
+      "exact_checks_due": [
+        "python3 -B -S -m unittest discover -s tests -v"
+      ],
+      "admitted_criteria_count": 3,
+      "remaining_coder_requests": 4,
+      "minimum_edit_check_report_requests": 4,
+      "shortfall": 0,
+      "candidate_explicit_shortfall": 0,
+      "base_explicit_shortfall": null,
+      "held_result_both_arms": {
+        "native_dispatch": true,
+        "raw_first_tool_matches_selected": false,
+        "first_tool_executed": "patch_file",
+        "tool_succeeded": true,
+        "file_changed": true,
+        "automatic_check": "failed",
+        "low_confidence_return": false
+      }
+    },
+    {
+      "case": "replay-json",
+      "observer_input": {
+        "base": {
+          "utf8_bytes": 43599,
+          "o200k_base": 9760
+        },
+        "candidate": {
+          "utf8_bytes": 41678,
+          "o200k_base": 9471
+        },
+        "candidate_outlook_block": {
+          "utf8_bytes": 133,
+          "o200k_base": 32
+        }
+      },
+      "open_artifacts": [
+        {
+          "path": ".spiral-coder/tui_replay.json",
+          "observed_in_native_excerpt": "partial",
+          "complete_lines": [
+            1,
+            64
+          ],
+          "file_lines_if_read": 1101,
+          "recorded_edit": false,
+          "base_explicit_read_binding": false,
+          "candidate_explicit_read_binding": true
+        },
+        {
+          "path": "docs/replay.md",
+          "observed_in_native_excerpt": "full",
+          "complete_lines": [
+            1,
+            3
+          ],
+          "file_lines_if_read": 3,
+          "recorded_edit": false,
+          "base_explicit_read_binding": false,
+          "candidate_explicit_read_binding": true
+        }
+      ],
+      "exact_checks_due": [
+        "python3 -S -m unittest discover -s tests -p test_replay_contract.py -v",
+        "spiral-coder --provider openai tui-replay --spec .spiral-coder/tui_replay.json"
+      ],
+      "admitted_criteria_count": 2,
+      "remaining_coder_requests": 3,
+      "minimum_edit_check_report_requests": 5,
+      "shortfall": 2,
+      "candidate_explicit_shortfall": 2,
+      "base_explicit_shortfall": null,
+      "held_result_both_arms": {
+        "native_dispatch": false,
+        "raw_first_tool_matches_selected": null,
+        "first_tool_executed": null,
+        "tool_succeeded": null,
+        "file_changed": false,
+        "automatic_check": null,
+        "low_confidence_return": true
+      }
+    }
+  ],
+  "totals": {
+    "base": {
+      "utf8_bytes": 136099,
+      "o200k_base": 30402
+    },
+    "candidate": {
+      "utf8_bytes": 130196,
+      "o200k_base": 29474
+    },
+    "artifact_read_binding_correct": {
+      "base": 0,
+      "candidate": 6,
+      "denominator": 6
+    },
+    "explicit_edit_check_report_shortfall_correct": {
+      "base": 0,
+      "candidate": 3,
+      "denominator": 3
+    },
+    "held_outcomes_matching": 3
+  },
+  "freeform_control": {
+    "base": {
+      "scope_in_outlook": null,
+      "human_goal_in_outlook": false,
+      "both_accepted_criteria_in_outlook": false,
+      "quoted_file_in_outlook": false,
+      "native_actions": 0,
+      "declared_requirements": false,
+      "original_human_goal_in_full_packet": true,
+      "unavailable_budget_in_outlook": null,
+      "unavailable_shortfall_in_outlook": null,
+      "observer_api_prompt": {
+        "utf8_bytes": 21314,
+        "o200k_base": 4308
+      }
+    },
+    "candidate": {
+      "scope_in_outlook": "human_prose",
+      "human_goal_in_outlook": true,
+      "both_accepted_criteria_in_outlook": true,
+      "quoted_file_in_outlook": false,
+      "native_actions": 0,
+      "declared_requirements": false,
+      "original_human_goal_in_full_packet": true,
+      "unavailable_budget_in_outlook": null,
+      "unavailable_shortfall_in_outlook": null,
+      "observer_api_prompt": {
+        "utf8_bytes": 19408,
+        "o200k_base": 3989
+      }
+    }
+  },
+  "interpretation": "Baseline already supplied tasks, paths and requirement links, named checks, check counts, receipt excerpts and a delivery floor. The new upper sections explicitly bind each artifact to native excerpt coverage and quote the numeric edit/check/report shortfall. A continued read can cover fewer lines in the Observer packet than in the Coder transcript. Future model advice, task completion and transfer to later Observer turns were not sampled.",
+  "post_review_validation": {
+    "paired_prior_revision": "e36cfca4de49fc727aea524078b673daf3d31419",
+    "paired_final_revision": "881ee957f21bf1cf570a1bd5a8f7f883d524f2a5",
+    "new_provider_calls": 0,
+    "original_public_report_sha256": {
+      "README.md": "5679c7b044366f6223b3855dc3839ac40712a1a3e68d371cc82e2dbd718d704e",
+      "results.json": "aa4167459821adddd93c43a90e8077b3589772df30d7163d89ebc65165d2077b"
+    },
+    "same_workspace_root_two_revision_replay": [
+      {
+        "case": "pilot-cli",
+        "prior_revision_o200k_base": 9750,
+        "final_revision_o200k_base": 9750,
+        "message_content_utf8_bytes_both": 42791,
+        "raw_request_equal_within_pair": true,
+        "cross_root_request_equal_after_path_normalization": true,
+        "held_outcome_matches": true
+      },
+      {
+        "case": "env-bool",
+        "prior_revision_o200k_base": 10268,
+        "final_revision_o200k_base": 10268,
+        "message_content_utf8_bytes_both": 45727,
+        "raw_request_equal_within_pair": true,
+        "cross_root_request_equal_after_path_normalization": true,
+        "held_outcome_matches": true
+      },
+      {
+        "case": "replay-json",
+        "prior_revision_o200k_base": 9475,
+        "final_revision_o200k_base": 9475,
+        "message_content_utf8_bytes_both": 41678,
+        "raw_request_equal_within_pair": true,
+        "cross_root_request_equal_after_path_normalization": true,
+        "held_outcome_matches": true
+      }
+    ],
+    "three_request_content_totals_both": {
+      "utf8_bytes": 130196,
+      "o200k_base": 29493
+    },
+    "freeform_api_prompt": {
+      "raw_utf8_equal_within_pair": true,
+      "cross_root_utf8_equal_after_path_normalization": true,
+      "message": {
+        "utf8_bytes": 19408,
+        "o200k_base": 3990
+      },
+      "human_goal_and_both_criteria_still_visible": true,
+      "native_actions": 0
+    },
+    "native_read_boundary_control": {
+      "method": "Two local /api/read_file responses projected through /api/observer_action. The first read selects line 2 at EOF. The second reads a different file. A separate control appends an extra malformed line to the first response.",
+      "first_native_result_chars": 2400,
+      "immediate_read_complete_lines_both": [
+        2,
+        2
+      ],
+      "after_other_path": {
+        "prior": "no_confirmed_current_read",
+        "final": "bounded_read",
+        "final_complete_lines": [
+          2,
+          2
+        ]
+      },
+      "malformed_after_other_path_both": "no_confirmed_current_read"
+    },
+    "parity_scope": "Same-root raw bytes refer to the entire native Observer HTTP request bodies and, separately, the freeform API prompt. Moving from the archived study to the validation sibling changed workspace path literals. All four captures match the old archive byte-for-byte after replacing that path prefix in both arms. The downstream paid streams were held."
+  }
+}

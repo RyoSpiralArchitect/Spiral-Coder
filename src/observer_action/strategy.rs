@@ -19,6 +19,7 @@ pub(crate) fn project_budget(
     fields.remove("next_coder_turn");
     fields.remove("next_coder_requests");
     fields.remove("verification_handoff");
+    fields.remove("verification_carry");
     let shared = fields.get("remaining")?.as_u64()?;
     let coder = fields.get("coder_remaining")?.as_u64()?;
     let next = usize::try_from(coder.min(shared.saturating_sub(u64::from(before_send)))).ok()?;
@@ -33,6 +34,11 @@ pub(crate) fn project_budget(
         obligations.and_then(|o| super::verification_handoff::Window::project(o, next))
     {
         fields.insert("verification_handoff".into(), json!(window));
+    }
+    if let Some(carry) =
+        obligations.and_then(|o| super::verification_handoff::Carry::project(o, next))
+    {
+        fields.insert("verification_carry".into(), json!(carry));
     }
     Some(next)
 }

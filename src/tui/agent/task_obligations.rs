@@ -119,6 +119,39 @@ pub(crate) fn pending_format_check(pending: &[String]) -> Option<&str> {
 }
 
 impl TaskObligations {
+    /// The last declared guide needs an observation before an existing-file edit.
+    /// Use the same native path support as the Coder's evidence gate.
+    pub(crate) fn unobserved_pending_guide(
+        &self,
+        messages: &[Value],
+        path: &str,
+        root: Option<&str>,
+    ) -> Option<String> {
+        let path = crate::task_scope::relative_path(path, root)?;
+        let [pending] = self.task_requirements.pending_artifact_paths.as_slice() else {
+            return None;
+        };
+        if pending != &path
+            || self.approval_barrier
+            || !self.task_requirements.pending_baselines.is_empty()
+            || self.required_diagnostic_read.is_some()
+            || self.required_recheck.is_some()
+            || self.report_repair.is_some()
+        {
+            return None;
+        }
+        let contract =
+            super::requirement_proof::parse(crate::task_origin::root_user_text(messages))
+                .ok()??;
+        if !contract.declares_only_markdown_document(&path) {
+            return None;
+        }
+        let current = crate::task_origin::current_task_messages(messages);
+        let observations = super::evidence_collect::collect_observation_evidence(current);
+        (!super::evidence_collect::observation_supports_target_path(&path, &observations))
+            .then_some(path)
+    }
+
     pub(crate) fn can_offer_test_recipe(&self, path: &str, remaining: Option<usize>) -> bool {
         self.required_diagnostic_read.is_none()
             && self.required_recheck.is_none()

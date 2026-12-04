@@ -8,6 +8,7 @@ use serde_json::{json, Value};
 enum Runner {
     Unittest,
     Libtest,
+    TuiReplay,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -47,16 +48,17 @@ fn unittest_summary(run: &str, status: &str) -> Option<Counts> {
         return None;
     }
     words[4].strip_suffix('s')?.parse::<f64>().ok()?;
-    let tests_run = Some(words[1].parse().ok()?);
+    let tests_run: u64 = words[1].parse().ok()?;
     let mut counts = Counts {
         runner: Runner::Unittest,
-        tests_run,
+        tests_run: Some(tests_run),
         passed: None,
         failure_events: 0,
         errors: Some(0),
         skipped: 0,
     };
     if status == "OK" {
+        counts.passed = Some(tests_run);
         return Some(counts);
     }
     let fields = status
@@ -78,6 +80,9 @@ fn unittest_summary(run: &str, status: &str) -> Option<Counts> {
         }
     }
     let failed = counts.failure_events > 0 || counts.errors != Some(0);
+    if !failed {
+        counts.passed = Some(tests_run.checked_sub(counts.skipped)?);
+    }
     (failed == status.starts_with("FAILED (")).then_some(counts)
 }
 
@@ -150,6 +155,52 @@ pub(super) fn capture(mut message: Value, stdout: &str, stderr: &str) -> Value {
     message
 }
 
+/// Replay prints its completed aggregate on stderr even when the display
+/// drops stderr from a successful exec. Other commands cannot supply it.
+pub(super) fn capture_exec(
+    mut message: Value,
+    command: &str,
+    stdout: &str,
+    stderr: &str,
+    success: bool,
+) -> Value {
+    use super::exec_classification::{commands, is_required_harness_check, HarnessCheck};
+    if !is_required_harness_check(command, HarnessCheck::Replay) {
+        return capture(message, stdout, stderr);
+    }
+    if stderr.len() > 64 * 1024 || !commands(command).is_some_and(|chain| chain.len() == 1) {
+        return message;
+    }
+    let mut summaries = stderr
+        .lines()
+        .filter_map(|line| line.strip_prefix("[tui-replay] summary: "));
+    if let Some(summary) = summaries.next().filter(|_| summaries.next().is_none()) {
+        if let Some(counts) = replay_summary(summary, success) {
+            message["test_counts"] = json!(counts);
+        }
+    }
+    message
+}
+
+fn replay_summary(summary: &str, success: bool) -> Option<Counts> {
+    let (ratio, report) = summary.split_once(" passed, report=")?;
+    if !report.ends_with("/report.json") && !report.ends_with("\\report.json") {
+        return None;
+    }
+    let (passed, total) = ratio.split_once('/')?;
+    let passed = passed.parse::<u64>().ok()?;
+    let total = total.parse::<u64>().ok()?;
+    let failed = total.checked_sub(passed)?;
+    (total > 0 && success == (failed == 0)).then_some(Counts {
+        runner: Runner::TuiReplay,
+        tests_run: Some(total),
+        passed: Some(passed),
+        failure_events: failed,
+        errors: None,
+        skipped: 0,
+    })
+}
+
 /// Only structured native test receipts can make a reproduced baseline eligible for a new iteration.
 pub(super) fn failed_tests_at(message: &Value, workspace: &str) -> bool {
     message["role"] == "tool"
@@ -163,18 +214,16 @@ pub(super) fn failed_tests_at(message: &Value, workspace: &str) -> bool {
 
 pub(super) fn facts(root: &str, messages: &[Value], test_cmd: Option<&str>) -> Vec<Value> {
     let messages = crate::task_origin::current_task_messages(messages);
+    // The execution packet counts every tool row, even one with no matching call.
+    let results: Vec<_> = messages.iter().filter(|m| m["role"] == "tool").collect();
     super::report_outcomes::selected_checks(root, messages, test_cmd)
         .iter()
         .map(|check| {
             let counts = check
-                .call_id
-                .as_deref()
-                .and_then(|id| {
-                    messages
-                        .iter()
-                        .rev()
-                        .find(|m| m["role"] == "tool" && m["tool_call_id"] == id)
-                })
+                .result_step
+                .and_then(|step| step.checked_sub(1))
+                .and_then(|index| results.get(index))
+                .filter(|message| message["tool_call_id"].as_str() == check.call_id.as_deref())
                 .and_then(|message| {
                     serde_json::from_value::<Counts>(message["test_counts"].clone()).ok()
                 });
@@ -182,6 +231,84 @@ pub(super) fn facts(root: &str, messages: &[Value], test_cmd: Option<&str>) -> V
             "call_id":check.call_id,"counts":counts})
         })
         .collect()
+}
+
+#[cfg(test)]
+mod receipt_tests {
+    use super::*;
+
+    const REPLAY: &str =
+        "spiral-coder --provider openai tui-replay --spec .spiral-coder/tui_replay.json";
+
+    #[test]
+    fn counts_follow_the_selected_result_when_a_call_id_repeats() {
+        let root = "Repair the replay case and report before and after check results.";
+        let check_call = json!({
+            "role":"assistant",
+            "tool_calls":[{"id":"replay-1","function":{
+                "name":"exec","arguments":json!({"command":REPLAY}).to_string()
+            }}]
+        });
+        let before = capture_exec(
+            json!({"role":"tool","tool_call_id":"replay-1","content":"FAILED (exit_code: 1)\ncwd: /work"}),
+            REPLAY,
+            "",
+            "[tui-replay] summary: 4/5 passed, report=/work/before/report.json\n",
+            false,
+        );
+        let after = capture_exec(
+            json!({"role":"tool","tool_call_id":"replay-1","content":"OK (exit_code: 0)\ncwd: /work"}),
+            REPLAY,
+            "",
+            "[tui-replay] summary: 5/5 passed, report=/work/after/report.json\n",
+            true,
+        );
+        let messages = [
+            json!({"role":"user","content":root}),
+            check_call.clone(),
+            before,
+            json!({"role":"tool","tool_call_id":"orphan","content":"No matching invocation"}),
+            json!({"role":"assistant","tool_calls":[{"id":"edit","function":{
+                "name":"patch_file","arguments":json!({
+                    "path":".spiral-coder/tui_replay.json","search":"old","replace":"new"
+                }).to_string()
+            }}]}),
+            json!({"role":"tool","tool_call_id":"edit","content":"OK: patched '.spiral-coder/tui_replay.json'"}),
+            check_call,
+            after,
+        ];
+        let facts = facts(root, &messages, Some(REPLAY));
+        assert_eq!(
+            facts,
+            [
+                json!({"phase":"Before","command":REPLAY,"status":"FAILED","call_id":"replay-1",
+                    "counts":{"runner":"tui_replay","tests_run":5,"passed":4,"failure_events":1,"skipped":0}}),
+                json!({"phase":"After","command":REPLAY,"status":"PASSED","call_id":"replay-1",
+                    "counts":{"runner":"tui_replay","tests_run":5,"passed":5,"failure_events":0,"skipped":0}})
+            ]
+        );
+        assert!(issues("Before: 4/5 passed. After: 5/5 passed.", &facts).is_empty());
+        assert!(!issues("Before: 5/5 passed. After: 5/5 passed.", &facts).is_empty());
+    }
+
+    #[test]
+    fn captures_native_replay_counts_with_a_windows_report_path() {
+        let message =
+            json!({"role":"tool","tool_call_id":"replay-1","content":"OK (exit_code: 0)"});
+        let stderr = concat!(
+            r"[tui-replay] summary: 5/5 passed, report=C:\workspace\.spiral-coder\tmp\report.json",
+            "\r\n"
+        );
+        let captured = capture_exec(message.clone(), REPLAY, "", stderr, true);
+        assert_eq!(
+            captured["test_counts"],
+            json!({"runner":"tui_replay","tests_run":5,"passed":5,"failure_events":0,"skipped":0})
+        );
+        let wrong_basename = stderr.replace("report.json", "old-report.json");
+        assert!(capture_exec(message, REPLAY, "", &wrong_basename, true)
+            .get("test_counts")
+            .is_none());
+    }
 }
 
 fn number(word: &str) -> Option<u64> {
@@ -373,13 +500,28 @@ fn count_claims(lower: &str, spans: &[(&str, usize, usize)]) -> Vec<(usize, u64,
                 .all(char::is_whitespace)
                 .then_some(*word)
         };
+        if let Some(previous) = i.checked_sub(1) {
+            if lower[spans[previous].2..spans[i].1].trim() == "/"
+                && matches!(
+                    (following(1), following(2)),
+                    (Some("passed"), _)
+                        | (Some("test" | "tests" | "case" | "cases"), Some("passed"))
+                )
+            {
+                if let Some(passed) = number(words[previous]) {
+                    claims.push((i, passed, "passed"));
+                    claims.push((i, value, "tests_run"));
+                    continue;
+                }
+            }
+        }
         let field = field_first.or_else(|| match (following(1), following(2)) {
             (Some("failures" | "failure"), _) => Some("failure_events"),
             (Some("failed"), _) => Some("failed_tests"),
             (Some("errors" | "error"), _) => Some("errors"),
             (Some("skipped"), _) => Some("skipped"),
             (Some("passed"), _) => Some("passed"),
-            (Some("tests" | "test"), Some("passed")) => Some("passed"),
+            (Some("tests" | "test" | "cases" | "case"), Some("passed")) => Some("passed"),
             (Some("tests" | "test"), Some("failed")) => Some("failed_tests"),
             (Some("tests" | "test"), _) => Some("tests_run"),
             _ => None,

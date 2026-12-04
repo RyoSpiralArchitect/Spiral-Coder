@@ -22,7 +22,7 @@ pub(super) fn preserves_working_directory(command: &str) -> bool {
 
 /// Only simple words, quotes, assignments, `&&`, and `2>&1` are understood.
 /// Reject expansion, pipelines, redirection, multiline scripts, and status masking.
-fn commands(command: &str) -> Option<Vec<Vec<String>>> {
+pub(super) fn commands(command: &str) -> Option<Vec<Vec<String>>> {
     if command.contains(['\n', '\r', '\0']) {
         return None;
     }

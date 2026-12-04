@@ -148,6 +148,23 @@ pub(super) fn validation_issue(suggestion: &ObserverSuggestion) -> Option<String
     (!valid).then(|| format!("suggested_args for {tool} must satisfy its available_tools schema, with nonempty path/command/pattern/search/diff fields"))
 }
 
+/// Check the dynamically restricted menu (diagnostic paths, check IDs and
+/// provider-specific arguments) in addition to the static suggestion schema.
+pub(crate) fn offered_args_match(args: &Value, schema: &Value) -> bool {
+    schema["type"] == "object"
+        && args.as_object().is_some_and(|object| {
+            object
+                .keys()
+                .all(|key| schema["properties"].get(key).is_some())
+                && object.iter().all(|(key, value)| {
+                    schema["properties"][key]["enum"]
+                        .as_array()
+                        .is_none_or(|options| options.contains(value))
+                })
+        })
+        && matches_schema(args, schema)
+}
+
 fn matches_schema(value: &Value, schema: &Value) -> bool {
     match schema["type"].as_str() {
         Some("string") => value.is_string(),

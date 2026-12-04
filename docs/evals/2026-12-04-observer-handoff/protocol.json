@@ -1,0 +1,43 @@
+{
+  "checkpoints_frozen_utc": "2026-12-03T17:14:48.859465+00:00",
+  "dispatch_addendum_utc": "2026-12-03T17:25:40.184968+00:00",
+  "source_sha256": {
+    "checkpoint_declaration": "8ad7e28d6ad24a276b1a9586ab383fa233dde7636090b089c622ce5013b3c2fc",
+    "dispatch_addendum": "efe681b1db3b8a374e5d2a9792b1e7a4c06c8e9f06fa44d2b0ef3a24b5112ac3"
+  },
+  "order": [
+    "pilot-cli",
+    "env-bool",
+    "replay-json"
+  ],
+  "per_checkpoint_max_provider_calls": {
+    "observer": 1,
+    "coder": 1,
+    "retries": 0
+  },
+  "historical_reference": "Three first handoffs from the archived blocked-continuation ladder. The original transcripts, actions and provider token counts are retained. Historical raw Observer answers were unavailable.",
+  "offline_comparison": "Replay the native prefixes in an isolated task root. Compare both builds using the same reconstructed historical Observer envelope per checkpoint. Count message content bytes and o200k_base tokens. Provider input/output counts are measured separately on live turns.",
+  "independent_first_execution": "Independent adherence: the raw external Observer primary must be the admitted delivered primary and the raw provider first Coder tool/args must match it; a native gate must execute that exact call as first attempt. Runtime Observer replacement and Coder-side action normalization are excluded from independent matching credit. Explicitly count raw matching attempts separately from actual execution. Keep denominator 3; missing/failed first attempts count zero.",
+  "accepted_action_dispatch": "Dispatch on accept: of ALL three frozen checkpoints AND separately of those with explicit first-Coder accept and current eligible delivery, report that the first native-selected tool and args matched the delivered validated action; divide selection/admission/execution/success into separate stages. Native gates rejecting the selected action are dispatch success and zero execution. Stale/missing/invalid delivery is ineligible; predeclare both unconditional and conditional denominators.",
+  "frozen_prefixes": [
+    {
+      "id": "pilot-cli",
+      "len": 17,
+      "prior_real_transcript_sha256": "73e50b09695adaf7616d74addf603345abb82a51ab1ad5119ff82721db3e2009",
+      "fixed_envelope_sha256": "01f0e128ddca61572808690815393b8545bb283ae32491b842934ac071f919c3"
+    },
+    {
+      "id": "env-bool",
+      "len": 15,
+      "prior_real_transcript_sha256": "dfcb65d2214caa2241842c3b5350e23a068eb69f3744b8eaf5ccf458ec2f1b97",
+      "fixed_envelope_sha256": "4f914b21b642ab4e5d51692ad6a769f3cc2ed15af11642a4127d7e017f968a7c"
+    },
+    {
+      "id": "replay-json",
+      "len": 17,
+      "prior_real_transcript_sha256": "d76ecda8271125d0fad3a8f4224af9c9871fa11dbb27ec5a75397147c6c377a3",
+      "fixed_envelope_sha256": "607ef31aa83a35d96c348a72ef9a426b0fc3eecf7654a4d0ad0bb89797cccf87"
+    }
+  ],
+  "terminal_scope": "One handoff per checkpoint. No task-completion assessment."
+}

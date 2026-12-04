@@ -11,7 +11,8 @@ pub(crate) async fn autosave_best_effort(
     let Some(ref saver) = autosaver else {
         return;
     };
-    let Some(warn) = saver.save_best_effort(tool_root_abs, checkpoint, cur_cwd, messages) else {
+    let history = observer_continuation::autosave_history(messages);
+    let Some(warn) = saver.save_best_effort(tool_root_abs, checkpoint, cur_cwd, &history) else {
         return;
     };
     let _ = tx

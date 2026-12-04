@@ -2187,6 +2187,33 @@ or the native check-ID expansion. Missing and ambiguous matches remain
 unknown. The current task owns the work ledger. The same receipt format covers
 consumed soft advice and advice that asks for an explicit response.
 
+The Observer brief includes `execution_evidence.last_observed_read` when a
+retained native read has an unambiguous call ID and recognizable result.
+`complete_lines` is the inclusive interval the Coder received, clamped to EOF.
+An 8,000-character prefix counts only newline-terminated lines. A null interval
+can accompany a clipped first line or an empty file. `file_lines`,
+`truncated` and `freshness` distinguish those cases and subsequent changes.
+The Observer's own source excerpt can be shorter. For a clipped artifact read,
+the task route binds both intervals to the same call. The task outlook can
+quote one continuation from the most recent eligible result for a pending
+artifact or human target. With no named targets it uses the most recent
+eligible result. This quote begins at the first incomplete or omitted line
+and contains up to 16 complete Coder-delivered lines and 1,024 UTF-8 bytes.
+The quote comes from the saved response under the same freshness and unique
+call checks. The outlook pairs the remaining Coder requests with the minimum
+delivery requests when both are known, so an Observer can identify which
+outstanding obligation to carry past an additional probe.
+
+A new assist receipt can record `first_native_action` when the first observed
+native call in the continuation matches a unique call ID, tool and arguments.
+A selected call refused by a governor can be identified from its stamped
+assistant row and correlated refusal. A missing or ambiguous first attempt leaves
+its outcome unknown even if a later call reached dispatch.
+It records the target, disposition, known success and any file edit outcome at
+that time. Runtime selection can determine that call. The Observer's authored
+advice, the Coder's decision and the resulting native action have separate
+records. Older receipts and ambiguous first calls leave this field unknown.
+
 The optional `task_obligations.diagnostic_followup` view derives from
 correlated version 2 recovery snapshots and their native results. It links an
 exact check at the workspace root to a completed read of the diagnosed file.

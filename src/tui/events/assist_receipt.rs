@@ -114,6 +114,8 @@ mod tests {
             tool: tool.into(),
             arguments,
             result: None,
+            read_excerpt: None,
+            read_extent: None,
             exec_cwd: None,
             cargo_inputs: None,
             executed,
@@ -130,6 +132,33 @@ mod tests {
         project(Some(proposal), &actions.iter().collect::<Vec<_>>()).unwrap()
     }
 
+    #[test]
+    fn first_native_action_binds_only_the_observed_id_tool_and_arguments() {
+        use crate::observer_action::intervention::first_native_action;
+        let first = (
+            "actual".into(),
+            "exec".into(),
+            r#"{"command":"cargo test"}"#.into(),
+        );
+        let mut row = action(
+            "actual",
+            "exec",
+            json!({"command":"cargo test"}),
+            Some(false),
+            None,
+        );
+        row.result = Some("Awaiting approval".into());
+        let result = first_native_action(Some(&first), std::slice::from_ref(&row), None).unwrap();
+        assert_eq!(
+            json!(result),
+            json!({"call_id":"actual","tool":"exec","target":"cargo test","disposition":"awaiting_approval","succeeded":null})
+        );
+        assert!(first_native_action(Some(&first), &[row.clone(), row.clone()], None).is_none());
+        assert!(first_native_action(None, std::slice::from_ref(&row), None).is_none());
+        assert!(first_native_action(Some(&first), &[], None).is_none());
+        row.arguments = json!({"command":"cargo check"});
+        assert!(first_native_action(Some(&first), std::slice::from_ref(&row), None).is_none());
+    }
     #[test]
     fn an_executed_runtime_comparison_is_not_an_executed_observer_rollback() {
         let rollback = suggestion(

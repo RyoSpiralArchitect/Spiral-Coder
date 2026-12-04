@@ -41,26 +41,28 @@ fn observer_verify_handoff_uses_one_typed_action_not_free_text_quickest_check() 
     assert!(result.pending_observer_contract.is_some());
     let forwarded = result.coder_preview_messages.iter().filter(|message| message.content.contains("<observer_")).collect::<Vec<_>>();
     assert_eq!(forwarded.len(), 2);
+    assert_eq!(forwarded.iter().filter(|m| m.content.contains(command)).count(), 1);
     for message in forwarded {
-        assert!(message.content.contains(command));
         assert!(!message.content.contains("touch unrelated-file"));
     }
     assert!(!root.path().join("unrelated-file").exists());
 }
 
 #[test]
-fn observer_patch_handoff_preserves_literal_arguments_in_both_coder_messages() {
+fn observer_patch_handoff_delivers_literal_arguments_once_across_paired_messages() {
     let (mut app, _root) = interaction_app();
     app.coder.messages.push(msg(Role::Assistant, "[GOVERNOR BLOCK] Need a revised patch."));
     let args = json!({"path":"src/parser.rs","search":"match (a, b) {\n    \"猫\"","replace":"match (a, b) {\n    \"猫, 犬\""});
     let result = replay_observer_next_action_case(&mut app, "last-fail", "bad_edit", &suggestion_response("edit", "patch_file", args.clone())).unwrap();
     let forwarded = result.coder_preview_messages.iter().filter(|m| m.content.contains("<observer_")).collect::<Vec<_>>();
     assert_eq!(forwarded.len(), 2);
-    for message in forwarded {
-        let line = message.content.split_once("patch_file arguments (JSON): ").unwrap().1.lines().next().unwrap();
-        assert_eq!(serde_json::from_str::<serde_json::Value>(line).unwrap(), args);
-    }
-    assert!(result.pending_observer_hint.unwrap().contains("different edit first"));
+    let literals: Vec<_> = forwarded.iter().filter_map(|m|
+        m.content.split_once("patch_file arguments (JSON): ").and_then(|(_, rest)| rest.lines().next())
+    ).collect();
+    assert_eq!(literals.len(), 1);
+    assert_eq!(serde_json::from_str::<serde_json::Value>(literals[0]).unwrap(), args);
+    assert!(result.pending_observer_hint.unwrap().contains("target_files:"));
+    assert!(forwarded.iter().any(|m| m.content.contains("Override for another action")));
 }
 
 #[test]
@@ -79,8 +81,8 @@ fn observer_no_tool_handoff_does_not_promote_free_text_to_an_action() {
     assert!(result.pending_observer_contract.is_some());
     let forwarded = result.coder_preview_messages.iter().filter(|message| message.content.contains("<observer_")).collect::<Vec<_>>();
     assert_eq!(forwarded.len(), 2);
+    assert_eq!(forwarded.iter().filter(|m| m.content.contains("Ask which parser behavior to preserve.")).count(), 1);
     for message in forwarded {
-        assert!(message.content.contains("Ask which parser behavior to preserve."));
         assert!(!message.content.contains("touch unrelated-file"));
     }
 }
@@ -97,8 +99,8 @@ fn observer_optional_display_shape_cannot_discard_or_replace_a_typed_action() {
         assert!(result.pending_observer_hint.as_ref().unwrap().contains("read_file(path=src/parser.rs)"));
         let forwarded = result.coder_preview_messages.iter().filter(|message| message.content.contains("<observer_")).collect::<Vec<_>>();
         assert_eq!(forwarded.len(), 2);
+        assert_eq!(forwarded.iter().filter(|m| m.content.contains("read_file(path=src/parser.rs)")).count(), 1);
         for message in forwarded {
-            assert!(message.content.contains("read_file(path=src/parser.rs)"));
             assert!(!message.content.contains("touch unrelated-file"));
         }
         assert!(!root.path().join("unrelated-file").exists());
@@ -236,6 +238,7 @@ fn observer_can_distinguish_accepted_advice_from_its_blocked_exact_read() {
         completed: Some(false),
         pending_exact_checks: vec![],
         runtime_selected_execution: None,
+        first_native_action: None,
         suggestion_execution: Some(SuggestedActionReceipt {
             tool: "read_file".into(),
             arguments: args,
@@ -255,7 +258,7 @@ fn observer_can_distinguish_accepted_advice_from_its_blocked_exact_read() {
     assert_eq!(brief["previous_assist_outcome"], json!({
         "assist_id":7, "decision":"accept", "tool":"read_file", "target":"src/parser.rs",
         "read_lines":[50,87], "exact_matching_calls":1, "suggestion_executed":false,
-        "suggestion_succeeded":false,
+        "suggestion_succeeded":false,"first_native_action":null,
         "latest_retained_match":{"call_id":"advised","disposition":"plan_gate","succeeded":false,"freshness":"unexecuted"}
     }));
     assert_eq!(prompt.matches("\"previous_assist_outcome\":").count(), 1);
@@ -379,4 +382,159 @@ fn observer_failure_packet_survives_unicode_at_the_digest_boundary() {
     assert_eq!(packet["recent_tool_results"][0]["first_line"], format!("{}...", "x".repeat(216)));
     assert_eq!(packet["recent_tool_results"][0]["digest"], tool_result);
     assert_eq!(packet["actual_outcome"], "[error] compilation failed");
+}
+
+#[test]
+fn observer_knows_only_complete_received_lines_and_their_freshness() {
+    let (mut app, root) = interaction_app();
+    seed_observer_failure(&mut app);
+    let args = json!({"path":"rows","start_line":5,"end_line":40});
+    let data = (1..=20).map(|i| format!("{i} {}\n","x".repeat(300))).collect::<String>();
+    std::fs::write(root.path().join("rows"), data).unwrap();
+    let (body, failed) = crate::file_tools::read_range::execute_args(&args, root.path().to_str());
+    assert!(!failed && body.len() > 2400);
+    let mut messages = vec![
+        json!({"role":"user","content":"Inspect rows"}),
+        json!({"role":"assistant","tool_calls":[{"id":"r","function":{"name":"read_file","arguments":args.to_string()}}]}),
+        json!({"role":"tool","tool_call_id":"r","content":body}),
+        json!({"role":"assistant","tool_calls":[{"id":"denied","function":{"name":"read_file","arguments":"{\"path\":\"other\"}"}}]}),
+        json!({"role":"tool","tool_call_id":"denied","content":"Awaiting approval"}),
+    ];
+    let mut brief = |messages: &[serde_json::Value]| {
+        app.coder_session = Some(crate::agent_session::AgentSession::new(None,None,None,None,messages.to_owned()));
+        let packet = build_tui_meta_failure_packet_for_selector(&app,"last-fail").unwrap();
+        let prompt = build_tui_next_action_prompt(&packet, "en", "stalled");
+        assert_eq!(prompt.matches("\"last_observed_read\":").count(), 1);
+        serde_json::from_str::<serde_json::Value>(prompt.lines().nth(1).unwrap()).unwrap()
+    };
+    let fresh = brief(&messages);
+    assert_eq!(fresh["last_observed_read"], json!({"call_id":"r","path":"rows","freshness":"current","complete_lines":[5,20],"file_lines":20,"truncated":false}));
+    assert_eq!(fresh["recent_attempts"][1]["disposition"], "awaiting_approval");
+    messages.extend([
+        json!({"role":"assistant","tool_calls":[{"id":"check","function":{"name":"exec","arguments":"{\"command\":\"cargo test\"}"}}]}),
+        json!({"role":"tool","tool_call_id":"check","content":"OK (exit_code: 0)"}),
+    ]);
+    assert_eq!(brief(&messages)["last_observed_read"]["freshness"], "before_mutation");
+}
+
+#[test]
+fn assist_records_a_selected_governor_refusal_before_a_later_dispatched_read() {
+    let args = json!({"path":"selected.txt","search":"old","replace":"new"});
+    let env: crate::tui::suggestion::ObserverSuggestionEnvelope = serde_json::from_value(
+        json!({"suggestions":[{"kind":"edit","suggested_tool":"patch_file",
+            "suggested_args":args,"confidence":0.95}]}),
+    )
+    .unwrap();
+    let selected = crate::tui::agent::observer_continuation::Dispatch::from_advice(&env)
+        .unwrap()
+        .select(
+            Some(crate::tui::suggestion::ObserverResponseMode::Accept),
+            &[],
+            &json!([crate::tui::agent::patch_file_tool_def()]),
+            "stop",
+            "",
+            "selected",
+        )
+        .unwrap()
+        .unwrap();
+    let later = crate::streaming::ToolCallData {
+        id: "later".into(),
+        name: "read_file".into(),
+        arguments: json!({"path":"selected.txt"}).to_string(),
+        thought_signature: None,
+    };
+    let history = vec![
+        json!({"role":"user","content":"Repair selected.txt"}),
+        json!({"role":"assistant","tool_calls":[selected.call.to_json()],"observer_dispatch":selected.receipt}),
+        json!({"role":"tool","tool_call_id":"selected","content":"GOVERNOR BLOCKED\n[Evidence Gate] requires a read"}),
+        json!({"role":"assistant","tool_calls":[later.to_json()]}),
+        json!({"role":"tool","tool_call_id":"later","content":"[selected.txt] (1 lines, 3 bytes)\nold"}),
+    ];
+    for control in [
+        "selected",
+        "no stamp",
+        "wrong stamp",
+        "no first result",
+        "reused start id",
+        "pruned selection",
+        "ordinary refusal",
+    ] {
+        let (mut app, _root) = interaction_app();
+        let mut m = history.clone();
+        match control {
+            "ordinary refusal" | "no stamp" => {
+                m[1].as_object_mut().unwrap().remove("observer_dispatch");
+            }
+            "wrong stamp" => m[1]["observer_dispatch"]["selected_call_id"] = json!("later"),
+            "no first result" => {
+                m.remove(2);
+            }
+            "pruned selection" => {
+                m.drain(1..3);
+            }
+            "reused start id" => {
+                m.splice(1..1, history[1..3].iter().cloned());
+                app.active_observer_start.insert("selected".into());
+            }
+            _ => {}
+        }
+        app.coder_session = Some(crate::agent_session::AgentSession::new(
+            None, None, None, None, m,
+        ));
+        app.active_observer_advice = Some(env.clone());
+        if control != "ordinary refusal" {
+            handle_coder_token(
+                StreamToken::Telemetry(crate::streaming::TelemetryEvent {
+                    event: "observer_dispatch_selected".into(),
+                    data: selected.receipt.clone(),
+                }),
+                &mut app,
+            );
+        }
+        handle_coder_token(StreamToken::ToolCall(later.clone()), &mut app);
+        assist_receipt::finalize::finish(&mut app);
+        let state = app.work_budget.snapshot();
+        let receipt = state.assists.last().unwrap();
+        let recorded = json!(&receipt.first_native_action);
+        if control != "ordinary refusal" {
+            assert_eq!(receipt.decision, "accept");
+        }
+        if control == "selected" {
+            assert_eq!(recorded["call_id"], "selected");
+            assert_eq!(recorded["disposition"], "other_governor");
+            assert_eq!(recorded["succeeded"], false);
+        } else {
+            assert!(recorded.is_null(), "{control}: {recorded}");
+        }
+    }
+}
+
+#[test]
+fn assist_records_only_the_native_first_reply_even_if_a_later_display_claims_accept() {
+    for (events, expected) in [
+        (vec![], "defer"),
+        (vec!["override", "accept"], "override"),
+        (vec!["defer", "accept"], "defer"),
+        (vec!["accept"], "accept"),
+    ] {
+        let (mut app, _root) = interaction_app();
+        app.active_observer_advice = Some(serde_json::from_str(
+            &suggestion_response("read", "read_file", json!({"path":"selected.txt"}))
+        ).unwrap());
+        app.coder_session = Some(crate::agent_session::AgentSession::new(
+            None, None, None, None, vec![json!({"role":"user","content":"Inspect selected.txt"})]
+        ));
+        for decision in events {
+            handle_coder_token(StreamToken::Telemetry(crate::streaming::TelemetryEvent {
+                event: "coder_response_decision".into(), data: json!({"decision":decision}),
+            }), &mut app);
+        }
+        app.coder.messages.push(msg(Role::Assistant, "decision: accept"));
+        assist_receipt::finalize::finish(&mut app);
+        let state = app.work_budget.snapshot();
+        let receipt = state.assists.last().unwrap();
+        assert_eq!(receipt.decision, expected);
+        assert!(!receipt.executed && receipt.first_native_action.is_none());
+        assert!(app.active_observer_decision.is_none());
+    }
 }

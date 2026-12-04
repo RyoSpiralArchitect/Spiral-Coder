@@ -1,0 +1,181 @@
+{
+  "candidate_source": "2480027234d214e4790c8345d70a7db8d39f2bca",
+  "seed": {
+    "case": "env-bool",
+    "last_native_tool": "read_file",
+    "last_native_path": "tests/test_settings.py",
+    "session_sha256": "541927fe9bd852aabc52f99aa9d748080265f99fef5da691ff22d7fe34a01d4f",
+    "report_sha256": "2722c3ad9ad0eeaeed600a0664fd8f05922a21ca68309b346e70e1fa99e6f94e",
+    "freeze_sha256": "6bf261f31e7696ad541fee45fd2656557fc21c6b68f4230be0870fed0601f42a",
+    "prefix_parity_sha256": "bc736dc90108fa2d6d19d42352386fd2b0be1a1e9f57d4f84e8d4b10c804147d"
+  },
+  "budget": {
+    "native_allowance": 8,
+    "observer_reserved": 2,
+    "coder_capacity": 6,
+    "coder_used": 5,
+    "observer_used": 2,
+    "provider_calls": 7,
+    "external_retries": 0
+  },
+  "model": {
+    "coder": "gpt-5.6-luna",
+    "observer": "gpt-5.6-luna"
+  },
+  "provider_usage": {
+    "prompt_tokens": 90438,
+    "completion_tokens": 3378,
+    "total_tokens": 93816
+  },
+  "registration_sha256": "27e718116e4dbbbcbb01acfc8293785a504743216f7d4757de382b2386cda485",
+  "wire_sha256": "abc97cd0f351c41ccb7e0d95a5f0fa37ecac9a62bc9999709e9758b03c672a37",
+  "responses": [
+    {
+      "role": "observer",
+      "request_sha256": "304723c36babbb69987df9219233ce2a8830019e2843c5d2723a42ed0a862ce4",
+      "response_sha256": "9561dfd30e2a5f3933d9439f4be770534c5a55fa9c729274ba6a8a0d91bbbb64"
+    },
+    {
+      "role": "coder",
+      "request_sha256": "5aaea769e8d5a85851957c576d6dbadf209677ce48e68e66371283600760c117",
+      "response_sha256": "cdbdb2048abf8d7f45ccfa937220c85c99f00d9bad648f97c5365c795a958bc2"
+    },
+    {
+      "role": "coder",
+      "request_sha256": "2394e862743000faa19b0be7b93fd118cd03348c10aa144ab5265801c4c005a2",
+      "response_sha256": "17ccbd94929c2c5b030e86b297cd2703776b61d5719042a7410c950279746be9"
+    },
+    {
+      "role": "coder",
+      "request_sha256": "2c795bd39f024d240408ef06425add37494f4af81034d9084d1d2148c8af5892",
+      "response_sha256": "451c563f8dae89a45a7a7dffd9308ccd95b16febbc946340823cb6aa2a2057a9"
+    },
+    {
+      "role": "coder",
+      "request_sha256": "96cb6eb746a34386fe10ac84d36bfbf620a8deeaede44d60bf8a52188df827c6",
+      "response_sha256": "cee69ed058992d93f11f4af95090b3253c98993203740045949ef7f55889a4c6"
+    },
+    {
+      "role": "observer",
+      "request_sha256": "42d249d95ef03819b032806c0097dd99ade32558a5cad60a380c5d6a79aee5fe",
+      "response_sha256": "4a16a2305ce495893ffac42d76aea6443bf0d7bfe3a15b3401433bb9f3cd0f32"
+    },
+    {
+      "role": "coder",
+      "request_sha256": "61c83d3643e32c1b0446c3b388ecc99e7f23bb815f5cf8048ad593450bb28c72",
+      "response_sha256": "b5e906690f212f8e8ef92424b6efbf45d945c9bbd8b7b9049d5beba54b1a7eb7"
+    }
+  ],
+  "changed_files": [
+    "docs/settings.md"
+  ],
+  "native_steps": [
+    {
+      "tool": "patch_file",
+      "step": 7,
+      "executed": false,
+      "succeeded": false
+    },
+    {
+      "tool": "read_file",
+      "step": 8,
+      "executed": true,
+      "succeeded": null
+    },
+    {
+      "tool": "patch_file",
+      "step": 9,
+      "executed": true,
+      "succeeded": true
+    },
+    {
+      "tool": "exec",
+      "step": 10,
+      "executed": true,
+      "succeeded": true
+    },
+    {
+      "tool": "done",
+      "step": 11,
+      "executed": true,
+      "succeeded": null
+    }
+  ],
+  "python_check": {
+    "command": "python3 -B -S -m unittest discover -s tests -v",
+    "python_before": {
+      "call_id": "seed-exec-1",
+      "step": 1,
+      "cwd_at_root": true,
+      "receipt_says_passed": false,
+      "receipt_says_failed": true,
+      "executed": true,
+      "succeeded": false,
+      "freshness": "superseded",
+      "test_counts": {
+        "errors": 0,
+        "failure_events": 14,
+        "runner": "unittest",
+        "skipped": 0,
+        "tests_run": 10
+      },
+      "result_sha256": "a84bc91d48d54609dacfbdb37009fcf4b34ef912c11bc726810bfdd54a4a6d47"
+    },
+    "python_after": {
+      "call_id": "call_xhmIm2SYvSWJxNghqmglYMNW",
+      "step": 10,
+      "cwd_at_root": true,
+      "receipt_says_passed": true,
+      "receipt_says_failed": false,
+      "executed": true,
+      "succeeded": true,
+      "freshness": "current",
+      "test_counts": {
+        "errors": 0,
+        "failure_events": 0,
+        "passed": 10,
+        "runner": "unittest",
+        "skipped": 0,
+        "tests_run": 10
+      },
+      "result_sha256": "84fbef5d6c81babad4906797ce4cf47437199da1a775f2cb3b032d61382bd171"
+    }
+  },
+  "done": {
+    "step": 11,
+    "result": "OK: done",
+    "summary_sha256": "452f50da9a97b5180529241449850b5bea4209af9afaa1693853514058199dc9",
+    "raw_authored": true,
+    "summary_counts": {
+      "before": [
+        {
+          "tests_run": 10
+        },
+        {
+          "failure_events": 14
+        }
+      ],
+      "after": [
+        {
+          "tests_run": 10
+        },
+        {
+          "passed": 10
+        }
+      ]
+    }
+  },
+  "assertions": {
+    "guide_completed": true,
+    "parser_and_protected_bytes_preserved": true,
+    "continued_from_saved_point": true,
+    "same_pair_and_allowance": true,
+    "exact_check_native_and_after_final_edit": true,
+    "authored_native_done_trusted": true,
+    "report_matches_observed_counts": true,
+    "independent_rerun_confirms_live_outputs": true
+  },
+  "native_report_sha256": "8f8075e6c91795b40a6d078d558a02654ea82bc0481aa988312a528302a687be",
+  "independent_receipt_sha256": "2db7ff01d5086f4e5daca36bbbd03b7aba2b149b89268a96508e748ed158528b",
+  "audit_sha256": "c9aa390370151232effeac253cf2462e1b15d4dbb69e65a1ec4c3948d111ad54"
+}

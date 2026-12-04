@@ -1,6 +1,56 @@
 use super::*;
 
 #[test]
+fn authentic_replay_counts_and_verdicts_validate_report_fractions() {
+    let python = "python3 -m unittest";
+    let replay = "spiral-coder --provider openai tui-replay --spec .spiral-coder/tui_replay.json";
+    let msg = json!({"role":"tool", "tool_call_id":"check","content":"OK (exit_code: 0)"});
+    let after_python = report_counts::capture(msg.clone(), "", "Ran 1 test in 0.001s\n\nOK\n");
+    let stderr = "[tui-replay] summary: 5/5 passed, report=/tmp/out/report.json\n";
+    let after_replay = report_counts::capture_exec(msg.clone(), replay, "", stderr, true);
+    assert_eq!(after_python["test_counts"]["passed"], 1);
+    assert_eq!(
+        after_replay["test_counts"],
+        json!({
+            "runner":"tui_replay","tests_run":5,"passed":5,"failure_events":0,"skipped":0
+        })
+    );
+    let mixed = format!("cargo test && {replay}");
+    for (cmd, output, success) in [
+        ("cat saved.log", stderr, true),
+        (&mixed, stderr, true),
+        (
+            replay,
+            "[tui-replay] summary: 6/5 passed, report=/tmp/out/report.json",
+            true,
+        ),
+        (replay, stderr, false),
+    ] {
+        assert!(
+            report_counts::capture_exec(msg.clone(), cmd, "", output, success)
+                .get("test_counts")
+                .is_none()
+        );
+    }
+    let ambiguous = format!("{stderr}{stderr}");
+    assert!(
+        report_counts::capture_exec(msg, replay, "", &ambiguous, true)
+            .get("test_counts")
+            .is_none()
+    );
+    let facts = [
+        json!({"phase":"After","command":python,"counts":after_python["test_counts"]}),
+        json!({"phase":"After","command":replay,"counts":after_replay["test_counts"]}),
+    ];
+    let summary =
+        format!("After: `{python}` 1/1 tests passed.\nAfter: `{replay}` 5/5 cases passed.");
+    assert!(report_counts::issues(&summary, &facts).is_empty());
+    for wrong in ["0/5", "5/6", "4 / 5"] {
+        assert!(!report_counts::issues(&summary.replace("5/5", wrong), &facts).is_empty());
+    }
+}
+
+#[test]
 fn authored_baseline_failure_count_must_match_the_native_receipt_or_be_omitted() {
     let root = "Fix settings.py. Finish with an authored report naming the changed file and the actual before/after test outcomes; disclose any remaining work.";
     let check = "python3 -B -S -m unittest discover -s tests -v";

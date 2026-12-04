@@ -244,9 +244,9 @@ fn document_ending(
 /// Optimistic count under the one-call contract. Diagnosis and additional repairs can cost more.
 #[derive(Debug, Serialize)]
 pub(crate) struct DeliveryFloor {
-    artifact_edits: usize,
+    pub(crate) artifact_edits: usize,
     final_checks: usize,
-    authored_reports: usize,
+    pub(crate) authored_reports: usize,
     pub minimum_coder_requests: usize,
 }
 

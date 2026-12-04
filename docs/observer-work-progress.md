@@ -127,3 +127,51 @@ Observer advice to the Coder using the budget at delivery. Required diagnosis,
 outstanding artifact edits, baseline reproduction, approval and report repair
 take precedence. Both roles can identify a concrete semantic gap that needs
 work before verification. Only an executed check can supply its result.
+
+## Reading a local result in the context of the task
+
+The Observer connects each declared artifact with its current read and edit receipts. The task outlook compares the minimum remaining Coder requests for delivery with the budget for the next turn. A shortfall identifies work to carry into another iteration. Even when the minimum fits, an edit or a passing check can leave another deliverable open. For a task described in prose, the outlook identifies the available human scope or admitted plan criteria. A missing task history leaves the scope unknown.
+
+A long read can give the Coder more source than the Observer's action excerpt contains. The native receipt records differing complete-line ranges. When both the native read and its shorter excerpt end inside a single long line, each interval is null because neither result contains a complete line. For example, the Coder might have received lines 1–147 while the Observer can quote only lines 1–60 from that excerpt. The Observer can use the receipt to identify the specific missing fact and choose a narrower read. The line range alone cannot locate a faulty branch. The [checkpoint comparison](evals/2026-12-04-observer-task-outlook/README.md) shows the source bounds and remaining delivery budget for three tasks.
+
+Before accepting a read, the Coder can compare the proposed interval with the union of the complete lines returned by current native reads of that file. The Observer sees the gaps alongside the retained source window. An already issued edit can be compared with those bytes. A complete file read supports an in-memory preview, while a partial read can establish that the old text of a search or first diff hunk was seen. File-wide uniqueness and later hunks still need verification. The comparison leaves the actual file and action gates in charge of execution.
+
+When edits are pending, both roles see the exact checks that would be deferred under an edit-first schedule, allowing one tool per request and one authored report. A separate probe may displace one additional check. A deferred check remains unverified until its own execution receipt arrives.
+
+With a retained source window, the Observer can compare a current failed exact check's digest with the quoted source before requesting another read. The Coder also sees how much of the proposed interval was already read and how many artifact edits a read would defer after reserving the report. A structured append to `tui_replay.json` can be checked against the replay runner's case and target-selection rules before acceptance, even from a partial file read. The preflight covers the proposed case input. The exact replay command still supplies the verification receipt.
+
+When a later native read extends the earlier source window, the Observer sees both excerpts and the remaining coverage gaps. Complete lines from compatible receipts can supply an in-memory edit preview when their ranges cover the file, overlapping lines agree, and their joined byte count matches the native headers. The edit tool checks the actual file at execution time.
+
+After a current native source or fixture write, a remaining declared documentation artifact can get its own closeout view. It names the guide, its current read evidence, any mandatory diagnosis or recheck, and the exact commands to run after the guide edit. The view counts those prerequisites and the report when estimating what must carry forward.
+
+When the last declared artifact is an existing Markdown guide, a high-confidence patch proposed without retained native read or search support is presented as a same-path read. The original proposal stays in the assist receipt, and the response contract identifies the read as runtime-selected. Coder acceptance uses the selected action. Native mutation evidence, verification and approval gates still apply to the later edit.
+
+The Coder evidence gate accepts its normal path list. When an authored `target_files` entry joins exactly two different paths with `and`, the runtime can also recover the list if both names are declared by the original task and one is the exact mutation target. A declared filename that contains the conjunction stays literal. The normal evidence check still requires a prior observation supporting the mutation target.
+
+If the primary Observer proposal appends a replay case and its nested JSON ends with one extra closing brace, framing recovery can remove that byte once. The preceding bytes must be one object with unique keys, and the case must satisfy the native input and target-selection rules. The runtime records the recovery. The original response remains available, and the Coder still decides whether to accept the corrected arguments.
+
+## Acting on an accepted suggestion
+
+When the Coder explicitly accepts a delivered edit, read, search or verification on its first reply, the runtime selects that tool and its exact arguments once. The TUI, headless coupled runs and the browser send it through their ordinary plan, evidence, scope and approval checks. The Coder can override the suggestion or defer it when it needs more evidence. A final report still requires the Coder's own completion call.
+
+The session records which tool the provider proposed first, whether its arguments matched the delivered suggestion, and which call the runtime selected. The subsequent tool result records execution. An accepted suggestion can therefore have a blocked or pending outcome. Google tool calls that require signing must match the provider's own call. In the browser, the one-use offer and its retries reserve their expected position in the task's request ledger. Intervening task requests expire the offer and require a fresh Observer handoff.
+
+Browser verification suggestions use an exact command and can name the locked workspace root as their working directory. The TUI also resolves native check IDs. The report reads Before and After test counts from each selected result in execution order, including when a provider reuses a call ID.
+
+The Coder can begin with a single `decision: accept` line or place its decision in the labeled `[Observer response]` block. A closed `<observer_response>` block and a closed, attribute-free `<observer_response_contract>` reply carry the same decision. The first completed provider reply supplies the explicit decision for both selection and the assist record. Quotes, the input template and conflicting decisions are ignored. If the Coder gives no explicit decision, the assist can still infer its response from the first tool call. The decision and the literal action travel together on the first Coder request. The response contract refers to the paired advisory, so verbatim patch arguments appear once across those two messages.
+
+The [three-checkpoint handoff study](evals/2026-12-04-observer-handoff/README.md) records the Coder's original choice, the selected call and what the tool actually executed. The [fresh Luna checkpoint comparison](evals/2026-12-04-observer-action-evidence/README.md) follows the selected operation through the ordinary gates and measures how the Observer used source ranges and the remaining requests.
+
+The [pre-acceptance comparison](evals/2026-12-04-observer-preaccept/README.md) measures which lines a reread added, which proposed edits actually ran, and which deferred checks reached the Coder.
+
+The [next checkpoint comparison](evals/2026-12-04-observer-final-stretch/README.md) records a narrower live read and replays the exact archived proposal through the replay append framing recovery.
+
+The [post-action continuation study](evals/2026-12-04-observer-native-continuation/README.md) starts from the saved follow-up reads and writes. It measures the guide closeout route and replays the Coder's exact blocked CLI patch through evidence path normalization.
+
+Final reporting keeps the measured TUI replay passed and total counts from the completed native command, including when its stderr is omitted from the tool display. Successful single-suite Python unittest runs can report the number passed after accounting for skips. Unsuccessful runs keep failure events separate from passed methods. A phased report citing a passed/total fraction checks both numbers against that command's recorded counts.
+
+The [replay closeout study](evals/2026-12-04-replay-json-closeout/README.md) records the Luna pair completing the saved guide repair, both exact checks and an audited native report in one live continuation.
+
+The [env-bool closeout study](evals/2026-12-04-env-bool-closeout/README.md) records recovery from an unobserved guide patch, an exact post-edit Python check and the native report's separate historical and final counts.
+
+The [pilot CLI closeout study](evals/2026-12-04-pilot-cli-closeout/README.md) records the Luna pair continuing from the saved source repair through the guide read, edit, 7/7 check and authored report.

@@ -117,18 +117,30 @@ pub(super) async fn send_coder_input_with_window(
     observer_request::prepare_coder_continuation(app, &intent_anchor);
     let observer_soft_hint = app.pending_observer_hint.take();
     let observer_advice = app.pending_observer_advice.take();
-    let observation = if input != CoderInput::ReportCloseout && intent_anchor.last_update_no_op {
-        observer_advice.as_ref().and_then(|advice| {
-            agent::observer_continuation::Observation::from_advice(
-                advice,
-                app.coder_session.as_ref()?,
-                app.project_test_cmd.as_deref(),
-                tool_root.as_deref()?,
-            )
-        })
+    let paired_advice = if matches!(
+        input,
+        CoderInput::RuntimeContinuation | CoderInput::HumanSteering
+    ) && intent_anchor.last_update_no_op
+        && app
+            .coder_session
+            .as_ref()
+            .is_some_and(|session| session.tool_root == tool_root)
+    {
+        observer_advice
+            .as_ref()
+            .filter(|env| paired_observer_hint(env, observer_soft_hint.as_deref()))
     } else {
         None
     };
+    let dispatch = paired_advice.and_then(agent::observer_continuation::Dispatch::from_advice);
+    let observation = paired_advice.and_then(|advice| {
+        agent::observer_continuation::Observation::from_advice(
+            advice,
+            app.coder_session.as_ref()?,
+            app.project_test_cmd.as_deref(),
+            tool_root.as_deref()?,
+        )
+    });
     let observer_soft_hint = observer_soft_hint.map(|hint| match &observation {
         Some(action) => format!("{hint}\n\n{}", action.guidance()),
         None => hint,
@@ -201,15 +213,16 @@ pub(super) async fn send_coder_input_with_window(
         .map(|p| p.prompt)
         .unwrap_or("");
     let lang = language_instruction(Some(&app.lang), &cfg.mode);
+    let contract_message = observer_contract
+        .as_ref()
+        .map(|env| build_observer_response_contract_message(env, observer_soft_hint.as_deref()));
     let messages = build_coder_request_messages(
         lang,
         realize_preset,
         &history,
         intent_anchor_message,
         observer_soft_hint,
-        observer_contract
-            .as_ref()
-            .map(build_observer_response_contract_message),
+        contract_message,
         &at_ref_messages,
         &text,
         persona_prompt,
@@ -335,7 +348,9 @@ pub(super) async fn send_coder_input_with_window(
     };
     app.coder_completed = None;
     app.active_observer_advice = observer_advice;
+    app.active_observer_decision = None;
     app.active_observer_first_tool = None;
+    app.active_observer_selected_id = None;
     app.active_observer_start = app
         .coder_session
         .as_ref()
@@ -368,6 +383,7 @@ pub(super) async fn send_coder_input_with_window(
             // futures so another handoff does not exhaust the worker stack.
             match Box::pin(agent::observer_continuation::scope(
                 observation,
+                dispatch,
                 agent::run_agentic_json(
                     start,
                     &cfg,

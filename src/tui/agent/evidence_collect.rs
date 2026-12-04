@@ -319,6 +319,45 @@ pub(crate) fn mutation_target_path(tc: &ToolCallData) -> Option<String> {
         .filter(|path| path != "-")
 }
 
+/// Normalize one authored inline pair of declared paths before the usual
+/// evidence gate. Space-containing paths remain literal when declared.
+pub(super) fn normalize_evidence_target_pair(
+    evidence: &mut EvidenceBlock,
+    tc: &ToolCallData,
+    task: &str,
+    root: Option<&str>,
+) -> bool {
+    let [entry] = evidence.target_files.as_slice() else {
+        return false;
+    };
+    let Some((left, right)) = entry.split_once(" and ") else {
+        return false;
+    };
+    let relative = |path| crate::task_scope::relative_path(path, root);
+    let mutation_target = mutation_target_path(tc);
+    let (Some(left), Some(right), Some(target)) = (
+        relative(left),
+        relative(right),
+        mutation_target.as_deref().and_then(relative),
+    ) else {
+        return false;
+    };
+    if right.contains(" and ") || left == right || (target != left && target != right) {
+        return false;
+    }
+    let Ok(Some(contract)) = super::requirement_proof::parse(task) else {
+        return false;
+    };
+    if relative(entry).is_some_and(|literal| contract.names_artifact(&literal))
+        || !contract.names_artifact(&left)
+        || !contract.names_artifact(&right)
+    {
+        return false;
+    }
+    evidence.target_files = vec![left, right];
+    true
+}
+
 pub(crate) fn validate_evidence_block(
     evidence_block: &EvidenceBlock,
     tc: &ToolCallData,
@@ -369,6 +408,87 @@ pub(crate) fn validate_evidence_block(
     Ok(())
 }
 
+#[cfg(test)]
+mod target_pair_tests {
+    use super::*;
+
+    #[test]
+    fn formats_only_two_declared_literal_paths_and_still_requires_observation() {
+        let task = concat!(
+            "Repair the selector.\n<task_requirements>\n",
+            r#"{"version":1,"requirements":[{"id":"selection","description":"Repair and document selection","artifacts":[{"path":"scripts/select.py","kind":"source"},{"path":"docs/pilot.md","kind":"documentation"},{"path":"notes/a and b.md","kind":"documentation"}],"checks":[{"command":"test selector"}]}]}"#,
+            "\n</task_requirements>"
+        );
+        let tc = ToolCallData {
+            thought_signature: None,
+            id: "patch".into(),
+            name: "patch_file".into(),
+            arguments:
+                serde_json::json!({"path":"scripts/select.py","search":"old","replace":"new"})
+                    .to_string(),
+        };
+        let block = |paths: &str| {
+            parse_evidence_block(&format!(
+            "<evidence>\ntarget_files: {paths}\nevidence: Read the selection branch\nopen_questions: none\nnext_probe: patch selection\n</evidence>"
+        )).unwrap()
+        };
+        let mut evidence = block("scripts/select.py and docs/pilot.md");
+        let ambiguous = task.replace(
+            r#"{"path":"notes/a and b.md","kind":"documentation"}"#,
+            r#"{"path":"scripts/select.py and docs/pilot.md","kind":"documentation"}"#,
+        );
+        assert!(!normalize_evidence_target_pair(
+            &mut evidence,
+            &tc,
+            &ambiguous,
+            None
+        ));
+        assert!(normalize_evidence_target_pair(
+            &mut evidence,
+            &tc,
+            task,
+            None
+        ));
+        assert_eq!(
+            evidence.target_files,
+            ["scripts/select.py", "docs/pilot.md"]
+        );
+        assert!(validate_evidence_block(&evidence, &tc, &ObservationEvidence::default()).is_err());
+        let observations = ObservationEvidence {
+            reads: vec![ObservationReadEvidence {
+                command: "read_file(path=scripts/select.py)".into(),
+                path: "scripts/select.py".into(),
+            }],
+            ..Default::default()
+        };
+        assert!(validate_evidence_block(&evidence, &tc, &observations).is_ok());
+        for literal in [
+            "scripts/select.py and docs/other.md",
+            "notes/a and b.md",
+            "scripts/select.py and ../docs/pilot.md",
+            "the scripts/select.py and docs/pilot.md",
+        ] {
+            let mut evidence = block(literal);
+            let original = evidence.target_files.clone();
+            assert!(!normalize_evidence_target_pair(
+                &mut evidence,
+                &tc,
+                task,
+                None
+            ));
+            assert_eq!(evidence.target_files, original);
+        }
+    }
+}
+
+pub(crate) const MUTATION_EVIDENCE_FORMAT: &str = "<evidence>\n\
+target_files: 1) <exact target path>\n\
+target_symbols: 1) <symbol or area>\n\
+evidence: <what previous read/search proved>\n\
+open_questions: <what is still uncertain or `none`>\n\
+next_probe: <exact next action or edit target>\n\
+</evidence>";
+
 pub(crate) fn build_evidence_gate_prompt(
     tc: &ToolCallData,
     observations: &ObservationEvidence,
@@ -381,13 +501,7 @@ You are about to mutate an existing file via {}.\n\
 Target path: {target_path}\n\
 \n\
 Before this mutation, emit exactly:\n\
-<evidence>\n\
-target_files: 1) <exact target path>\n\
-target_symbols: 1) <symbol or area>\n\
-evidence: <what previous read/search proved>\n\
-open_questions: <what is still uncertain or `none`>\n\
-next_probe: <exact next action or edit target>\n\
-</evidence>\n\
+{MUTATION_EVIDENCE_FORMAT}\n\
 \n\
 Rules:\n\
 - `target_files` must include the actual file you are about to change.\n\
