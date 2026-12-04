@@ -68,7 +68,6 @@ impl<'a> Carry<'a> {
             || remaining > floor.minimum_coder_requests
             || work.coder_turn(remaining) != CoderTurn::Work
             || work.approval_barrier
-            || !work.pending_recovery.is_empty()
             || work.required_diagnostic_read.is_some()
             || work.required_recheck.is_some()
             || work.report_repair.is_some()
@@ -117,5 +116,5 @@ pub(super) fn coder_hint(
         return Some(window.coder_hint(root));
     }
     let carry = Carry::project(work, remaining)?;
-    Some(format!("\n[Native verification handoff]\n{} One tool per request and one report slot. Under this edit-first schedule, carry the named deferred checks into the next iteration as unverified; an extra read also displaces the indicated check. Refresh after each result.",json!(carry)))
+    Some(format!("\n[Native verification handoff]\n{} One tool per request and one report slot. Follow the current recovery instructions. If the pending edits take one turn each, carry the named deferred checks into the next iteration as unverified. Refresh after each result.",json!(carry)))
 }

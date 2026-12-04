@@ -349,6 +349,12 @@ fn pending_sweep_reaches_both_roles_before_the_report_reservation() {
     assert!(tight.packet["work_budget"]["verification_carry"]
         ["additional_check_deferred_by_probe"]
         .is_string());
+    // A diagnosed failure can coexist with an edit and its future checks.
+    let mut repair = crate::tui::agent::task_obligations::project(&task(), None);
+    repair.pending_recovery.push("Repair the cause".into());
+    assert!(super::super::verification_handoff::Carry::project(&repair, 3).is_some());
+    repair.required_recheck = Some("cargo test".into());
+    assert!(super::super::verification_handoff::Carry::project(&repair, 3).is_none());
     for outcome in [
         "FAILED (exit_code: 1)\ncwd: /work\nassertion failed",
         "REJECTED BY USER",
