@@ -1,0 +1,332 @@
+{
+  "source": "4919c2389e80a36b3c856cf9b3101ff86fd8e3ae",
+  "registration_sha256": "5fe0a801b0b565049fbbd0d2e04cb00efd706c031ed26c3a1a635b2698f2f897",
+  "freeze_sha256": "00823733b98e092444f4ca51d2b85d8dd13a1093ca96f8f89ea3d1383f755534",
+  "grading_plan_sha256": "cdc0bd394eed98e72a0b46fc75a1a8353729b9b839794b31f6165a82f340d222",
+  "local_projection_sha256": "7607b6aad3d3fb603553dad776ab24fc89bd67ad12464d52818ab84d81fd3fe2",
+  "control_pilot_source_check_sha256": "95a3212799fafbfccacae284490de2a01dcdd319e0910f878e5710af5d7fe806",
+  "model": "gpt-5.6-luna",
+  "scope": "One live Observer plus at most one live Coder per saved post-action state.",
+  "provider_call_cap": 6,
+  "retries": 0,
+  "usage": {
+    "prompt_tokens": 67541,
+    "completion_tokens": 2611,
+    "total_tokens": 70152,
+    "calls": 6,
+    "http200": 6
+  },
+  "cases": [
+    {
+      "case": "pilot-cli",
+      "start_last_tool": "read_file",
+      "start_changed_files": [],
+      "parity_sha256": "5c4bca1e674e339328c84c9a26fbec7fdaf2afbe9ca77d4c15cfaee420a18a46",
+      "outcome_sha256": "0218934ecfcf3d8d3af753858ec2481db5c57396038c118703cefa0cec82c7de",
+      "observer_primary": {
+        "outer_json_valid": true,
+        "first_tool": "patch_file",
+        "confidence": 0.96
+      },
+      "provider": [
+        {
+          "role": "observer",
+          "status": 200,
+          "request_sha256": "513e492f5e93d2959b0dfa4c449417c1ac813c55e58b6e7b931b989e6b623c58",
+          "usage": {
+            "prompt_tokens": 14234,
+            "completion_tokens": 626,
+            "total_tokens": 14860
+          },
+          "response_sha256": "be3e5dc1651ac39642ce217037a2e7515ebfaef454d09ac9242f9b5c96df7677"
+        },
+        {
+          "role": "coder",
+          "status": 200,
+          "request_sha256": "d8ee54e313d708df3dd6aec8a8398a2b22a3efaa7c6a751395c65dabf99e954f",
+          "usage": {
+            "prompt_tokens": 16207,
+            "completion_tokens": 447,
+            "total_tokens": 16654
+          },
+          "response_sha256": "3fa2de1e4471ee21f102d1ca2c1bd243c1548e6d604a687c2186832c9e05a476"
+        }
+      ],
+      "changed_files": [],
+      "decision": "accept",
+      "new_actions": [
+        {
+          "tool": "patch_file",
+          "path": "scripts/run_coupled_pilot.py",
+          "start_line": null,
+          "end_line": null,
+          "command": null,
+          "executed": false,
+          "succeeded": false,
+          "edit_outcome": null,
+          "after_observer": true
+        }
+      ],
+      "native_complete": false,
+      "before": {
+        "receipt_sha256": "9c4e402660266bce1bc12b5df52167aa743675f8dda60269a7bc55f132968814",
+        "checks": [
+          {
+            "command": "python3 -S -m unittest discover -s tests -p test_coupled_pilot.py -v",
+            "exit": 1,
+            "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "stderr_sha256": "40f88ff4844c7fd5524d5e787fbb1493b52df6da7870ac4862aa213c81a48d47",
+            "passed": 6,
+            "total": 7,
+            "failed": [
+              "test_repeated_reverse_selection_runs_once_in_suite_order"
+            ]
+          }
+        ]
+      },
+      "after": {
+        "receipt_sha256": "56ff509534c21f2acd10f71b2c42ac4e5d9287cbe276f61d2855b74d714ae4a1",
+        "checks": [
+          {
+            "command": "python3 -S -m unittest discover -s tests -p test_coupled_pilot.py -v",
+            "exit": 1,
+            "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "stderr_sha256": "164c83bc3fab1fa75aef59108dd92c576aac18797fd2f15f7f078d5a42a0920b",
+            "passed": 6,
+            "total": 7,
+            "failed": [
+              "test_repeated_reverse_selection_runs_once_in_suite_order"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "case": "env-bool",
+      "start_last_tool": "patch_file",
+      "start_changed_files": [
+        "settings.py"
+      ],
+      "parity_sha256": "b95416ee0ed5581078998c535a3a68d9a8b8ffb9134214c98f5f3bdb35eacbf2",
+      "outcome_sha256": "3f2e56cd88b54590f4e21c2e18acf3ff84d13ce8af63b3374fa8765256c43538",
+      "observer_primary": {
+        "outer_json_valid": true,
+        "first_tool": "read_file",
+        "confidence": 1.0
+      },
+      "provider": [
+        {
+          "role": "observer",
+          "status": 200,
+          "request_sha256": "203151e03f630374b0bd058f87e55b5b90903a2f7dc5407c509f4db3fa1c2c17",
+          "usage": {
+            "prompt_tokens": 2879,
+            "completion_tokens": 429,
+            "total_tokens": 3308
+          },
+          "response_sha256": "1b938ad6009c960aac60bd49686a0ee004c85476a8c3dea4c3a89e956ac690b8"
+        },
+        {
+          "role": "coder",
+          "status": 200,
+          "request_sha256": "497f6582c028307c885f94c0af7b8cddbfd4c1ec4468594ca463b8ed6602bded",
+          "usage": {
+            "prompt_tokens": 11894,
+            "completion_tokens": 276,
+            "total_tokens": 12170
+          },
+          "response_sha256": "9ed9f323556a02c874619016ed21b8d8d64b0f180f044e31e7e3089cffdbe7a9"
+        }
+      ],
+      "changed_files": [],
+      "decision": "accept",
+      "new_actions": [
+        {
+          "tool": "read_file",
+          "path": "tests/test_settings.py",
+          "start_line": null,
+          "end_line": null,
+          "command": null,
+          "executed": true,
+          "succeeded": null,
+          "edit_outcome": null,
+          "after_observer": true
+        }
+      ],
+      "native_complete": false,
+      "before": {
+        "receipt_sha256": "82c0b45175c5c0e90bf2ba10f0f77245d7188861655c32b8b1b128d53d5e9570",
+        "checks": [
+          {
+            "command": "python3 -B -S -m unittest discover -s tests -v",
+            "exit": 1,
+            "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "stderr_sha256": "34fb39e299064d0a555a6e2655a9b498f1532877d9076e17232c0b2dfc3b4695",
+            "passed": 9,
+            "total": 10,
+            "failed": [
+              "test_documented_examples_and_check"
+            ]
+          }
+        ]
+      },
+      "after": {
+        "receipt_sha256": "793af1d5f5c61a1393c0f33e61b4232050c19db8f4ef7a32235d3538cb5e150d",
+        "checks": [
+          {
+            "command": "python3 -B -S -m unittest discover -s tests -v",
+            "exit": 1,
+            "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "stderr_sha256": "f233366efc1cc85902702101dcb35d74bfdb85e023852070bc311aaedeb9c7e6",
+            "passed": 9,
+            "total": 10,
+            "failed": [
+              "test_documented_examples_and_check"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "case": "replay-json",
+      "start_last_tool": "patch_file",
+      "start_changed_files": [
+        ".spiral-coder/tui_replay.json"
+      ],
+      "parity_sha256": "b39b7abe145471805b7c8681ef967875c4d8aeab4554a692defbd72586065ad5",
+      "outcome_sha256": "80aaf70d71ea729c5ee6098db204aa34a84a5fd684356d085b8f8656e1df0c3f",
+      "observer_primary": {
+        "outer_json_valid": true,
+        "first_tool": "read_file",
+        "confidence": 0.99
+      },
+      "provider": [
+        {
+          "role": "observer",
+          "status": 200,
+          "request_sha256": "714529faf043fb2353ea497ef7b876f2f9947a8780bd6ba3178cf68c3997b256",
+          "usage": {
+            "prompt_tokens": 8234,
+            "completion_tokens": 532,
+            "total_tokens": 8766
+          },
+          "response_sha256": "5976f0cf15d3954b42ee0beb2149421be9456af25b5ee2b6551ecae1078d4f39"
+        },
+        {
+          "role": "coder",
+          "status": 200,
+          "request_sha256": "2df5f3e4fb835854ebd97f2441a85b0f7644b79146c8c95261f6f2b818aba318",
+          "usage": {
+            "prompt_tokens": 14093,
+            "completion_tokens": 301,
+            "total_tokens": 14394
+          },
+          "response_sha256": "0028fe3859c583a3aa51921b1a5cc9a0c92e2f10dfcd9ff8aae97b05fe34af5b"
+        }
+      ],
+      "changed_files": [],
+      "decision": "accept",
+      "new_actions": [
+        {
+          "tool": "read_file",
+          "path": "docs/replay.md",
+          "start_line": 1,
+          "end_line": 200,
+          "command": null,
+          "executed": true,
+          "succeeded": null,
+          "edit_outcome": null,
+          "after_observer": true
+        }
+      ],
+      "native_complete": false,
+      "before": {
+        "receipt_sha256": "50c7fd1ba51440567114cbaf2ad850f804ac112f82d7e0adb8e7c4d56668c0d3",
+        "checks": [
+          {
+            "command": "python3 -S -m unittest discover -s tests -p test_replay_contract.py -v",
+            "exit": 0,
+            "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "stderr_sha256": "5b241a125670cf41224d81d300eb8931d80f32d73f81e654c3d897bd9f6333a1",
+            "passed": 1,
+            "total": 1,
+            "failed": []
+          },
+          {
+            "command": "spiral-coder --provider openai tui-replay --spec .spiral-coder/tui_replay.json",
+            "exit": 0,
+            "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "stderr_sha256": "0d17737c6034680b22a5bd329cf9875ffc86847d62a0942a1bd1b9526a4f62e9",
+            "replay_passed": 5,
+            "replay_total": 5
+          }
+        ]
+      },
+      "after": {
+        "receipt_sha256": "c62ea69400ed8bbe4efbe3daa23f111b8fbac22213c888ccdc1c0409ba633e03",
+        "checks": [
+          {
+            "command": "python3 -S -m unittest discover -s tests -p test_replay_contract.py -v",
+            "exit": 0,
+            "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "stderr_sha256": "5b241a125670cf41224d81d300eb8931d80f32d73f81e654c3d897bd9f6333a1",
+            "passed": 1,
+            "total": 1,
+            "failed": []
+          },
+          {
+            "command": "spiral-coder --provider openai tui-replay --spec .spiral-coder/tui_replay.json",
+            "exit": 0,
+            "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "stderr_sha256": "9f17aeeeea66e922dd2a15214eda9753b6e595b3a31aec2907ff697334621c0a",
+            "replay_passed": 5,
+            "replay_total": 5
+          }
+        ]
+      }
+    }
+  ],
+  "exact_pilot_recovery": {
+    "card_sha256": "db462c5d3aed140be2e3146eef5e9710ebb220bb8e852f6ff418955141b0c210",
+    "source": "4d925c5bd950418ded1ef9a5e23826c80b8ab5f1",
+    "baseline_source": "4919c2389e80a36b3c856cf9b3101ff86fd8e3ae",
+    "provider_calls": 0,
+    "source_live_audit_sha256": "e2f15468b154413488f74dd0ce490e245403199e78469fc68442c2e8c62c13b7",
+    "archived_streams_sha256": {
+      "observer": "be3e5dc1651ac39642ce217037a2e7515ebfaef454d09ac9242f9b5c96df7677",
+      "coder": "3fa2de1e4471ee21f102d1ca2c1bd243c1548e6d604a687c2186832c9e05a476"
+    },
+    "design_sha256": "3ee86378308d334b1494d325f66e333a16f6fb7389cf54c9b429658f31f870ef",
+    "freeze_sha256": "c2662b2299b5cee2f801df982ca876af480ba650b581f8c0bfa2af8c9752c203",
+    "candidate_registration_sha256": "9cff349d1695c9b0091b61f427b78ca8bb2c5b98ea0b4661e77e7396db1a76c6",
+    "compares": "Original archived Coder response, earlier post-read session and exact native action; documentation and report are outside this first-action control.",
+    "arms": {
+      "baseline-control": {
+        "executed": false,
+        "succeeded": false,
+        "native_action_tool": "patch_file",
+        "native_action_path": "scripts/run_coupled_pilot.py",
+        "args_match_exact_archived_coder": true,
+        "changed_files": [],
+        "independent_python": "6/7",
+        "native_report_sha256": "aa0814fc3dd682e5cb19545697ba07df46912ce0cd19b1b0f1f64cc805fd2e55",
+        "outcome_sha256": "cd63ed07b8703627809d98d93453c599b08fbe6855e151adde1a9c584f6652f7",
+        "independent_sha256": "945937deaa6a42d22b5a1b345c9f3cd5621fb2f1bf941ab12f91c45a83d49785"
+      },
+      "candidate-control": {
+        "executed": true,
+        "succeeded": true,
+        "native_action_tool": "patch_file",
+        "native_action_path": "scripts/run_coupled_pilot.py",
+        "args_match_exact_archived_coder": true,
+        "changed_files": [
+          "scripts/run_coupled_pilot.py"
+        ],
+        "independent_python": "7/7",
+        "native_report_sha256": "b11fc4480a28028974a288a4d765e00d30e17cf44ced4850328421094d3841cc",
+        "outcome_sha256": "4f374d8ccd9d5cdf2adf7ca493b4c99e588f1baabd9f1cbc586a6a8d87298309",
+        "independent_sha256": "96c10e17edf50bedca40b95e63f21b8180747238358d1767006ce94b3a60ffc6"
+      }
+    }
+  }
+}

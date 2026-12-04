@@ -161,3 +161,5 @@ The [three-checkpoint handoff study](evals/2026-12-04-observer-handoff/README.md
 The [pre-acceptance comparison](evals/2026-12-04-observer-preaccept/README.md) measures which lines a reread added, which proposed edits actually ran, and which deferred checks reached the Coder.
 
 The [next checkpoint comparison](evals/2026-12-04-observer-final-stretch/README.md) records a narrower live read and replays the exact archived proposal through the replay append framing recovery.
+
+The [post-action continuation study](evals/2026-12-04-observer-native-continuation/README.md) starts from the saved follow-up reads and writes. It measures the guide closeout route and replays the Coder's exact blocked CLI patch through evidence path normalization.
