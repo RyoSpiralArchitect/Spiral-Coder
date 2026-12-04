@@ -6,7 +6,7 @@ use crate::file_tools::{
 use crate::tui::{
     agent::{
         current_evidence::Freshness,
-        evidence_packet::{self, ExecutionPacket},
+        evidence_packet::{self, ActionEvidence, ExecutionPacket},
         task_obligations::TaskObligations,
     },
     suggestion,
@@ -15,14 +15,15 @@ use serde_json::{json, Value};
 use std::collections::HashMap;
 
 struct Reads<'a> {
-    windows: Vec<ObservedSource<'a>>,
+    windows: Vec<(&'a ActionEvidence, ObservedSource<'a>)>,
     total: usize,
+    file_bytes: usize,
 }
 
 impl<'a> Reads<'a> {
     fn for_path(
         messages: &'a [Value],
-        evidence: &ExecutionPacket,
+        evidence: &'a ExecutionPacket,
         path: &str,
         root: Option<&str>,
     ) -> Option<Self> {
@@ -47,14 +48,22 @@ impl<'a> Reads<'a> {
                         == Some(&path)
             })
             .filter_map(|a| {
-                read_range::observed_source(&a.arguments, results.get(a.call_id.as_str())?)
+                let source =
+                    read_range::observed_source(&a.arguments, results.get(a.call_id.as_str())?)?;
+                Some((a, source))
             })
             .collect();
-        let total = windows.first()?.lines.file_lines;
+        let first = &windows.first()?.1;
+        let total = first.lines.file_lines;
+        let file_bytes = first.file_bytes;
         windows
             .iter()
-            .all(|w| w.lines.file_lines == total)
-            .then_some(Self { windows, total })
+            .all(|(_, w)| w.lines.file_lines == total && w.file_bytes == file_bytes)
+            .then_some(Self {
+                windows,
+                total,
+                file_bytes,
+            })
     }
 
     /// Inclusive gaps in a proposed read, clipped to the measured file length.
@@ -63,7 +72,7 @@ impl<'a> Reads<'a> {
         let mut covered: Vec<_> = self
             .windows
             .iter()
-            .filter_map(|w| w.lines.complete_lines)
+            .filter_map(|(_, w)| w.lines.complete_lines)
             .collect();
         covered.sort_unstable();
         let mut next = start;
@@ -86,30 +95,86 @@ impl<'a> Reads<'a> {
         gaps
     }
 
+    /// Assemble an in-memory preview from consistent complete lines. The
+    /// actual edit still checks the file at execution time.
+    fn joined_source(&self) -> Option<String> {
+        // Bound indexing and allocation even if a receipt reports a huge file.
+        if self.windows.len() < 2
+            || self.file_bytes > 64 * 1024
+            || self.total > self.file_bytes
+            || self.total == 0
+        {
+            return None;
+        }
+        let mut lines = vec![None; self.total];
+        for (_, window) in &self.windows {
+            let Some([start, end]) = window.lines.complete_lines else {
+                continue;
+            };
+            let slots = lines.get_mut(start - 1..end)?;
+            for (slot, text) in slots.iter_mut().zip(window.body.split_inclusive('\n')) {
+                if slot.is_some_and(|prior| prior != text) {
+                    return None;
+                }
+                *slot = Some(text);
+            }
+        }
+        let body = lines.into_iter().collect::<Option<String>>()?;
+        (body.len() == self.file_bytes).then_some(body)
+    }
+
+    fn follow_up(&self, earlier_id: &str, quoted_through: usize) -> Option<Value> {
+        let (earlier, source) = self.windows.iter().find(|(a, _)| a.call_id == earlier_id)?;
+        let [_, earlier_end] = source.lines.complete_lines?;
+        // Use the latest validated native read after the source quote. It
+        // must contribute a previously unseen line from the same artifact.
+        let (later, latest) = self.windows.iter().max_by_key(|(a, _)| a.result_step)?;
+        let [start, end] = latest.lines.complete_lines?;
+        if later.result_step <= earlier.result_step || end <= earlier_end {
+            return None;
+        }
+        let after_quote = quoted_through.checked_add(1)?;
+        let continuation = complete_quote(source, after_quote);
+        let latest_quote = complete_quote(latest, start.max(earlier_end + 1));
+        let gaps = self.gaps(1, self.total);
+        Some(json!({
+            "call_id":later.call_id,
+            "complete_lines_returned":[start,end],
+            "latest_quote":latest_quote,
+            "earlier_continuation":continuation,
+            "unobserved_line_ranges_left":gaps.iter().take(4).collect::<Vec<_>>(),
+            "more_gaps":gaps.len().saturating_sub(4)
+        }))
+    }
+
     fn patch_fit(&self, tool: &str, args: &Value, path: &str) -> &'static str {
-        if let Some(full) = self.windows.iter().find(|w| {
+        let full = self.windows.iter().map(|(_, w)| w).find(|w| {
             !w.lines.truncated
                 && (self.total == 0 || w.lines.complete_lines == Some([1, self.total]))
-        }) {
+        });
+        let joined = full.is_none().then(|| self.joined_source()).flatten();
+        if let Some(body) = full.map(|w| w.body).or(joined.as_deref()) {
             let changes = if tool == "patch_file" {
-                json_patch::prepare(path, full.body, args).ok()
+                json_patch::prepare(path, body, args).ok()
             } else {
                 args["diff"]
                     .as_str()
-                    .and_then(|d| edit_preview::diff(path, full.body, d).ok())
+                    .and_then(|d| edit_preview::diff(path, body, d).ok())
                     .and_then(|(after, status)| (!status.contains("\n⚠")).then_some(after))
             };
             return match changes {
-                Some(after) if after == full.body => "unchanged_on_full_read",
+                Some(after) if after == body => "unchanged_on_full_read",
                 Some(_)
                     if tool == "patch_file"
                         && args["search"]
                             .as_str()
-                            .is_some_and(|old| !full.body.contains(old)) =>
+                            .is_some_and(|old| !body.contains(old)) =>
                 {
                     "preview_matches_only_after_whitespace_normalization"
                 }
+                Some(_) if joined.is_some() => "preview_changes_joined_reads",
                 Some(_) => "preview_changes_full_read",
+                None if joined.is_some() => "joined_reads_do_not_confirm_complete_edit",
                 None => "full_read_does_not_confirm_complete_edit",
             };
         }
@@ -125,12 +190,34 @@ impl<'a> Reads<'a> {
         let Some(old) = old else {
             return "partial_read_cannot_validate_structured_edit";
         };
-        if self.windows.iter().any(|w| w.body.contains(&old)) {
+        if self.windows.iter().any(|(_, w)| w.body.contains(&old)) {
             "old_text_seen_in_partial_read_global_uniqueness_unknown"
         } else {
             "old_text_unconfirmed_in_retained_windows"
         }
     }
+}
+
+fn complete_quote(source: &ObservedSource<'_>, start: usize) -> Option<Value> {
+    let [first, last] = source.lines.complete_lines?;
+    if !(first..=last).contains(&start) {
+        return None;
+    }
+    let mut text = String::new();
+    let mut count = 0;
+    for line in source
+        .body
+        .split_inclusive('\n')
+        .skip(start - first)
+        .take((last - start + 1).min(20))
+    {
+        if text.len() + line.len() > 1300 {
+            break;
+        }
+        text.push_str(line);
+        count += 1;
+    }
+    (count > 0).then(|| json!({"lines":[start,start + count - 1],"text":text}))
 }
 
 fn assess(
@@ -211,6 +298,9 @@ pub(super) fn coder_hint(
     }
     let guidance = match tool {
         _ if invalid_replay => "The proposed replay case cannot run as supplied. Override with a case that fixes the reported detail. Use the target shape from a working case when fixing target selection.",
+        "read_file" if comparison["requested_lines_without_complete_receipt_count"] == 0
+            && comparison["required_diagnostic_read_pending"] != true =>
+            "The requested interval is already covered by retained native reads. Reuse those bytes for the next decision. Read again only for a concrete need for fresh evidence.",
         "read_file" => "Honor required observations first. For an optional read, name the finding that would change your edit and where the proposed interval could reveal it. Reuse current bytes if they already explain the failure. If the decision needs only new lines, request just that window.",
         _ => "Check the actual replacement against the old text. For a diff include every context line.",
     };
@@ -226,13 +316,20 @@ pub(crate) fn observer_packet(packet: &mut Value, messages: &[Value], evidence: 
     {
         let gaps = reads.gaps(1, reads.total);
         let data = json!({"path":path,"file_lines":reads.total,"lines_without_complete_coder_receipt":gaps.iter().take(4).collect::<Vec<_>>(),"more_gaps":gaps.len().saturating_sub(4)});
-        if let Some(failure) =
-            root.and_then(|root| evidence_packet::retained_check_failure(evidence, messages, root))
-        {
-            packet["execution_evidence"]["retained_source_window"]["current_check_failure"] =
-                failure;
+        let follow_up = window["call_id"]
+            .as_str()
+            .zip(window["quote"]["lines"][1].as_u64())
+            .and_then(|(id, through)| reads.follow_up(id, usize::try_from(through).ok()?));
+        let failure =
+            root.and_then(|root| evidence_packet::retained_check_failure(evidence, messages, root));
+        let window = &mut packet["execution_evidence"]["retained_source_window"];
+        if let Some(follow_up) = follow_up {
+            window["follow_up_read"] = follow_up;
         }
-        packet["execution_evidence"]["retained_source_window"]["coder_read_gaps"] = data;
+        if let Some(failure) = failure {
+            window["current_check_failure"] = failure;
+        }
+        window["coder_read_gaps"] = data;
     }
     // A failed or blocked native edit can provide an actual candidate before the next Observer reply.
     if let Some(action) = evidence
@@ -270,6 +367,42 @@ mod tests {
             format!(" [range: lines {first}-{last}; partial file]")
         };
         rows.push(json!({"role":"tool","tool_call_id":id,"content":format!("[{path}] (6 lines, 12 bytes){header}\n{body}")}));
+    }
+
+    #[test]
+    fn later_native_read_keeps_the_earlier_quote_and_enables_a_joined_preview() {
+        let mut messages = vec![json!({"role":"user","content":"Repair sample.txt."})];
+        read(&mut messages, "first", 1, 4, "a\nb\nc\nd\n");
+        read(&mut messages, "later", 4, 6, "d\ne\nf\n");
+        let evidence = evidence_packet::project(&messages, None);
+        let reads = Reads::for_path(&messages, &evidence, "sample.txt", None).unwrap();
+        assert_eq!(reads.joined_source().as_deref(), Some("a\nb\nc\nd\ne\nf\n"));
+        let comparison = reads.follow_up("first", 2).unwrap();
+        assert_eq!(comparison["unobserved_line_ranges_left"], json!([]));
+        assert_eq!(
+            comparison["earlier_continuation"],
+            json!({"lines":[3,4],"text":"c\nd\n"})
+        );
+        assert_eq!(
+            comparison["latest_quote"],
+            json!({"lines":[5,6],"text":"e\nf\n"})
+        );
+        let args = json!({"path":"sample.txt","search":"c\nd\ne\n","replace":"c\nD\nE\n"});
+        assert_eq!(
+            reads.patch_fit("patch_file", &args, "sample.txt"),
+            "preview_changes_joined_reads"
+        );
+
+        // Conflicting native bytes across an overlap cannot prove a whole file.
+        messages.last_mut().unwrap()["content"] =
+            json!("[sample.txt] (6 lines, 12 bytes) [range: lines 4-6; partial file]\nD\ne\nf\n");
+        let evidence = evidence_packet::project(&messages, None);
+        let reads = Reads::for_path(&messages, &evidence, "sample.txt", None).unwrap();
+        assert!(reads.joined_source().is_none());
+        assert_eq!(
+            reads.patch_fit("patch_file", &args, "sample.txt"),
+            "old_text_unconfirmed_in_retained_windows"
+        );
     }
 
     #[test]

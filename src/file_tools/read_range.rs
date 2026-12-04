@@ -325,6 +325,7 @@ pub(crate) fn observed_read(
 pub(crate) struct ObservedSource<'a> {
     pub lines: ObservedLines,
     pub body: &'a str,
+    pub file_bytes: usize,
     body_offset: usize,
 }
 
@@ -359,6 +360,7 @@ pub(crate) fn observed_source<'a>(args: &Value, output: &'a str) -> Option<Obser
             truncated,
         },
         body: source,
+        file_bytes: bytes,
         body_offset,
     };
     if suffix.is_empty() {

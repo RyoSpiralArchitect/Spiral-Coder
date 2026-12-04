@@ -140,6 +140,10 @@ When edits are pending, both roles see the exact checks that would be deferred u
 
 With a retained source window, the Observer can compare a current failed exact check's digest with the quoted source before requesting another read. The Coder also sees how much of the proposed interval was already read and how many artifact edits a read would defer after reserving the report. A structured append to `tui_replay.json` can be checked against the replay runner's case and target-selection rules before acceptance, even from a partial file read. The preflight covers the proposed case input. The exact replay command still supplies the verification receipt.
 
+When a later native read extends the earlier source window, the Observer sees both excerpts and the remaining coverage gaps. Complete lines from compatible receipts can supply an in-memory edit preview when their ranges cover the file, overlapping lines agree, and their joined byte count matches the native headers. The edit tool checks the actual file at execution time.
+
+After a current native source or fixture write, a remaining declared documentation artifact can get its own closeout view. It names the guide, its current read evidence, any mandatory diagnosis or recheck, and the exact commands to run after the guide edit. The view counts those prerequisites and the report when estimating what must carry forward.
+
 If the primary Observer proposal appends a replay case and its nested JSON ends with one extra closing brace, framing recovery can remove that byte once. The preceding bytes must be one object with unique keys, and the case must satisfy the native input and target-selection rules. The runtime records the recovery. The original response remains available, and the Coder still decides whether to accept the corrected arguments.
 
 ## Acting on an accepted suggestion

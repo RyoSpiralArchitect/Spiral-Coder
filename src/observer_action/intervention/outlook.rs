@@ -3,6 +3,8 @@ use crate::file_tools::read_range;
 use crate::tui::agent::evidence_packet::{result_reaches_excerpt_limit, ExecutionPacket};
 use serde_json::{json, Value};
 
+mod closure;
+
 fn sample(rows: &[Value], project: impl Fn(&Value) -> Option<Value>) -> Value {
     let items: Vec<_> = rows.iter().filter_map(project).take(3).collect();
     json!({"items": items, "omitted": rows.len() - items.len()})
@@ -127,6 +129,9 @@ fn project(packet: &Value, focused: bool) -> Value {
     if let Some(carry) = packet["work_budget"].get("verification_carry") {
         outlook["verification_carry"] = carry.clone();
     }
+    if let Some(closeout) = closure::project(packet) {
+        outlook["documentation_closeout"] = json!(closeout);
+    }
     if let Some(candidate) = packet["execution_evidence"].get("last_edit_comparison") {
         outlook["last_attempted_edit"] = candidate.clone();
     }
@@ -203,7 +208,20 @@ fn render(packet: &Value, focused: bool) -> String {
     } else {
         ""
     };
-    format!("[Task outlook]\n{outlook}\nGround the primary action in a current observation. When choosing an edit, cite the literal existing anchor or the structural precondition. When choosing a read, identify the missing fact and how either outcome changes the edit.{source}{replay}{budget}\n")
+    let follow_up = if outlook["retained_source_window"]["follow_up_read"]
+        ["unobserved_line_ranges_left"]
+        == json!([])
+    {
+        " Use the returned follow-up lines with the earlier continuation and the recorded check to decide whether another read of this file would change the repair."
+    } else {
+        ""
+    };
+    let closeout = if outlook["documentation_closeout"].is_object() {
+        " Use documentation_closeout to plan the remaining guide edit and exact checks. Follow its mandatory prerequisite first when listed. Once the current diagnosis permits the guide edit, use a current literal anchor when available. If a read is needed, limit it to the missing anchor or required diagnosis and name the work it displaces. A write receipt records a changed artifact. Run the listed checks after the final edit before reporting verified outcomes."
+    } else {
+        ""
+    };
+    format!("[Task outlook]\n{outlook}\nGround the primary action in a current observation. When choosing an edit, cite the literal existing anchor or the structural precondition. When choosing a read, identify the missing fact and how either outcome changes the edit.{source}{follow_up}{replay}{closeout}{budget}\n")
 }
 
 pub(crate) fn task_outlook(packet: &Value) -> String {
@@ -228,6 +246,97 @@ mod tests {
             "work_budget":{"next_coder_requests":3}});
         attach_read_window(&mut packet, &evidence);
         packet
+    }
+
+    #[test]
+    fn documentation_closeout_uses_current_native_write_and_charges_prerequisite() {
+        let task = json!({"version":1,"requirements":[{
+            "id":"ship","description":"Correct the settings and document the new behavior.",
+            "artifacts":[{"kind":"source","path":"settings.py"},{"kind":"documentation","path":"docs/settings.md"}],
+            "checks":[{"command":"python3 -B -S -m unittest discover -s tests -v"}]
+        }]});
+        let mut messages = vec![
+            json!({"role":"user","content":format!("Finish the parser.\n<task_requirements>\n{task}\n</task_requirements>")}),
+        ];
+        let exchange = |messages: &mut Vec<Value>,
+                        id: &str,
+                        tool: &str,
+                        args: Value,
+                        result: &str| {
+            messages.push(json!({"role":"assistant","tool_calls":[{"id":id,"function":{"name":tool,"arguments":args.to_string()}}]}));
+            messages.push(json!({"role":"tool","tool_call_id":id,"content":result}));
+        };
+        exchange(
+            &mut messages,
+            "old-guide",
+            "read_file",
+            json!({"path":"docs/settings.md"}),
+            "[docs/settings.md] (1 lines, 11 bytes)\n# Settings\n",
+        );
+        exchange(
+            &mut messages,
+            "rejected",
+            "patch_file",
+            json!({"path":"settings.py"}),
+            "OK: unchanged 'settings.py'",
+        );
+        assert!(project(&packet(&messages), false)
+            .get("documentation_closeout")
+            .is_none());
+
+        exchange(
+            &mut messages,
+            "parser-write",
+            "patch_file",
+            json!({"path":"settings.py"}),
+            "OK: patched 'settings.py' (+0 lines, 12 total)",
+        );
+        let mut input = packet(&messages);
+        input["task_obligations"]["required_diagnostic_read"] = json!({
+            "path":"tests/test_settings.py","failed_check":"python3 -B -S -m unittest discover -s tests -v"
+        });
+        assert_eq!(
+            project(&input, false)["documentation_closeout"],
+            json!({
+                "changed_artifact_path":"settings.py","change_call_id":"parser-write",
+                "document_path":"docs/settings.md","current_read":"no_confirmed_current_read",
+                "mandatory_prerequisite":{"read_file":{"path":"tests/test_settings.py"}},
+                "post_edit_checks":["python3 -B -S -m unittest discover -s tests -v"],
+                "more_post_edit_checks":0,"minimum_request_shortfall":1,
+                "shortfall_if_document_anchor_requires_read":2
+            })
+        );
+        assert!(task_outlook(&input).contains("Follow its mandatory prerequisite first"));
+        input["work_budget"]["next_coder_turn"] = json!("report_only");
+        assert!(project(&input, false)
+            .get("documentation_closeout")
+            .is_none());
+
+        exchange(
+            &mut messages,
+            "current-guide",
+            "read_file",
+            json!({"path":"docs/settings.md"}),
+            "[docs/settings.md] (1 lines, 11 bytes)\n# Settings\n",
+        );
+        let current = project(&packet(&messages), false);
+        let closeout = &current["documentation_closeout"];
+        assert_eq!(closeout["current_read"]["call_id"], "current-guide");
+        assert_eq!(closeout["minimum_request_shortfall"], 0);
+        assert!(closeout
+            .get("shortfall_if_document_anchor_requires_read")
+            .is_none());
+
+        exchange(
+            &mut messages,
+            "guide-write",
+            "patch_file",
+            json!({"path":"docs/settings.md"}),
+            "OK: patched 'docs/settings.md' (+1 lines, 2 total)",
+        );
+        assert!(project(&packet(&messages), false)
+            .get("documentation_closeout")
+            .is_none());
     }
 
     #[test]
