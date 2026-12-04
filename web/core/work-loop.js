@@ -16,7 +16,7 @@
     const phase = projection.packet?.work_budget?.next_coder_turn;
     // Persisted advice may have been accepted on an earlier turn. Preserve
     // the Observer's own advice and response contract across the continuation.
-    const base = (advice || "").replace(/(<\/observer_advisory>)\n\[Native verification handoff\]\n[^\n]*(?=\n\n<observer_response_contract |$)/, "$1");
+    const base = (advice || "").replace(/(<\/observer_advisory>(?:\n\[Before choosing the Observer action\]\n[^\n]*)?)\n\[Native verification handoff\]\n[^\n]*(?=\n\n<observer_response_contract |$)/, "$1");
     const instructions = firstResponse ? [base] : [];
     if (phase === "report_only") {
       instructions.push("Use the reserved Coder turn for the native done report. List all remaining criteria and checks if incomplete.");

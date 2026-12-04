@@ -312,6 +312,23 @@ pub(crate) fn observed_read(
     output: &str,
     excerpt_bytes: usize,
 ) -> Option<(ObservedLines, Option<ReadExcerpt>)> {
+    let source = observed_source(args, output)?;
+    let excerpt = ReadExcerpt::from_prefix(
+        source.lines.complete_lines,
+        source.body,
+        excerpt_bytes.saturating_sub(source.body_offset),
+    );
+    Some((source.lines, excerpt))
+}
+
+/// Verified source bytes only; excludes wrappers, truncation notes and JSON guidance.
+pub(crate) struct ObservedSource<'a> {
+    pub lines: ObservedLines,
+    pub body: &'a str,
+    body_offset: usize,
+}
+
+pub(crate) fn observed_source<'a>(args: &Value, output: &'a str) -> Option<ObservedSource<'a>> {
     let full_length = output.len();
     let request: ReadRequest = serde_json::from_value(args.clone()).ok()?;
     let (header, body) = output.split_once('\n')?;
@@ -324,7 +341,7 @@ pub(crate) fn observed_read(
         };
     let (header, body) = output.split_once('\n')?;
     // Both headers in a cache hit precede the original source bytes.
-    let visible_bytes = excerpt_bytes.saturating_sub(full_length - body.len());
+    let body_offset = full_length - body.len();
     let (total, bytes, suffix) = header_counts(&request.path, header)?;
     let (start, end) = if request.is_range() {
         let (start, end) = request.bounds().ok()?;
@@ -335,16 +352,14 @@ pub(crate) fn observed_read(
     } else {
         (1, total)
     };
-    let coverage = |complete_lines, truncated, source: &str| {
-        let excerpt = ReadExcerpt::from_prefix(complete_lines, source, visible_bytes);
-        (
-            ObservedLines {
-                complete_lines,
-                file_lines: total,
-                truncated,
-            },
-            excerpt,
-        )
+    let coverage = |complete_lines, truncated, source| ObservedSource {
+        lines: ObservedLines {
+            complete_lines,
+            file_lines: total,
+            truncated,
+        },
+        body: source,
+        body_offset,
     };
     if suffix.is_empty() {
         if start != 1 || end != total {

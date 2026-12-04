@@ -32,6 +32,21 @@ pub(crate) fn patch(path: &str, content: &str, search: &str, replace: &str) -> R
     Ok(content.replacen(search, replace, 1))
 }
 
+/// Literal old side of the first hunk for comparing a proposal with a partial read.
+pub(crate) fn first_old_block(diff: &str) -> Option<String> {
+    let first = parse_diff_hunks(diff).into_iter().next()?;
+    let old: Vec<_> = first
+        .lines
+        .iter()
+        .filter_map(|line| match line {
+            DiffLine::Context(text) | DiffLine::Remove(text) => Some(text.as_str()),
+            DiffLine::Add(_) => None,
+        })
+        .collect();
+    let block = old.join("\n");
+    (!block.is_empty()).then_some(block)
+}
+
 /// Lines changed by a single hunk, located by its unique applied contents.
 pub(crate) fn changed_lines_after_diff(source: &str, diff: &str) -> Option<(usize, usize)> {
     let hunks = parse_diff_hunks(

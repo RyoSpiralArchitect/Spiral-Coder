@@ -32,6 +32,9 @@ test('browser uses fresh native verification advice on each Coder request and pr
   assert.deepEqual(last.tools.map(t => t.function.name), ['done']);
   assert.equal(api.coderTurn(null, projection('work', 'run second-check'), tools).hint, '');
   assert.equal(api.coderTurn(advisory + expired, projection('work', null), tools).hint, advisory);
+  const fit = '\n[Before choosing the Observer action]\n{"patch_fit":"preview_changes_full_read"}';
+  assert.equal(api.coderTurn(advisory + fit + expired, projection('work', 'carry check-B'), tools).hint,
+    advisory + fit + '\n\ncarry check-B');
 });
 
 test('a reserved report turn only dispatches one native done', () => {

@@ -173,6 +173,13 @@ pub(super) fn build_tui_meta_failure_packet_for_selector(
     }
     if let Some(evidence) = execution.as_ref() {
         crate::observer_action::intervention::attach_read_window(&mut packet, evidence);
+        if let Some(session) = app.coder_session.as_ref() {
+            crate::observer_action::preaccept::observer_packet(
+                &mut packet,
+                &session.messages,
+                evidence,
+            );
+        }
     }
     if let Some(session) = &app.coder_session {
         agent::context_compaction::role_memory::attach_observer(&mut packet, &session.messages);
@@ -351,6 +358,7 @@ fn build_next_action_body(
     if let Some(evidence) = view["execution_evidence"].as_object_mut() {
         evidence.remove("last_observed_read");
         evidence.remove("retained_source_window");
+        evidence.remove("last_edit_comparison");
     }
     if let Some(fields) = view.as_object_mut() {
         fields.remove("previous_assist_outcome");

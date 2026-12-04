@@ -8,6 +8,7 @@ pub(crate) mod diagnostic;
 pub(crate) mod identity_scope;
 pub(crate) mod intervention;
 mod output_effect;
+pub(crate) mod preaccept;
 mod read_rationale;
 mod search_read;
 mod source_edit;
@@ -240,11 +241,17 @@ pub(crate) fn resolve_advice(
         .filter(|_| issue.is_none() && remaining != Some(0))
         .and_then(events::build_observer_suggestion_soft_hint)
         .map(|mut hint| {
-            if let Some(window) = work
-                .get()
-                .and_then(|o| verification_handoff::Window::project(o, remaining?))
+            if let Some(comparison) = envelope
+                .as_ref()
+                .and_then(|env| preaccept::coder_hint(env, messages, test_command, tool_root))
             {
-                hint.push_str(&window.coder_hint(tool_root));
+                hint.push_str(&comparison);
+            }
+            if let Some(verification) = work
+                .get()
+                .and_then(|o| verification_handoff::coder_hint(o, remaining?, tool_root))
+            {
+                hint.push_str(&verification);
             }
             hint
         });
@@ -513,9 +520,7 @@ pub(crate) fn evaluate(mut request: Request) -> Response {
         .and_then(|b| strategy::project_budget(b, Some(&obligations), before_send));
     let coder_verification_hint = next_coder
         .filter(|_| coder_request)
-        .and_then(|remaining| verification_handoff::Window::project(&obligations, remaining))
-        // Browser exec takes only a command and routes pending checks to the native root.
-        .map(|window| window.coder_hint(None));
+        .and_then(|remaining| verification_handoff::coder_hint(&obligations, remaining, None));
     let mut schemas =
         suggestion::tool_schemas_for(request.packet["coder_base_url"].as_str().unwrap_or(""));
     obligations.bind_observer_tools(&mut schemas);
@@ -545,6 +550,7 @@ pub(crate) fn evaluate(mut request: Request) -> Response {
         request.packet["recent_tool_calls"] = json!(evidence.actions);
         request.packet["execution_evidence"] = json!(evidence);
         intervention::attach_read_window(&mut request.packet, &evidence);
+        preaccept::observer_packet(&mut request.packet, &request.messages, &evidence);
     } else {
         // Browser display state cannot supply native call/result or read-coverage receipts.
         request.packet["execution_evidence"] = Value::Null;

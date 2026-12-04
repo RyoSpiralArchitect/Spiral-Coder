@@ -331,6 +331,24 @@ fn pending_sweep_reaches_both_roles_before_the_report_reservation() {
     assert!(replay(&messages, 3, &low).hint.is_none());
     let missing_artifacts = replay(&task(), 3, &raw);
     assert!(missing_artifacts.packet["work_budget"]["verification_handoff"].is_null());
+    let carry = &missing_artifacts.packet["work_budget"]["verification_carry"];
+    assert_eq!(carry["required_artifact_edits"], 3);
+    assert_eq!(carry["check_slots_after_edits"], 0);
+    for command in ["cargo test --test ledger", "cargo test"] {
+        assert!(carry["deferred_after_edits"]
+            .as_array()
+            .unwrap()
+            .contains(&json!(command)));
+        assert!(missing_artifacts.hint.as_deref().unwrap().contains(command));
+    }
+    let tight = replay(&task(), 6, &raw);
+    assert_eq!(
+        tight.packet["work_budget"]["verification_carry"]["deferred_after_edits"],
+        json!([])
+    );
+    assert!(tight.packet["work_budget"]["verification_carry"]
+        ["additional_check_deferred_by_probe"]
+        .is_string());
     for outcome in [
         "FAILED (exit_code: 1)\ncwd: /work\nassertion failed",
         "REJECTED BY USER",

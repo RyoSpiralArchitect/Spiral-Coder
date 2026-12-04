@@ -124,6 +124,12 @@ fn project(packet: &Value, focused: bool) -> Value {
     if let Some(window) = packet["execution_evidence"].get("retained_source_window") {
         outlook["retained_source_window"] = window.clone();
     }
+    if let Some(carry) = packet["work_budget"].get("verification_carry") {
+        outlook["verification_carry"] = carry.clone();
+    }
+    if let Some(candidate) = packet["execution_evidence"].get("last_edit_comparison") {
+        outlook["last_attempted_edit"] = candidate.clone();
+    }
     if focused {
         if let Some(last) = packet["execution_evidence"]["actions"]
             .as_array()
@@ -177,15 +183,15 @@ fn project(packet: &Value, focused: bool) -> Value {
 fn render(packet: &Value, focused: bool) -> String {
     let outlook = project(packet, focused);
     let budget = match (outlook["coder_requests_left"].as_u64(), outlook["minimum_coder_requests"].as_u64()) {
-        (Some(slots), Some(floor)) => format!(" In the primary reason use {slots} remaining slots against a minimum of {floor}. State what fits now and which edit, check or report to carry if a probe costs a slot."),
+        (Some(slots), Some(floor)) => format!(" In the primary reason use {slots} remaining slots against a minimum of {floor}. Spend one slot per tool. Name the exact check that must carry to the next iteration if your chosen probe displaces it; leave it unverified."),
         _ => String::new(),
     };
     let source = if outlook["retained_source_window"].is_object() {
-        " Use the quoted continuation of the Coder's existing read before spending a request. Coverage alone cannot locate a defect in an unread tail."
+        " Compare two alternatives in why_this_first: what specific new fact could a bounded read reveal outside the recorded lines, and does your proposed edit match the old source bytes already shown? For a diff compare all original context lines. If the quote supports a repair, prefer that edit; a partial match leaves whole-file uniqueness unknown."
     } else {
         ""
     };
-    format!("[Task outlook]\n{outlook}\nGround the next action in a current observation. Name the uncertainty it resolves and the result that would change the following step.{source}{budget}\n")
+    format!("[Task outlook]\n{outlook}\nGround the primary action in a current observation. When choosing an edit, cite the literal existing anchor or the structural precondition. When choosing a read, identify the missing fact and how either outcome changes the edit.{source}{budget}\n")
 }
 
 pub(crate) fn task_outlook(packet: &Value) -> String {

@@ -134,6 +134,10 @@ The Observer connects each declared artifact with its current read and edit rece
 
 A long read can give the Coder more source than the Observer's action excerpt contains. The native receipt records differing complete-line ranges. When both the native read and its shorter excerpt end inside a single long line, each interval is null because neither result contains a complete line. For example, the Coder might have received lines 1–147 while the Observer can quote only lines 1–60 from that excerpt. The Observer can use the receipt to identify the specific missing fact and choose a narrower read. The line range alone cannot locate a faulty branch. The [checkpoint comparison](evals/2026-12-04-observer-task-outlook/README.md) shows the source bounds and remaining delivery budget for three tasks.
 
+Before accepting a read, the Coder can compare the proposed interval with the union of the complete lines returned by current native reads of that file. The Observer sees the gaps alongside the retained source window. An already issued edit can be compared with those bytes. A complete file read supports an in-memory preview, while a partial read can establish that the old text of a search or first diff hunk was seen. File-wide uniqueness and later hunks still need verification. The comparison leaves the actual file and action gates in charge of execution.
+
+When edits are pending, both roles see the exact checks that would be deferred under an edit-first schedule, allowing one tool per request and one authored report. A separate probe may displace one additional check. A deferred check remains unverified until its own execution receipt arrives.
+
 ## Acting on an accepted suggestion
 
 When the Coder explicitly accepts a delivered edit, read, search or verification on its first reply, the runtime selects that tool and its exact arguments once. The TUI, headless coupled runs and the browser send it through their ordinary plan, evidence, scope and approval checks. The Coder can override the suggestion or defer it when it needs more evidence. A final report still requires the Coder's own completion call.
