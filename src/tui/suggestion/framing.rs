@@ -1,4 +1,4 @@
-//! Recover bounded envelope defects while preserving authored text and tool arguments.
+//! Recover bounded framing defects while preserving authored values.
 use serde::Serialize;
 use serde_json::Value;
 
@@ -13,6 +13,7 @@ pub(crate) enum Recovery {
     RepeatedIdenticalPrimaryBlocker,
     SingleHandoffReference,
     SingleHandoffSuggestion,
+    ReplayAppendValueClosingBrace,
 }
 
 pub(super) fn object(raw: &str) -> Result<(Value, Option<Recovery>), String> {
@@ -23,7 +24,7 @@ pub(super) fn object(raw: &str) -> Result<(Value, Option<Recovery>), String> {
         Ok(parsed) => {
             let mut value = parsed.value;
             let recovery = if parsed.prefix.trim().is_empty() && parsed.suffix.trim().is_empty() {
-                repair_handoff_array(&mut value)
+                repair_handoff_array(&mut value).or_else(|| repair_replay_append_value(&mut value))
             } else {
                 None
             };
@@ -113,6 +114,36 @@ fn repair_handoff_array(value: &mut Value) -> Option<Recovery> {
     Some(Recovery::SingleHandoffReference)
 }
 
+/// Preserve the exact object bytes when the remainder is one stray delimiter.
+/// Require a runnable case target before recovering a structured replay append.
+fn repair_replay_append_value(envelope: &mut Value) -> Option<Recovery> {
+    let primary = envelope
+        .get_mut("suggestions")?
+        .as_array_mut()?
+        .first_mut()?;
+    if primary["suggested_tool"] != "patch_file" {
+        return None;
+    }
+    let args = primary.get_mut("suggested_args")?;
+    let path = args["path"].as_str()?;
+    if !crate::tui_replay::is_replay_spec(path) || args["json_pointer"] != "/cases/-" {
+        return None;
+    }
+    let corrected = args["json_value"].as_str()?.strip_suffix('}')?;
+    let parsed = crate::structured_output::object(corrected).ok()?;
+    if !parsed.prefix.trim().is_empty() || !parsed.suffix.trim().is_empty() {
+        return None;
+    }
+    let mut candidate = args.clone();
+    candidate["json_value"] = Value::String(corrected.to_owned());
+    let preflight = crate::tui_replay::case_append_preflight(path, &candidate)?;
+    if preflight["status"] != "target_resolved" {
+        return None;
+    }
+    *args = candidate;
+    Some(Recovery::ReplayAppendValueClosingBrace)
+}
+
 fn advisory_clarification(entry: &Value) -> bool {
     entry["kind"] == "clarify"
         && entry["reason"]
@@ -128,6 +159,48 @@ fn advisory_clarification(entry: &Value) -> bool {
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn repairs_only_one_closing_brace_after_a_valid_replay_append_value() {
+        let path = ".spiral-coder/tui_replay.json";
+        let case = json!({"id":"range","prompt":"Inspect the range.",
+            "coder_messages":[{"role":"assistant","content":"[GOVERNOR BLOCK] Check range."}],
+            "observer_response":{"summary":"Read the range."},
+            "checks":[{"kind":"suggestion_parsed"}]})
+        .to_string();
+        let envelope = |path: &str, body: &str| {
+            json!({"suggestions":[
+                {"kind":"edit","confidence":0.88,"suggested_tool":"patch_file",
+                 "suggested_args":{"path":path,"json_pointer":"/cases/-","json_value":body}}
+            ]})
+            .to_string()
+        };
+        let invalid = format!("{case}}}");
+        let raw = envelope(path, &invalid);
+        let (fixed, recovery) = object(&raw).unwrap();
+        assert_eq!(recovery, Some(Recovery::ReplayAppendValueClosingBrace));
+        assert_eq!(
+            fixed,
+            json!({"suggestions":[{
+                "kind":"edit","confidence":0.88,"suggested_tool":"patch_file",
+                "suggested_args":{"path":path,"json_pointer":"/cases/-","json_value":case}
+            }]})
+        );
+        assert!(super::super::validation_issue_for_raw(&raw).is_none());
+        for raw in [
+            envelope("other.json", &invalid),
+            envelope(path, &format!("{invalid}}}")),
+            envelope(path, &format!("intro {invalid}")),
+            envelope(path, r#"{"id":"range","id":"other"}}"#),
+            envelope(
+                path,
+                r#"{"id":"range","prompt":"Inspect the range.","observer_response":{},"checks":[]}}"#,
+            ),
+        ] {
+            assert_eq!(object(&raw).unwrap().1, None);
+            assert!(super::super::validation_issue_for_raw(&raw).is_some());
+        }
+    }
 
     #[test]
     fn only_the_opening_delimiters_change() {

@@ -140,6 +140,8 @@ When edits are pending, both roles see the exact checks that would be deferred u
 
 With a retained source window, the Observer can compare a current failed exact check's digest with the quoted source before requesting another read. The Coder also sees how much of the proposed interval was already read and how many artifact edits a read would defer after reserving the report. A structured append to `tui_replay.json` can be checked against the replay runner's case and target-selection rules before acceptance, even from a partial file read. The preflight covers the proposed case input. The exact replay command still supplies the verification receipt.
 
+If the primary Observer proposal appends a replay case and its nested JSON ends with one extra closing brace, framing recovery can remove that byte once. The preceding bytes must be one object with unique keys, and the case must satisfy the native input and target-selection rules. The runtime records the recovery. The original response remains available, and the Coder still decides whether to accept the corrected arguments.
+
 ## Acting on an accepted suggestion
 
 When the Coder explicitly accepts a delivered edit, read, search or verification on its first reply, the runtime selects that tool and its exact arguments once. The TUI, headless coupled runs and the browser send it through their ordinary plan, evidence, scope and approval checks. The Coder can override the suggestion or defer it when it needs more evidence. A final report still requires the Coder's own completion call.
