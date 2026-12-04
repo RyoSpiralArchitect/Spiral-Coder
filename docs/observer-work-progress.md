@@ -167,3 +167,5 @@ The [post-action continuation study](evals/2026-12-04-observer-native-continuati
 Final reporting keeps the measured TUI replay passed and total counts from the completed native command, including when its stderr is omitted from the tool display. Successful single-suite Python unittest runs can report the number passed after accounting for skips. Unsuccessful runs keep failure events separate from passed methods. A phased report citing a passed/total fraction checks both numbers against that command's recorded counts.
 
 The [replay closeout study](evals/2026-12-04-replay-json-closeout/README.md) records the Luna pair completing the saved guide repair, both exact checks and an audited native report in one live continuation.
+
+The [env-bool closeout study](evals/2026-12-04-env-bool-closeout/README.md) records recovery from an unobserved guide patch, an exact post-edit Python check and the native report's separate historical and final counts.
