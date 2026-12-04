@@ -725,7 +725,7 @@ mod tests {
                 lang: "en".into(),
                 reason: "verify the result".into(),
                 response: Some(
-                    json!({"suggestions":[{"kind":"verify", "confidence":0.9,
+                    json!({"response_contract":{"required":true}, "suggestions":[{"kind":"verify", "confidence":0.9,
                     "reason":"run the existing test suite", "suggested_tool":"exec",
                     "suggested_args":args}]})
                     .to_string(),

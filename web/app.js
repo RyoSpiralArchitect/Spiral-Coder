@@ -6482,10 +6482,13 @@
         return "";
       };
 
-      // UI-side loop breaker: if the model repeats the exact same failing command,
-      // block it and force a different strategy.
+      // UI-side loop breaker for repeated failures of a command in one directory.
       const cmdStats = new Map(); // key -> { attempts, fails, lastErr, lastTs }
-      const cmdKey = (cmd) => String(cmd || "").toLowerCase().replace(/\s+/g, " ").trim();
+      const cmdKey = (cmd, cwd, workspaceRoot) => {
+        const command = String(cmd || "").toLowerCase().replace(/\s+/g, " ").trim();
+        const directory = cwd === threadRoot ? workspaceRoot ?? cwd : cwd;
+        return `cwd-v1:${fnv1a64(JSON.stringify([directory, command])).toString(16).padStart(16, "0")}`;
+      };
 
       // Failure memory (persisted per thread): prevents "forget and repeat" across runs.
       // Soft-load rule: a past failure counts as 1 fail (so we don't hard-block immediately).
@@ -6500,7 +6503,8 @@
         for (const r of rows) {
           if (!r || typeof r !== "object") continue;
           const k = String(r.k || "").trim();
-          if (!k) continue;
+          // Older entries did not record a directory, so they cannot count toward this guard.
+          if (!/^cwd-v1:[0-9a-f]{16}$/.test(k)) continue;
           const lastTs = typeof r.lastTs === "number" ? r.lastTs : Number(r.lastTs) || 0;
           if (lastTs && nowMs - lastTs > MEM_TTL_MS) continue;
           const fails0 = typeof r.fails === "number" ? r.fails : Number(r.fails) || 0;
@@ -8297,7 +8301,8 @@ state: ${agentState}`);
               const cwdUsed = args.cwd ?? window.SpiralCoderWork.verificationCwd(
                 commandToRun, sharedObligations, budgetMeta().tool_root, currentCwd,
               );
-              const k = cmdKey(commandToRun);
+              const pinnedCwd = !!args.cwd || cwdUsed !== currentCwd;
+              const k = cmdKey(commandToRun, cwdUsed, workspaceRoot);
               const repeatBlock = blockedByRepeatFailure(k);
               const danger = dangerousCommandReason(commandToRun);
 
@@ -8366,7 +8371,7 @@ state: ${agentState}`);
                 const execRes = await taskPost("/api/exec", { command: execCmd, cwd: cwdUsed }, ac.signal);
                 const parsed = stripPwdMarker(execRes.stdout);
                 const breach = sandboxBreachReason(parsed.pwd, args.cwd);
-                if (!args.cwd && cwdUsed === currentCwd) maybeUpdateWorkdirFromPwd(parsed.pwd);
+                if (!pinnedCwd) maybeUpdateWorkdirFromPwd(parsed.pwd);
 	                const stdoutRaw = String(parsed.stdout || "");
 	                const stderrRaw = String(execRes.stderr || "");
 	                const stdout = truncToolTail(stdoutRaw, TRUNC_STDOUT);
@@ -8393,7 +8398,7 @@ state: ${agentState}`);
                 const prefixText = prefix ? (prefix + "\n\n") : "";
 
                 const cwdUsedLabel = String(execRes.cwd || cwdUsed || "(workspace root)");
-                const cwdAfter = cwdNow();
+                const cwdAfter = pinnedCwd && !breach ? (parsed.pwd || cwdUsedLabel) : cwdNow();
                 const cwdAfterLabel = cwdAfter ? String(cwdAfter) : "(workspace root)";
                 const cwdLine = cwdUsedLabel === cwdAfterLabel
                   ? `cwd: ${cwdUsedLabel}`
@@ -8402,8 +8407,8 @@ state: ${agentState}`);
                 if (failed) {
                   governor.consecutiveFailures++;
 
-                  const cmdSigNow = commandSig(commandToRun);
-                  if (cmdSigNow && cmdSigNow === governor.lastCmdSig) governor.sameCmdRepeats++;
+                  const cmdSigNow = cmdKey(commandSig(commandToRun), cwdUsed, workspaceRoot);
+                  if (cmdSigNow === governor.lastCmdSig) governor.sameCmdRepeats++;
                   else { governor.lastCmdSig = cmdSigNow; governor.sameCmdRepeats = 1; }
 
                   const sig0 = errorSignature(commandToRun, stdout, stderr, exitCode);
@@ -8846,7 +8851,8 @@ state: ${agentState}`);
             const command = stripShellTranscript(String(im.script || ""));
             if (!command) continue;
             const commandToRun = normalizeExecScript(im.langHint, command);
-            const k = cmdKey(commandToRun);
+            const cwdUsed = cwdNow();
+            const k = cmdKey(commandToRun, cwdUsed, workspaceRoot);
             const repeatBlock = blockedByRepeatFailure(k);
             const danger = dangerousCommandReason(commandToRun);
             const win = isWindowsHost();
@@ -8880,7 +8886,6 @@ state: ${agentState}`);
                 const canQueue = !!(status && status.features && status.features.pending_commands);
                 if (canQueue) {
                   try {
-                    const cwdUsed = cwdNow();
                     const q = await taskPost("/api/queue_command", { command: commandToRun, cwd: cwdUsed }, ac.signal);
                     const aid = String((q && q.approval_id) || "");
                     refreshPendingCommands();
@@ -8916,7 +8921,6 @@ state: ${agentState}`);
                 }
               }
 
-              const cwdUsed = cwdNow();
               const execCmd = wrapExecWithPwd(commandToRun);
               const execRes = await taskPost("/api/exec", { command: execCmd, cwd: cwdUsed }, ac.signal);
               const parsed = stripPwdMarker(execRes.stdout);
@@ -8957,8 +8961,8 @@ state: ${agentState}`);
               if (failed) {
                 governor.consecutiveFailures++;
 
-                const cmdSigNow = commandSig(commandToRun);
-                if (cmdSigNow && cmdSigNow === governor.lastCmdSig) governor.sameCmdRepeats++;
+                const cmdSigNow = cmdKey(commandSig(commandToRun), cwdUsed, workspaceRoot);
+                if (cmdSigNow === governor.lastCmdSig) governor.sameCmdRepeats++;
                 else { governor.lastCmdSig = cmdSigNow; governor.sameCmdRepeats = 1; }
 
                 const sig0 = errorSignature(commandToRun, stdout, stderr, exitCode);
