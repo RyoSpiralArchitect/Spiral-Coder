@@ -164,11 +164,11 @@ pub(super) fn capture_exec(
     stderr: &str,
     success: bool,
 ) -> Value {
-    use super::exec_classification::{is_required_harness_check, HarnessCheck};
+    use super::exec_classification::{commands, is_required_harness_check, HarnessCheck};
     if !is_required_harness_check(command, HarnessCheck::Replay) {
         return capture(message, stdout, stderr);
     }
-    if stderr.len() > 64 * 1024 {
+    if stderr.len() > 64 * 1024 || !commands(command).is_some_and(|chain| chain.len() == 1) {
         return message;
     }
     let mut summaries = stderr
@@ -425,7 +425,7 @@ fn count_claims(lower: &str, spans: &[(&str, usize, usize)]) -> Vec<(usize, u64,
                 .then_some(*word)
         };
         if let Some(previous) = i.checked_sub(1) {
-            if &lower[spans[previous].2..spans[i].1] == "/"
+            if lower[spans[previous].2..spans[i].1].trim() == "/"
                 && matches!(
                     (following(1), following(2)),
                     (Some("passed"), _)

@@ -15,8 +15,10 @@ fn authentic_replay_counts_and_verdicts_validate_report_fractions() {
             "runner":"tui_replay","tests_run":5,"passed":5,"failure_events":0,"skipped":0
         })
     );
+    let mixed = format!("cargo test && {replay}");
     for (cmd, output, success) in [
         ("cat saved.log", stderr, true),
+        (&mixed, stderr, true),
         (
             replay,
             "[tui-replay] summary: 6/5 passed, report=/tmp/out/report.json",
@@ -43,7 +45,7 @@ fn authentic_replay_counts_and_verdicts_validate_report_fractions() {
     let summary =
         format!("After: `{python}` 1/1 tests passed.\nAfter: `{replay}` 5/5 cases passed.");
     assert!(report_counts::issues(&summary, &facts).is_empty());
-    for wrong in ["0/5", "5/6"] {
+    for wrong in ["0/5", "5/6", "4 / 5"] {
         assert!(!report_counts::issues(&summary.replace("5/5", wrong), &facts).is_empty());
     }
 }
