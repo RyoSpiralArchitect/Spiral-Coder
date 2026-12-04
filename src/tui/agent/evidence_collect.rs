@@ -334,10 +334,11 @@ pub(super) fn normalize_evidence_target_pair(
         return false;
     };
     let relative = |path| crate::task_scope::relative_path(path, root);
+    let mutation_target = mutation_target_path(tc);
     let (Some(left), Some(right), Some(target)) = (
         relative(left),
         relative(right),
-        mutation_target_path(tc).as_deref().and_then(relative),
+        mutation_target.as_deref().and_then(relative),
     ) else {
         return false;
     };
