@@ -119,6 +119,20 @@ test('browser exec allows the same command at the root after two nested failures
   for (const receipt of receipts.slice(4)) assert.match(receipt, /blocked repeated failing command/);
 });
 
+test('browser exec keeps failures of distinct Unicode commands separate', async () => {
+  const first = { command: `${command} tests.test_ち`, cwd: root };
+  const second = { command: `${command} tests.test_a`, cwd: root };
+  const { work, calls, runs } = await runExec([first, first, second], {
+    run: () => ({ exit_code: 1, stderr: 'Fixture test failed.' }),
+  });
+  const receipts = calls.map(call => work.messages.find(m => m.tool_call_id === call.id)?.content);
+  assert.deepEqual(
+    runs.map(r => r.body.command.split('\n')[0]),
+    [first.command, first.command, second.command],
+    receipts.join('\n'),
+  );
+});
+
 test('browser exec restores directory-scoped failures without assigning old command-only failures a directory', async () => {
   const pinned = { command, cwd: root };
   const run = () => ({ exit_code: 1, stderr: 'Fixture test failed.' });

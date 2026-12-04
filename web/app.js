@@ -6487,7 +6487,9 @@
       const cmdKey = (cmd, cwd, workspaceRoot) => {
         const command = String(cmd || "").toLowerCase().replace(/\s+/g, " ").trim();
         const directory = cwd === threadRoot ? workspaceRoot ?? cwd : cwd;
-        return `cwd-v1:${fnv1a64(JSON.stringify([directory, command])).toString(16).padStart(16, "0")}`;
+        // The shared fingerprint consumes bytes. Encode the tuple as ASCII to preserve Unicode.
+        const scope = encodeURIComponent(JSON.stringify([directory, command]));
+        return `cwd-v1:${fnv1a64(scope).toString(16).padStart(16, "0")}`;
       };
 
       // Failure memory (persisted per thread): prevents "forget and repeat" across runs.
