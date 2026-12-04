@@ -153,3 +153,5 @@ The Coder can begin with a single `decision: accept` line or place its decision 
 The [three-checkpoint handoff study](evals/2026-12-04-observer-handoff/README.md) records the Coder's original choice, the selected call and what the tool actually executed. The [fresh Luna checkpoint comparison](evals/2026-12-04-observer-action-evidence/README.md) follows the selected operation through the ordinary gates and measures how the Observer used source ranges and the remaining requests.
 
 The [pre-acceptance comparison](evals/2026-12-04-observer-preaccept/README.md) measures which lines a reread added, which proposed edits actually ran, and which deferred checks reached the Coder.
+
+The [next checkpoint comparison](evals/2026-12-04-observer-final-stretch/README.md) records a narrower live read and replays the exact archived proposal through the replay append framing recovery.
