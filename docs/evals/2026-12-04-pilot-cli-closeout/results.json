@@ -1,0 +1,204 @@
+{
+  "candidate_source": "bce4772bef51d23465fe19a48952ea28bbfc6eca",
+  "seed": {
+    "case": "pilot-cli",
+    "last_native_tool": "patch_file",
+    "last_native_path": "scripts/run_coupled_pilot.py",
+    "session_sha256": "f65053246b7869832eaa530dad9b01ec1ab0bc25fff78a3a756c4ad3b3b037c6",
+    "report_sha256": "b11fc4480a28028974a288a4d765e00d30e17cf44ced4850328421094d3841cc",
+    "recovery_card_sha256": "db462c5d3aed140be2e3146eef5e9710ebb220bb8e852f6ff418955141b0c210",
+    "freeze_sha256": "4bd8baa8961d9999c43cf53ee05e59ac943747692aebeef2747288771e52d79e",
+    "prefix_parity_sha256": "e267661312b84b5efa56a16b0328f9131c1c997be3490600c04197ef3b65193d"
+  },
+  "budget": {
+    "native_allowance": 8,
+    "observer_reserved": 2,
+    "coder_capacity": 6,
+    "coder_used": 4,
+    "observer_used": 1,
+    "provider_calls": 5,
+    "external_retries": 0
+  },
+  "model": {
+    "coder": "gpt-5.6-luna",
+    "observer": "gpt-5.6-luna"
+  },
+  "provider_usage": {
+    "prompt_tokens": 68629,
+    "completion_tokens": 1715,
+    "total_tokens": 70344
+  },
+  "registration_sha256": "48a7af5c0fd291b2c2c64ace94e249f8df5caa52b54c4f5d4cf2c843ae374dc8",
+  "wire_sha256": "add1d674b0930da15b4613ff31b90e90b81b74f32fb379099ba517c996323727",
+  "responses": [
+    {
+      "role": "observer",
+      "request_sha256": "d2588e5973005dc06baa3e23650c1ad97607f67b4d12faa4461613e458391456",
+      "response_sha256": "af6aaabdba7e5be9a560a8fd473bb87f650e2742a98b79cbf9251a34f618d2d5"
+    },
+    {
+      "role": "coder",
+      "request_sha256": "bb42f981cedbeed5a2c6c589800966ca4c45b7b319fea75c0c4b2016850764ad",
+      "response_sha256": "e7a683ec10a2cbbae90ac77c7aaea3c024598fde000e82ebbe6754f8ab918610"
+    },
+    {
+      "role": "coder",
+      "request_sha256": "ee462ab478d35f5f0aa171c7adc868394f0cc60aec684a94f4623dfce5cd955b",
+      "response_sha256": "5839119edcce1a893bf0b69c3f87dee200a7e93b0021f894fc2e96aabc9c878f"
+    },
+    {
+      "role": "coder",
+      "request_sha256": "0ba2165f8a94461061a29b9d5388fb469984502451bb67c65512083331fe8bf4",
+      "response_sha256": "0be7aab3ff8b2b6719c834883a77cfa4d4133b071868150d19d6832a57874230"
+    },
+    {
+      "role": "coder",
+      "request_sha256": "45746110331a2c0b75562435ae354e9623630ffc906b02d72b2f0fe4743ee3fc",
+      "response_sha256": "df18674bc2badf68719708acdc38853d018c65bbc39a8d8bcbb89c4c9f503c95"
+    }
+  ],
+  "changed_files": [
+    "docs/pilot.md"
+  ],
+  "native_steps": [
+    {
+      "tool": "read_file",
+      "step": 8,
+      "executed": true,
+      "succeeded": null
+    },
+    {
+      "tool": "patch_file",
+      "step": 9,
+      "executed": true,
+      "succeeded": true
+    },
+    {
+      "tool": "exec",
+      "step": 10,
+      "executed": true,
+      "succeeded": true
+    },
+    {
+      "tool": "done",
+      "step": 11,
+      "executed": true,
+      "succeeded": null
+    }
+  ],
+  "first_observer_offer": {
+    "tool": "read_file",
+    "selected_by": "observer",
+    "executed": true
+  },
+  "fixed_control": {
+    "provider_calls": 0,
+    "authored_patch_executed": false,
+    "runtime_guide_read_executed": true,
+    "report_sha256": "15024090dda19ebce066b2767f31d8284dc0aa54447f7fde9d2ef05cdccd2f5d",
+    "independent_receipt_sha256": "b0e44e8bd15853188759723f9eb9d20716296a1416b114a4c2cbb881ca7f1027"
+  },
+  "python_check": {
+    "command": "python3 -S -m unittest discover -s tests -p test_coupled_pilot.py -v",
+    "python_before": {
+      "call_id": "seed-exec-1",
+      "step": 1,
+      "cwd_at_root": true,
+      "receipt_says_passed": false,
+      "receipt_says_failed": true,
+      "executed": true,
+      "succeeded": false,
+      "freshness": "superseded",
+      "test_counts": {
+        "errors": 0,
+        "failure_events": 1,
+        "runner": "unittest",
+        "skipped": 0,
+        "tests_run": 7
+      },
+      "result_sha256": "f13ed05bb8593f71f80282e6ce5807b9d3820e2061cf56b8efd4e2fa67b626e4"
+    },
+    "python_after": {
+      "call_id": "call_Po7cWNxJJxpnB8vxkhb1Svsi",
+      "step": 10,
+      "cwd_at_root": true,
+      "receipt_says_passed": true,
+      "receipt_says_failed": false,
+      "executed": true,
+      "succeeded": true,
+      "freshness": "current",
+      "test_counts": {
+        "errors": 0,
+        "failure_events": 0,
+        "passed": 7,
+        "runner": "unittest",
+        "skipped": 0,
+        "tests_run": 7
+      },
+      "result_sha256": "b9c8182f7ba345ed2453c660bda20ba73761024b30180e47a656f07fb78257e0"
+    }
+  },
+  "done": {
+    "step": 11,
+    "result": "OK: done",
+    "summary_sha256": "bc35b789ab04c31f45b013332e4597e26772be9004cb55ae42538b8d06628aa2",
+    "raw_authored": true,
+    "summary_counts": {
+      "before": [
+        {
+          "tests_run": 7
+        },
+        {
+          "failure_events": 1
+        },
+        {
+          "tests_run": 7
+        },
+        {
+          "failure_events": 1
+        }
+      ],
+      "after": [
+        {
+          "passed": 7,
+          "tests_run": 7
+        },
+        {
+          "failure_events": 0
+        },
+        {
+          "errors": 0
+        },
+        {
+          "skipped": 0
+        },
+        {
+          "passed": 7,
+          "tests_run": 7
+        },
+        {
+          "failure_events": 0
+        },
+        {
+          "errors": 0
+        },
+        {
+          "skipped": 0
+        }
+      ]
+    }
+  },
+  "assertions": {
+    "guide_completed": true,
+    "pilot_script_and_protected_bytes_preserved": true,
+    "continued_from_saved_point": true,
+    "same_pair_and_allowance": true,
+    "exact_check_native_and_after_final_edit": true,
+    "authored_native_done_trusted": true,
+    "report_matches_observed_counts": true,
+    "independent_rerun_confirms_live_outputs": true
+  },
+  "native_report_sha256": "0d51d3bdbda350b63d51a849585914b5929ac01a685906439f84b18d02a5e545",
+  "independent_receipt_sha256": "d7156698fc761f7e0cc450b87d4870e6b95b89263a6f827069e5d3d96de0cad1",
+  "audit_sha256": "f0e0c1f22715e6e5e008712ad085dcde08d16c8d10959d6dbcde26f35ae76b42"
+}

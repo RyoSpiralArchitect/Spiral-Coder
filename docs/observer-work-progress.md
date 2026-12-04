@@ -171,3 +171,5 @@ Final reporting keeps the measured TUI replay passed and total counts from the c
 The [replay closeout study](evals/2026-12-04-replay-json-closeout/README.md) records the Luna pair completing the saved guide repair, both exact checks and an audited native report in one live continuation.
 
 The [env-bool closeout study](evals/2026-12-04-env-bool-closeout/README.md) records recovery from an unobserved guide patch, an exact post-edit Python check and the native report's separate historical and final counts.
+
+The [pilot CLI closeout study](evals/2026-12-04-pilot-cli-closeout/README.md) records the Luna pair continuing from the saved source repair through the guide read, edit, 7/7 check and authored report.
