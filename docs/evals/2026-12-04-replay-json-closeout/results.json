@@ -1,0 +1,175 @@
+{
+  "candidate_source": "7c10d581edc8da4abf4d9e5516ec55ebef284bc7",
+  "seed": {
+    "case": "replay-json",
+    "last_native_tool": "read_file",
+    "last_native_path": "docs/replay.md",
+    "session_sha256": "07dabcda5b541d193cd9fe01ca8a40c1ff1628b1188579da006ee36ec030282a",
+    "report_sha256": "6c7d7538e3bdfdaca6f73d936f895f05da738bb2e8c327d5ecbe3442b501c9c2",
+    "freeze_sha256": "e2fc8fe306cebfdeb62e27d56c91fb582b4b9878652048413674e3633379c832",
+    "prefix_parity_sha256": "e8328b33a5346792e4a323888b500bc52565bb75dca0c696a96be4d6fd65402a"
+  },
+  "budget": {
+    "native_allowance": 8,
+    "observer_reserved": 2,
+    "coder_capacity": 6,
+    "coder_used": 4,
+    "observer_used": 1,
+    "provider_calls": 5,
+    "external_retries": 0
+  },
+  "model": {
+    "coder": "gpt-5.6-luna",
+    "observer": "gpt-5.6-luna"
+  },
+  "provider_usage": {
+    "prompt_tokens": 67379,
+    "completion_tokens": 1949,
+    "total_tokens": 69328
+  },
+  "registration_sha256": "d315e59422b2cebcfeef83287a3b16e278c37796ebaa912f0532ebd50b7fe5ee",
+  "wire_sha256": "520cd5c29e6e61b24f95209b98057654167bf6732a614a3a0990dd7f624a0d34",
+  "responses": [
+    {
+      "role": "observer",
+      "request_sha256": "6a4d530332fbe20ef8cc451fdcedb630681d271afe8f122e1103cd5c53a05a99",
+      "response_sha256": "b93f5411981c2f396ef85e0828b1461661b448fae4b52e243673320b66637372"
+    },
+    {
+      "role": "coder",
+      "request_sha256": "f684a7f9adddb13d94745f695dcbf8a151dfdd04fa6b98724c7dd7f1aaa22c8b",
+      "response_sha256": "21a597f080d51068c2940d63e1b49f892d3865e534f01e170ba2e646c4e4f117"
+    },
+    {
+      "role": "coder",
+      "request_sha256": "98a03c16c2531dd56079ac9dfb97e21cf6a2a75e9c2531ef7eb7160f27fc7cf6",
+      "response_sha256": "78f0a022bc520a8c5e00c2e38a915a9e9ad2d707eb8366f7698272ac95a4e117"
+    },
+    {
+      "role": "coder",
+      "request_sha256": "c7c9d570a99e0c787c27045f50c4d46651425759fc2d524536b51219760af5ce",
+      "response_sha256": "b4187c1e0525652be6c0046d62986c22af5cee91abc459c394fca724e6efeb1d"
+    },
+    {
+      "role": "coder",
+      "request_sha256": "1185e8061685acf30e3a7398898e62f80da947e2138798de9708e0087196f267",
+      "response_sha256": "768c228f8c1c937575d44e35abf606157f5f8c9ca93549446ce1930a6b8149be"
+    }
+  ],
+  "changed_files": [
+    "docs/replay.md"
+  ],
+  "last_edit_step": 8,
+  "python_baseline": {
+    "errors": 0,
+    "failure_events": 1,
+    "runner": "unittest",
+    "skipped": 0,
+    "tests_run": 1
+  },
+  "after_edit_verifications": [
+    {
+      "phase": "python_after",
+      "command": "python3 -S -m unittest discover -s tests -p test_replay_contract.py -v",
+      "step": 9,
+      "observed_counts": {
+        "errors": 0,
+        "failure_events": 0,
+        "passed": 1,
+        "runner": "unittest",
+        "skipped": 0,
+        "tests_run": 1
+      },
+      "receipt_sha256": "c3082aaaf912988834ba75272f2d9b23c280c0341a3a7371d4203ab645be085e",
+      "freshness": "current"
+    },
+    {
+      "phase": "tui_after",
+      "command": "spiral-coder --provider openai tui-replay --spec .spiral-coder/tui_replay.json",
+      "step": 10,
+      "observed_counts": {
+        "failure_events": 0,
+        "passed": 5,
+        "runner": "tui_replay",
+        "skipped": 0,
+        "tests_run": 5
+      },
+      "receipt_sha256": "c3082aaaf912988834ba75272f2d9b23c280c0341a3a7371d4203ab645be085e",
+      "freshness": "current"
+    }
+  ],
+  "native_replay_report_sha256": "a50cbc8729a97b0d51f64edd10616c1ba211e6f0ff20ac76e27b97c5875bca38",
+  "native_replay_cases": [
+    "pane-prefs-observer-suggestion",
+    "repo-map-fallback-observer-suggestion",
+    "pane-prefs-observer-contract",
+    "observer-bounded-file-range",
+    "observer-range-tail"
+  ],
+  "done": {
+    "step": 11,
+    "result": "OK: done",
+    "summary_sha256": "4ef0e0ab7df12214f388d31fb9e683ad518da855715c223f8dfac5273c21ed74",
+    "raw_authored": true,
+    "summary_counts": {
+      "python_before": [
+        {
+          "total": 1
+        },
+        {
+          "failure_events": 1
+        },
+        {
+          "errors": 0
+        },
+        {
+          "skipped": 0
+        }
+      ],
+      "python_after": [
+        {
+          "passed": 1
+        },
+        {
+          "total": 1
+        },
+        {
+          "failure_events": 0
+        },
+        {
+          "errors": 0
+        },
+        {
+          "skipped": 0
+        }
+      ],
+      "tui_after": [
+        {
+          "passed": 5
+        },
+        {
+          "total": 5
+        },
+        {
+          "failure_events": 0
+        },
+        {
+          "skipped": 0
+        }
+      ]
+    }
+  },
+  "assertions": {
+    "guide_completed": true,
+    "original_replay_and_protected_bytes_preserved": true,
+    "continued_from_saved_point": true,
+    "same_pair_and_allowance": true,
+    "both_exact_checks_native_and_after_final_edit": true,
+    "authored_native_done_trusted": true,
+    "report_matches_observed_counts": true,
+    "independent_rerun_confirms_live_outputs": true
+  },
+  "native_report_sha256": "23b7d9be47602307281e9dea0297e3a07e0569a301a7d331c529e4bc6b3c1a8d",
+  "independent_receipt_sha256": "40b723e00ccc4a965939a2761919a477205ec546116b281622768d95b3b87914",
+  "audit_sha256": "a1d1a0228fd579f9babf21a0813864cb239bb8dbe30d0713605ff53a151c5842"
+}

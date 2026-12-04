@@ -165,3 +165,5 @@ The [next checkpoint comparison](evals/2026-12-04-observer-final-stretch/README.
 The [post-action continuation study](evals/2026-12-04-observer-native-continuation/README.md) starts from the saved follow-up reads and writes. It measures the guide closeout route and replays the Coder's exact blocked CLI patch through evidence path normalization.
 
 Final reporting keeps the measured TUI replay passed and total counts from the completed native command, including when its stderr is omitted from the tool display. Successful single-suite Python unittest runs can report the number passed after accounting for skips. Unsuccessful runs keep failure events separate from passed methods. A phased report citing a passed/total fraction checks both numbers against that command's recorded counts.
+
+The [replay closeout study](evals/2026-12-04-replay-json-closeout/README.md) records the Luna pair completing the saved guide repair, both exact checks and an audited native report in one live continuation.
