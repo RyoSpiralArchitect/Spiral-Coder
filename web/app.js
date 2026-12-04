@@ -6462,10 +6462,20 @@
         setWorkdir(safeRel);
       };
 
-      const sandboxBreachReason = (pwdAfter) => {
+      const sandboxBreachReason = (pwdAfter, lockedRoot) => {
         // Detect if a command ended outside tool_root. This is a common cause of nested-git disasters.
         const p0 = String(pwdAfter || "").trim();
-        if (!p0 || !threadRootNorm) return "";
+        if (!p0) return "";
+        if (lockedRoot) {
+          const comparable = path => {
+            const clean = normalizePathSep(path).replace(/\/+$/g, "");
+            return isWindowsHost() ? clean.replace(/^\/\?\/UNC\//i, "/").replace(/^\/\?\//, "").toLowerCase() : clean;
+          };
+          const root = comparable(lockedRoot);
+          const pwd = comparable(p0);
+          return pwd === root || pwd.startsWith(root + "/") ? "" : `cwd_after escaped tool_root: ${p0}`;
+        }
+        if (!threadRootNorm) return "";
         const p = normalizePathSep(p0).replace(/\/+$/g, "");
         const idx = p.toLowerCase().lastIndexOf(threadRootNorm.toLowerCase());
         if (idx === -1) return `cwd_after escaped tool_root: ${p0}`;
@@ -7282,7 +7292,7 @@
 
       const SYSTEM_BASE_TEXT = SYSTEM_BASE + SYSTEM_REASONING;
 
-      const execTool = {
+      const execTool = workspaceRoot => ({
         type: "function",
         function: {
           name: "exec",
@@ -7291,11 +7301,16 @@
             : "Execute a shell command on the user's local machine. Use for ALL local operations: create directories (mkdir -p), write files (tee/printf), run programs, git commands, etc. Check exit_code in the result — non-zero means failure, diagnose and retry.",
           parameters: {
             type: "object",
-            properties: { command: { type: "string", description: "The exact command to run" } },
+            properties: {
+              command: { type: "string", description: "The exact command to run" },
+              ...(workspaceRoot ? { cwd: {
+                type: "string", enum: [workspaceRoot], description: "Set to the locked workspace root to run the command there. Omit to use the normal browser working directory.",
+              } } : {}),
+            },
             required: ["command"],
           },
         },
-      };
+      });
 
       const writeFileTool = {
         type: "function",
@@ -7732,7 +7747,8 @@
         }
         if (!current()) break;
         const sharedObligations = shared.packet?.task_obligations;
-        const turn = window.SpiralCoderWork.coderTurn(observerAdvice?.text, shared, [execTool, writeFileTool, readFileTool, patchFileTool, applyDiffTool, searchFilesTool, listDirTool, globTool, doneTool], iter === 0);
+        const workspaceRoot = shared.packet?.tool_root ?? budgetMeta().tool_root;
+        const turn = window.SpiralCoderWork.coderTurn(observerAdvice?.text, shared, [execTool(workspaceRoot), writeFileTool, readFileTool, patchFileTool, applyDiffTool, searchFilesTool, listDirTool, globTool, doneTool], iter === 0);
         if (turn.phase === "exhausted") break;
 
         // Auto diagnostics (outer-loop): when the governor detects a loop threshold crossing,
@@ -7990,7 +8006,7 @@ state: ${agentState}`);
         }
 
         if (asstToolCalls.length > 0) {
-          const argumentIssue = asstToolCalls.map(window.SpiralCoderWork.nativeArgumentsIssue).find(Boolean);
+          const argumentIssue = asstToolCalls.map(call => window.SpiralCoderWork.nativeArgumentsIssue(call, workspaceRoot)).find(Boolean);
           if (argumentIssue) {
             blockCurrentToolCalls(argumentIssue);
             saveNative();
@@ -8278,7 +8294,7 @@ state: ${agentState}`);
               const command = stripShellTranscript(String(args.command || ""));
               const commandToRun = normalizeExecScript("", command);
               const currentCwd = cwdNow();
-              const cwdUsed = window.SpiralCoderWork.verificationCwd(
+              const cwdUsed = args.cwd ?? window.SpiralCoderWork.verificationCwd(
                 commandToRun, sharedObligations, budgetMeta().tool_root, currentCwd,
               );
               const k = cmdKey(commandToRun);
@@ -8349,8 +8365,8 @@ state: ${agentState}`);
                 const execCmd = wrapExecWithPwd(commandToRun);
                 const execRes = await taskPost("/api/exec", { command: execCmd, cwd: cwdUsed }, ac.signal);
                 const parsed = stripPwdMarker(execRes.stdout);
-                const breach = sandboxBreachReason(parsed.pwd);
-                if (cwdUsed === currentCwd) maybeUpdateWorkdirFromPwd(parsed.pwd);
+                const breach = sandboxBreachReason(parsed.pwd, args.cwd);
+                if (!args.cwd && cwdUsed === currentCwd) maybeUpdateWorkdirFromPwd(parsed.pwd);
 	                const stdoutRaw = String(parsed.stdout || "");
 	                const stderrRaw = String(execRes.stderr || "");
 	                const stdout = truncToolTail(stdoutRaw, TRUNC_STDOUT);

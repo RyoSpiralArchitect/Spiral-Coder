@@ -9,6 +9,7 @@ pub(crate) use dispatch::Dispatch;
 pub(super) use dispatch::{fresh_id, TranscriptReceipt};
 
 const ACCEPTED_READ: &str = "accepted_observer_read";
+pub(super) const EARLY_GATE_REFUSAL: &str = "[Observer selection refused before dispatch]";
 
 pub(super) fn accepted_read_result(message: &Value) -> bool {
     message[super::recovery_focus::METADATA_KEY][ACCEPTED_READ] == Value::Bool(true)
@@ -50,12 +51,24 @@ pub(super) fn record_selection(receipt: TranscriptReceipt) {
 
 pub(super) fn stamp_selection(history: &mut [Value]) {
     let _ = TRANSCRIPT_RECEIPT.try_with(|stored| {
-        let mut stored = stored.borrow_mut();
-        if let Some((receipt, index)) = stored.as_ref().and_then(|r| Some((r, r.row(history)?))) {
-            history[index]["observer_dispatch"] = receipt.data.clone();
-            *stored = None;
+        if let Some(receipt) = stored.borrow_mut().take() {
+            if let Some(index) = receipt.row(history) {
+                history[index]["observer_dispatch"] = receipt.data;
+            }
         }
     });
+}
+
+pub(super) fn retain_early_gate_refusal(
+    history: &mut Vec<Value>,
+    calls: &[ToolCallData],
+    reason: &str,
+) {
+    // The governor has refused the tool turn. Keep the decision receipt and call,
+    // without retaining draft reflection/impact blocks that resume would restore.
+    let reason = format!("{EARLY_GATE_REFUSAL}\n{reason}");
+    super::provider_turn::retain_rejected_calls(history, "", calls, &reason);
+    stamp_selection(history);
 }
 
 pub(super) fn autosave_history(history: &[Value]) -> std::borrow::Cow<'_, [Value]> {

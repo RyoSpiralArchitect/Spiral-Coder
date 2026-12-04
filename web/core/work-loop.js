@@ -243,11 +243,20 @@
     work.revision++;
     return persist(storage, threadId, work);
   }
-  function nativeArgumentsIssue(call) {
+  function nativeArgumentsIssue(call, workspaceRoot) {
     const fn = call && call.function;
     let args;
     try { args = JSON.parse(fn && fn.arguments); } catch (_) {}
-    if (args && typeof args === "object" && !Array.isArray(args)) return null;
+    if (args && typeof args === "object" && !Array.isArray(args)) {
+      if (fn.name !== "exec") return null;
+      if (Object.hasOwn(args, "check_id") || typeof args.command !== "string" || !args.command.trim()) {
+        return "[Tool arguments] exec requires a nonempty command string. Use the exact command without check_id. No command was executed.";
+      }
+      if (Object.hasOwn(args, "cwd") && (!workspaceRoot || args.cwd !== workspaceRoot)) {
+        return "[Tool arguments] exec cwd must be the locked workspace root shown in the tool schema, or omitted. No command was executed.";
+      }
+      return null;
+    }
     return "[Tool arguments] " + String(fn && fn.name || "unknown") + ": arguments must be a complete JSON object. The response may have ended at the output limit.\nNo tool was executed and no workspace failure was observed. Retry one native tool call matching its schema. For edits, prefer a small patch_file search/replace and split large edits across calls. Do not send a raw shell command as exec arguments. Preserve the existing task, checks and report obligations.";
   }
 

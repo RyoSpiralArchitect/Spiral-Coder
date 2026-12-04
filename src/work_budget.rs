@@ -418,7 +418,20 @@ impl WorkBudget {
     }
 
     pub fn begin(&self, role: &str, payload: &Value) -> Result<RequestGuard> {
+        self.begin_at(role, payload, None)
+    }
+
+    fn begin_at(
+        &self,
+        role: &str,
+        payload: &Value,
+        expected_cursor: Option<usize>,
+    ) -> Result<RequestGuard> {
         let mut state = self.state.lock().unwrap();
+        anyhow::ensure!(
+            expected_cursor.is_none_or(|cursor| state.requests.len() == cursor),
+            "Observer advice expired after task progress. Request fresh advice."
+        );
         if state.task_requests() >= state.request_limit
             || state.requests.len()
                 >= state
@@ -528,9 +541,31 @@ pub(crate) fn begin(payload: &Value) -> Result<Option<RequestGuard>> {
         .transpose()
 }
 
+pub(crate) fn begin_at(payload: &Value, expected_cursor: usize) -> Result<RequestGuard> {
+    let context = current().ok_or_else(|| anyhow::anyhow!("No scoped task for Observer advice"))?;
+    context
+        .budget
+        .begin_at(context.role, payload, Some(expected_cursor))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn observer_wire_reservation_requires_the_expected_cursor() {
+        let budget = WorkBudget::new("task", 8, None);
+        drop(budget.begin("observer", &Value::Null).unwrap());
+        let selected = budget.begin_at("coder", &Value::Null, Some(1)).unwrap();
+        assert_eq!(selected.id, 1);
+        drop(selected);
+        drop(budget.begin("coder", &Value::Null).unwrap());
+        let error = budget
+            .begin_at("coder", &Value::Null, Some(2))
+            .err()
+            .unwrap();
+        assert!(error.to_string().contains("Observer advice expired"));
+        assert_eq!(budget.snapshot().requests.len(), 3);
+    }
     #[test]
     fn report_closeout_has_one_wire_attempt_even_after_transport_reclassification() {
         let budget = WorkBudget::new("task", 10, None);

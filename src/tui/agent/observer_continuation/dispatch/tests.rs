@@ -551,3 +551,160 @@ async fn diagnostic_observation_uses_only_the_current_native_selection() {
         );
     }
 }
+
+#[tokio::test]
+async fn impact_refusal_retains_the_selected_call_without_stamping_a_reused_id() {
+    let server = MockServer::start();
+    let first = server.mock(|when, then| {
+        when.method(POST).path("/chat/completions").matches(|request| {
+            !String::from_utf8_lossy(request.body.as_deref().unwrap_or_default())
+                .contains(super::super::EARLY_GATE_REFUSAL)
+        });
+        then.status(200)
+            .header("content-type", "text/event-stream")
+            .body(response(
+                &format!("{ACCEPT}\n<impact>\nchanged: wrote notes\nprogress: step 99\nremaining_gap: read selected.txt\n</impact>"),
+                &[read("reused", "selected.txt")],
+            ));
+    });
+    let retry = server.mock(|when, then| {
+        when.method(POST)
+            .path("/chat/completions")
+            .body_contains(super::super::EARLY_GATE_REFUSAL);
+        then.status(200)
+            .header("content-type", "text/event-stream")
+            .body(response(
+                "<impact>\nchanged: wrote notes\nprogress: step 2\nremaining_gap: read other.txt\n</impact>\n<think>\ngoal: Inspect both files\nstep: 2\ntool: read_file\nrisk: wrong path\ndoubt: unknown contents\nnext: read other.txt\nverify: inspect its bytes\n</think>",
+                &[read("reused", "other.txt")],
+            ));
+    });
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::write(dir.path().join("selected.txt"), "selected_marker").unwrap();
+    std::fs::write(dir.path().join("other.txt"), "other_marker").unwrap();
+    let root = "Inspect both files selected.txt and other.txt.";
+    let start = agent::AgenticStartState {
+        messages: vec![
+            json!({"role":"user","content":root}),
+            json!({"role":"assistant","accepted_plan":{"goal":"Inspect both files","steps":["Read selected.txt","Read other.txt"],
+                "acceptance_criteria":["Both files were inspected"],"risks":"wrong path","assumptions":"files exist"},
+                "tool_calls":[{"id":"prior-write","type":"function","function":{"name":"write_file","arguments":r#"{"path":"notes.txt","content":"notes"}"#}}]}),
+            json!({"role":"tool","tool_call_id":"prior-write","content":"OK: wrote 'notes.txt'"}),
+        ],
+        checkpoint: None,
+        cur_cwd: None,
+        observation_cache: None,
+        session_bridge: None,
+        create_checkpoint: false,
+    };
+    let (tx, _rx) = tokio::sync::mpsc::channel(512);
+    let cfg = agent::check_catalog_tests::mock_config(&server);
+    let budget = crate::work_budget::WorkBudget::new(root, 3, None);
+    let result = crate::work_budget::scope(
+        Some(crate::work_budget::Context {
+            budget: budget.clone(),
+            role: "coder",
+        }),
+        super::super::scope(
+            None,
+            Some(offer()),
+            Box::pin(agent::run_agentic_json(
+                start,
+                &cfg,
+                dir.path().to_str(),
+                2,
+                tx,
+                None,
+                None,
+                None,
+                true,
+                Some(agent::RealizePreset::Off),
+                None,
+                &crate::approvals::AutoApprover,
+            )),
+        ),
+    )
+    .await
+    .unwrap();
+    assert_eq!(
+        (first.hits(), retry.hits()),
+        (1, 1),
+        "{:?}",
+        result.messages
+    );
+    let calls: Vec<_> = result
+        .messages
+        .iter()
+        .filter(|m| m["tool_calls"][0]["id"] == "reused")
+        .collect();
+    let [selected, retried] = calls.as_slice() else {
+        panic!("Missing selected and retried rows: {:?}", result.messages);
+    };
+    assert_eq!(selected["observer_dispatch"]["selected_call_id"], "reused");
+    assert_eq!(
+        selected["tool_calls"][0],
+        read("reused", "selected.txt").to_json()
+    );
+    assert!(selected["content"].as_str().unwrap().is_empty());
+    assert!(retried.get("observer_dispatch").is_none());
+    assert_eq!(
+        retried["tool_calls"][0],
+        read("reused", "other.txt").to_json()
+    );
+    let results: Vec<_> = result
+        .messages
+        .iter()
+        .filter(|m| m["tool_call_id"] == "reused")
+        .collect();
+    let [refusal, executed] = results.as_slice() else {
+        panic!(
+            "Missing selected refusal and retry result: {:?}",
+            result.messages
+        );
+    };
+    assert!(refusal["content"]
+        .as_str()
+        .unwrap()
+        .starts_with("GOVERNOR BLOCKED"));
+    assert!(executed["content"]
+        .as_str()
+        .unwrap()
+        .contains("other_marker"));
+    assert_eq!(
+        agent::governor_signals::governor_block_iter_relief(&result.messages),
+        0
+    );
+    let state = budget.snapshot();
+    assert_eq!(state.requests.len(), 2);
+    assert_eq!(state.task_requests(), 2);
+}
+
+#[tokio::test]
+async fn stamp_is_consumed_at_the_turn_boundary_and_requires_the_selected_tool() {
+    super::super::scope(None, None, async {
+        let receipt = || TranscriptReceipt {
+            start: 0,
+            data: json!({"selected_call_id":"reused","selected_tool":"read_file"}),
+        };
+        let row = |call: ToolCallData| json!({"role":"assistant","tool_calls":[call.to_json()]});
+        let selected = row(read("reused", "selected.txt"));
+
+        let mut history = vec![];
+        super::super::record_selection(receipt());
+        super::super::stamp_selection(&mut history);
+        history.push(selected.clone());
+        super::super::stamp_selection(&mut history);
+        assert!(history[0].get("observer_dispatch").is_none());
+
+        let wrong_tool = ToolCallData {
+            name: "list_dir".into(),
+            ..read("reused", "selected.txt")
+        };
+        let mut same_turn = vec![row(wrong_tool), selected];
+        super::super::record_selection(receipt());
+        super::super::stamp_selection(&mut same_turn);
+        assert!(same_turn
+            .iter()
+            .all(|m| m.get("observer_dispatch").is_none()));
+    })
+    .await;
+}

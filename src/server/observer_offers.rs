@@ -94,14 +94,16 @@ impl Offers {
         Some(id)
     }
 
-    pub(super) fn take(&self, task: &WorkState, id: &str) -> Option<Dispatch> {
+    pub(super) fn take(&self, task: &WorkState, id: &str) -> Option<(Dispatch, usize)> {
         let mut offers = self.0.lock().unwrap();
         let i = offers.iter().position(|offer| {
             offer.task == task.task_id && offer.id == id && matches!(&offer.stage, Stage::Ready(_))
         })?;
         let offer = offers.remove(i)?;
         match offer.stage {
-            Stage::Ready(dispatch) if offer.request_count == task.requests.len() => Some(dispatch),
+            Stage::Ready(dispatch) if offer.request_count == task.requests.len() => {
+                Some((dispatch, offer.request_count))
+            }
             _ => None,
         }
     }

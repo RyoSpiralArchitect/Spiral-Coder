@@ -980,7 +980,7 @@ This is the LAST model call for this run.\n\
         }
 
         // ── Reflection enforcement (before any tool call) ─────────────────
-        {
+        let early_gate_rejected = {
             let mut gate = reflection_gate::ReflectionGateCtx {
                 tx: &tx,
                 provider: cfg.provider.clone(),
@@ -1002,15 +1002,11 @@ This is the LAST model call for this run.\n\
                 working_mem: &mut working_mem,
                 assumption_ledger: &mut assumption_ledger,
             };
-            if matches!(
+            matches!(
                 reflection_gate::enforce_reflection(&mut gate, &assistant_text, &tool_calls).await,
                 reflection_gate::ReflectionGate::Reject
-            ) {
-                continue;
-            }
-        }
-
-        {
+            )
+        } || {
             let mut gate = impact_gate::ImpactGateCtx {
                 tx: &tx,
                 provider: cfg.provider.clone(),
@@ -1038,12 +1034,30 @@ This is the LAST model call for this run.\n\
                 recovery: &mut recovery,
                 last_verify_ok_step: &mut last_verify_ok_step,
             };
-            if matches!(
+            matches!(
                 impact_gate::enforce_impact(&mut gate, &assistant_text, &tool_calls).await,
                 impact_gate::ImpactGate::Reject
-            ) {
-                continue;
+            )
+        };
+        if early_gate_rejected {
+            if selected {
+                observer_continuation::retain_early_gate_refusal(
+                    &mut messages,
+                    &tool_calls,
+                    pending_system_hint.as_deref().unwrap_or_default(),
+                );
+                step_seq = step_seq.saturating_add(1);
+                autosave_best_effort(
+                    &autosaver,
+                    &tx,
+                    tool_root_abs.as_deref(),
+                    checkpoint.as_deref(),
+                    cur_cwd.as_deref(),
+                    &messages,
+                )
+                .await;
             }
+            continue;
         }
 
         let realize_reason = parse_realize_block(&assistant_text);

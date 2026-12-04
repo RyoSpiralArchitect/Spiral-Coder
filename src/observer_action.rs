@@ -476,6 +476,48 @@ fn validate_action(
     None
 }
 
+fn bind_browser_exec(schemas: &mut Value, root: Option<&str>) {
+    let Some(exec) = schemas
+        .as_array_mut()
+        .and_then(|tools| tools.iter_mut().find(|tool| tool["name"] == "exec"))
+    else {
+        return;
+    };
+    let parameters = &mut exec["parameters"];
+    agent::require_explicit_exec_command(parameters);
+    if let Some(root) = root {
+        parameters["properties"]["cwd"] = json!({
+            "type":"string", "enum":[root],
+            "description":"Set to the locked workspace root to run the command there. Omit to use the normal browser working directory."
+        });
+    } else {
+        parameters["properties"]
+            .as_object_mut()
+            .unwrap()
+            .remove("cwd");
+    }
+}
+
+fn browser_exec_issue(
+    action: &suggestion::ObserverSuggestion,
+    root: Option<&str>,
+) -> Option<String> {
+    if action.suggested_tool.as_deref() != Some("exec") {
+        return None;
+    }
+    if action.suggested_args.get("check_id").is_some() {
+        return Some("Browser exec requires the exact command, without check_id.".into());
+    }
+    if action
+        .suggested_args
+        .get("cwd")
+        .is_some_and(|cwd| root.is_none_or(|root| cwd.as_str() != Some(root)))
+    {
+        return Some("Browser exec cwd must be the locked workspace root shown in the tool schema, or omitted.".into());
+    }
+    None
+}
+
 pub(crate) fn evaluate(mut request: Request) -> Response {
     if request.repair_native {
         let mut session =
@@ -519,6 +561,7 @@ pub(crate) fn evaluate(mut request: Request) -> Response {
         None => request.packet["tool_root"].as_str(),
     }
     .map(str::to_owned);
+    request.packet["tool_root"] = json!(tool_root);
     let obligations = agent::task_obligations::project_advisory(
         &request.messages,
         request.test_command.as_deref(),
@@ -539,6 +582,7 @@ pub(crate) fn evaluate(mut request: Request) -> Response {
         .and_then(|remaining| verification_handoff::coder_hint(&obligations, remaining, None));
     let mut schemas =
         suggestion::tool_schemas_for(request.packet["coder_base_url"].as_str().unwrap_or(""));
+    bind_browser_exec(&mut schemas, tool_root.as_deref());
     obligations.bind_observer_tools(&mut schemas);
     request.packet["task_obligations"] = json!(obligations);
     request.packet["available_tools"] = json!(schemas
@@ -596,10 +640,10 @@ pub(crate) fn evaluate(mut request: Request) -> Response {
         &request.reason,
     );
     let ResolvedAdvice {
-        hint,
+        mut hint,
         envelope,
-        issue,
-        reread_handoff,
+        mut issue,
+        mut reread_handoff,
         test_recipe_retained,
     } = request.response.as_deref().map_or(
         ResolvedAdvice {
@@ -619,6 +663,16 @@ pub(crate) fn evaluate(mut request: Request) -> Response {
             )
         },
     );
+    if let Some(browser_issue) = envelope.as_ref().and_then(|env| {
+        env.runtime_replaced_proposal
+            .iter()
+            .chain(env.suggestions.first())
+            .find_map(|action| browser_exec_issue(action, tool_root.as_deref()))
+    }) {
+        issue = Some(browser_issue);
+        hint = None;
+        reread_handoff = None;
+    }
     let response_contract = if issue.is_none() && next_coder != Some(0) {
         envelope
             .as_ref()
@@ -660,6 +714,56 @@ pub(crate) fn evaluate(mut request: Request) -> Response {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn browser_verify_offers_require_the_command_and_only_allow_the_locked_root() {
+        let evaluate_args = |args| {
+            evaluate(Request {
+                packet: json!({"tool_root":"/workspace"}),
+                messages: vec![],
+                test_command: None,
+                lang: "en".into(),
+                reason: "verify the result".into(),
+                response: Some(
+                    json!({"suggestions":[{"kind":"verify", "confidence":0.9,
+                    "reason":"run the existing test suite", "suggested_tool":"exec",
+                    "suggested_args":args}]})
+                    .to_string(),
+                ),
+                final_summary: None,
+                repair_native: false,
+            })
+        };
+        for args in [
+            json!({"command":"python3 -m unittest"}),
+            json!({"command":"python3 -m unittest", "cwd":"/workspace"}),
+        ] {
+            let response = evaluate_args(args.clone());
+            assert!(response.issue.is_none(), "{:?}", response.issue);
+            assert!(response.response_contract.is_some());
+            let exec = &response.packet["tool_argument_schemas"][0]["parameters"];
+            assert_eq!(exec["required"], json!(["command"]));
+            assert_eq!(exec["properties"]["cwd"]["enum"], json!(["/workspace"]));
+            assert!(exec["properties"].get("check_id").is_none());
+            assert_eq!(
+                response.envelope.unwrap().suggestions[0].suggested_args,
+                args
+            );
+        }
+        for (args, reason) in [
+            (json!({"check_id":"required-1"}), "without check_id"),
+            (
+                json!({"command":"python3 -m unittest", "cwd":"/workspace/other"}),
+                "locked workspace root",
+            ),
+        ] {
+            let response = evaluate_args(args);
+            assert!(response.issue.unwrap().contains(reason));
+            assert!(response.repair_prompt.unwrap().contains(reason));
+            assert!(response.hint.is_none());
+            assert!(response.response_contract.is_none());
+        }
+    }
 
     #[test]
     fn an_overlong_advisory_names_the_two_valid_boundaries_without_forwarding_it() {

@@ -834,7 +834,7 @@ async fn api_chat_tools_stream(stream: &mut TcpStream, state: AppState, body: &[
         let dispatch = crate::work_budget::current()
             .filter(|ctx| ctx.role == "coder")
             .and_then(|ctx| state.observer_offers.take(&ctx.budget.snapshot(), id));
-        let Some(dispatch) = dispatch else {
+        let Some((dispatch, cursor)) = dispatch else {
             return write_json(
                 stream,
                 409,
@@ -846,7 +846,7 @@ async fn api_chat_tools_stream(stream: &mut TcpStream, state: AppState, body: &[
             )
             .await;
         };
-        Some((id, dispatch))
+        Some((id, dispatch, cursor))
     } else {
         None
     };
@@ -947,6 +947,17 @@ async fn api_chat_tools_stream(stream: &mut TcpStream, state: AppState, body: &[
     let mut resp: Option<reqwest::Response> = None;
     let mut wire_request: Option<crate::work_budget::RequestGuard> = None;
     let mut offered_tools = serde_json::Value::Null;
+    // The same ticket is valid across contiguous attempts of this HTTP
+    // request. Check the cursor under the budget lock at each reservation.
+    let mut offer_cursor = offer.as_ref().map(|(_, _, cursor)| *cursor);
+    let mut begin_wire_request = |payload: &serde_json::Value| {
+        let Some(cursor) = offer_cursor else {
+            return crate::work_budget::begin(payload);
+        };
+        let guard = crate::work_budget::begin_at(payload, cursor)?;
+        offer_cursor = Some(cursor + 1);
+        Ok(Some(guard))
+    };
 
     const MAX_CONNECT_RETRIES: usize = 3;
 
@@ -967,7 +978,7 @@ async fn api_chat_tools_stream(stream: &mut TcpStream, state: AppState, body: &[
             }
 
             drop(wire_request.take());
-            wire_request = match crate::work_budget::begin(&payload_try) {
+            wire_request = match begin_wire_request(&payload_try) {
                 Ok(guard) => guard,
                 Err(error) => {
                     return write_json(
@@ -1095,7 +1106,7 @@ async fn api_chat_tools_stream(stream: &mut TcpStream, state: AppState, body: &[
             http_req = http_req.bearer_auth(key);
         }
         drop(wire_request.take());
-        wire_request = match crate::work_budget::begin(&comp_payload) {
+        wire_request = match begin_wire_request(&comp_payload) {
             Ok(guard) => guard,
             Err(error) => {
                 return write_json(
@@ -1146,7 +1157,7 @@ async fn api_chat_tools_stream(stream: &mut TcpStream, state: AppState, body: &[
                     http_req2 = http_req2.bearer_auth(key);
                 }
                 drop(wire_request.take());
-                wire_request = match crate::work_budget::begin(&comp_payload) {
+                wire_request = match begin_wire_request(&comp_payload) {
                     Ok(guard) => guard,
                     Err(error) => {
                         return write_json(
@@ -1339,7 +1350,7 @@ async fn api_chat_tools_stream(stream: &mut TcpStream, state: AppState, body: &[
     let mut calls = tool_calls.drain();
     let mut selection_receipt = None;
     let mut selection_issue = None;
-    if let Some((id, dispatch)) = offer {
+    if let Some((id, dispatch, _)) = offer {
         let fresh_id = format!("call_{id}");
         let prior_id = req
             .messages

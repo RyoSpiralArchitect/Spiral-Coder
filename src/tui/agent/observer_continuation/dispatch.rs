@@ -133,14 +133,19 @@ pub(in crate::tui::agent) struct TranscriptReceipt {
 
 impl TranscriptReceipt {
     pub(super) fn row(&self, history: &[Value]) -> Option<usize> {
-        history
+        // A latent plan can add prose before the call in this turn. Stop at
+        // the first assistant tool exchange rather than matching a later retry.
+        let (offset, msg) = history
             .get(self.start..)?
             .iter()
-            .position(|msg| {
-                msg["role"] == "assistant"
-                    && msg["tool_calls"][0]["id"] == self.data["selected_call_id"]
-            })
-            .map(|offset| self.start + offset)
+            .enumerate()
+            .find(|(_, msg)| msg["role"] == "assistant" && msg["tool_calls"].is_array())?;
+        let [call] = msg["tool_calls"].as_array()?.as_slice() else {
+            return None;
+        };
+        (call["id"] == self.data["selected_call_id"]
+            && call["function"]["name"] == self.data["selected_tool"])
+            .then_some(self.start + offset)
     }
 }
 

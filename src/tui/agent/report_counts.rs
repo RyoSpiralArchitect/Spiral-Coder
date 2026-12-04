@@ -184,7 +184,7 @@ pub(super) fn capture_exec(
 
 fn replay_summary(summary: &str, success: bool) -> Option<Counts> {
     let (ratio, report) = summary.split_once(" passed, report=")?;
-    if !report.ends_with("/report.json") {
+    if !report.ends_with("/report.json") && !report.ends_with("\\report.json") {
         return None;
     }
     let (passed, total) = ratio.split_once('/')?;
@@ -214,18 +214,16 @@ pub(super) fn failed_tests_at(message: &Value, workspace: &str) -> bool {
 
 pub(super) fn facts(root: &str, messages: &[Value], test_cmd: Option<&str>) -> Vec<Value> {
     let messages = crate::task_origin::current_task_messages(messages);
+    // The execution packet counts every tool row, even one with no matching call.
+    let results: Vec<_> = messages.iter().filter(|m| m["role"] == "tool").collect();
     super::report_outcomes::selected_checks(root, messages, test_cmd)
         .iter()
         .map(|check| {
             let counts = check
-                .call_id
-                .as_deref()
-                .and_then(|id| {
-                    messages
-                        .iter()
-                        .rev()
-                        .find(|m| m["role"] == "tool" && m["tool_call_id"] == id)
-                })
+                .result_step
+                .and_then(|step| step.checked_sub(1))
+                .and_then(|index| results.get(index))
+                .filter(|message| message["tool_call_id"].as_str() == check.call_id.as_deref())
                 .and_then(|message| {
                     serde_json::from_value::<Counts>(message["test_counts"].clone()).ok()
                 });
@@ -233,6 +231,84 @@ pub(super) fn facts(root: &str, messages: &[Value], test_cmd: Option<&str>) -> V
             "call_id":check.call_id,"counts":counts})
         })
         .collect()
+}
+
+#[cfg(test)]
+mod receipt_tests {
+    use super::*;
+
+    const REPLAY: &str =
+        "spiral-coder --provider openai tui-replay --spec .spiral-coder/tui_replay.json";
+
+    #[test]
+    fn counts_follow_the_selected_result_when_a_call_id_repeats() {
+        let root = "Repair the replay case and report before and after check results.";
+        let check_call = json!({
+            "role":"assistant",
+            "tool_calls":[{"id":"replay-1","function":{
+                "name":"exec","arguments":json!({"command":REPLAY}).to_string()
+            }}]
+        });
+        let before = capture_exec(
+            json!({"role":"tool","tool_call_id":"replay-1","content":"FAILED (exit_code: 1)\ncwd: /work"}),
+            REPLAY,
+            "",
+            "[tui-replay] summary: 4/5 passed, report=/work/before/report.json\n",
+            false,
+        );
+        let after = capture_exec(
+            json!({"role":"tool","tool_call_id":"replay-1","content":"OK (exit_code: 0)\ncwd: /work"}),
+            REPLAY,
+            "",
+            "[tui-replay] summary: 5/5 passed, report=/work/after/report.json\n",
+            true,
+        );
+        let messages = [
+            json!({"role":"user","content":root}),
+            check_call.clone(),
+            before,
+            json!({"role":"tool","tool_call_id":"orphan","content":"No matching invocation"}),
+            json!({"role":"assistant","tool_calls":[{"id":"edit","function":{
+                "name":"patch_file","arguments":json!({
+                    "path":".spiral-coder/tui_replay.json","search":"old","replace":"new"
+                }).to_string()
+            }}]}),
+            json!({"role":"tool","tool_call_id":"edit","content":"OK: patched '.spiral-coder/tui_replay.json'"}),
+            check_call,
+            after,
+        ];
+        let facts = facts(root, &messages, Some(REPLAY));
+        assert_eq!(
+            facts,
+            [
+                json!({"phase":"Before","command":REPLAY,"status":"FAILED","call_id":"replay-1",
+                    "counts":{"runner":"tui_replay","tests_run":5,"passed":4,"failure_events":1,"skipped":0}}),
+                json!({"phase":"After","command":REPLAY,"status":"PASSED","call_id":"replay-1",
+                    "counts":{"runner":"tui_replay","tests_run":5,"passed":5,"failure_events":0,"skipped":0}})
+            ]
+        );
+        assert!(issues("Before: 4/5 passed. After: 5/5 passed.", &facts).is_empty());
+        assert!(!issues("Before: 5/5 passed. After: 5/5 passed.", &facts).is_empty());
+    }
+
+    #[test]
+    fn captures_native_replay_counts_with_a_windows_report_path() {
+        let message =
+            json!({"role":"tool","tool_call_id":"replay-1","content":"OK (exit_code: 0)"});
+        let stderr = concat!(
+            r"[tui-replay] summary: 5/5 passed, report=C:\workspace\.spiral-coder\tmp\report.json",
+            "\r\n"
+        );
+        let captured = capture_exec(message.clone(), REPLAY, "", stderr, true);
+        assert_eq!(
+            captured["test_counts"],
+            json!({"runner":"tui_replay","tests_run":5,"passed":5,"failure_events":0,"skipped":0})
+        );
+        let wrong_basename = stderr.replace("report.json", "old-report.json");
+        assert!(capture_exec(message, REPLAY, "", &wrong_basename, true)
+            .get("test_counts")
+            .is_none());
+    }
 }
 
 fn number(word: &str) -> Option<u64> {

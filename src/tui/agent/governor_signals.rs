@@ -115,6 +115,19 @@ fn is_governor_block_content(content: &str) -> bool {
     content.trim_start().starts_with("GOVERNOR BLOCKED")
 }
 
+fn earns_governor_block_relief(content: &str) -> bool {
+    content
+        .trim_start()
+        .strip_prefix("GOVERNOR BLOCKED")
+        .is_some_and(|reason| {
+            // Reflection and Impact refusals did not earn extra requests before
+            // selected Observer calls began retaining an auditable tool result.
+            !reason
+                .trim_start()
+                .starts_with(observer_continuation::EARLY_GATE_REFUSAL)
+        })
+}
+
 pub(super) fn count_governor_blocked_tool_turns(messages: &[serde_json::Value]) -> usize {
     crate::task_origin::current_task_messages(messages)
         .iter()
@@ -123,7 +136,7 @@ pub(super) fn count_governor_blocked_tool_turns(messages: &[serde_json::Value]) 
                 && msg
                     .get("content")
                     .and_then(|v| v.as_str())
-                    .is_some_and(is_governor_block_content)
+                    .is_some_and(earns_governor_block_relief)
         })
         .count()
 }
@@ -170,7 +183,11 @@ pub(super) fn governor_block_iter_relief(messages: &[serde_json::Value]) -> usiz
     };
     let mut signatures = std::collections::BTreeSet::new();
     for (index, msg) in task.iter().enumerate() {
-        if !is_block(msg) {
+        if !is_block(msg)
+            || !msg["content"]
+                .as_str()
+                .is_some_and(earns_governor_block_relief)
+        {
             continue;
         }
         let recovered = task[index + 1..].iter().any(|later| {
