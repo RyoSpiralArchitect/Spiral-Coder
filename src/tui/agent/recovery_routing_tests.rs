@@ -259,6 +259,36 @@ fn resolving_the_newest_check_restores_an_older_unread_diagnosis_in_the_live_gov
 }
 
 #[test]
+fn restored_diagnosis_survives_a_missing_declared_artifact_read() {
+    let (root, mut focus, mut messages) = fixture();
+    let path = "tests/added.rs";
+    let requirements = json!({"version":1,"requirements":[
+        {"id":"regression","description":"Add a regression test.",
+         "artifacts":[{"path":path,"kind":"test"}],"checks":[{"command":FIRST}]}]});
+    messages[0]["content"] = json!(format!(
+        "Repair the source; preserve supplied tests\n<task_requirements>\n{requirements}\n</task_requirements>"
+    ));
+    let missing = call("missing-test", "read_file", json!({"path":path}));
+    let (output, failed) = crate::file_tools::tool_read_file(path, root.path().to_str());
+    assert!(failed);
+    record(&mut focus, &mut messages, root.path(), &missing, &output);
+
+    for (marked, expected) in [(true, RecoveryStage::Fix), (false, RecoveryStage::Diagnose)] {
+        let mut saved = messages.clone();
+        if marked {
+            saved.last_mut().unwrap()[METADATA_KEY]["absent_declared_artifact"] = json!(true);
+        }
+        let memory = agent::FailureMemory::from_recent_messages(&saved, Some(SECOND));
+        let mut resumed =
+            RecoveryGovernor::restore_from_session(&memory, &saved, VerificationLevel::Behavioral);
+        assert_eq!(resumed.stage, Some(RecoveryStage::Diagnose));
+        resumed.restore_focus(&saved, root.path().to_str(), Some(SECOND));
+        assert_eq!(resumed.stage, Some(expected));
+        assert!(resumed.focus.observed() && resumed.focus.check_matches(FIRST));
+    }
+}
+
+#[test]
 fn unrelated_failures_and_ambiguous_locations_cannot_reuse_a_completed_diagnosis() {
     let (root, mut focus, mut messages) = fixture();
     automatic_failure(

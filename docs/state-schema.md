@@ -596,7 +596,8 @@ Localized verification failures:
   pending declared command, the governor directs the Coder to that rerun first.
   A failed read of a still-absent declared artifact carries
   `recovery_focus.absent_declared_artifact` so resuming the task preserves the
-  Coder's ability to create it.
+  Coder's ability to create it. A marked read also preserves an already
+  completed diagnosis across a Coder slice and adds no source or check evidence.
   On resume, `recovery_progress.rs` excludes an older managed failure from the
   active diagnosis only when a later matching native success resolves it. For
   automatic tests, version 2 snapshot transitions bind the removed check instead
