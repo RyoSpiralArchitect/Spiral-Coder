@@ -549,17 +549,8 @@ fn read_readme_excerpt(root: &str) -> Option<String> {
 /// Detect the test command for this project.
 /// Priority: `test_cmd:` line in .spiral-coder.md > auto-detect from stack markers.
 fn detect_test_cmd(root: &str, agents_md: Option<&str>) -> Option<String> {
-    // 1. Explicit override in .spiral-coder.md: `test_cmd: cargo test --workspace`
-    if let Some(content) = agents_md {
-        for line in content.lines() {
-            let trimmed = line.trim();
-            if let Some(rest) = trimmed.strip_prefix("test_cmd:") {
-                let cmd = rest.trim().to_string();
-                if !cmd.is_empty() {
-                    return Some(cmd);
-                }
-            }
-        }
+    if let Some(command) = configured_test_command(agents_md) {
+        return Some(command.to_string());
     }
 
     // 2. Auto-detect from stack.
@@ -638,6 +629,18 @@ fn detect_test_cmd(root: &str, agents_md: Option<&str>) -> Option<String> {
     }
 
     None
+}
+
+fn configured_test_command(instructions: Option<&str>) -> Option<&str> {
+    instructions?
+        .lines()
+        .filter_map(|line| line.trim().strip_prefix("test_cmd:").map(str::trim))
+        .find(|command| !command.is_empty())
+}
+
+pub(crate) fn is_inferred_test_command(root: &str, command: &str) -> bool {
+    configured_test_command(try_read_agents_file(root).as_deref()).is_none()
+        && detect_test_cmd(root, None).as_deref() == Some(command)
 }
 
 fn build_explore_recipe(root: &str, stack: &[String], test_cmd: Option<&str>) -> Vec<String> {

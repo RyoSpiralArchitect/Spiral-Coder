@@ -15,6 +15,11 @@ The first live runs also exposed a runtime coercion conflict; the
 [follow-up edit safety contract](followup-edit-safety.md) preserves diagnostic
 reads and authored local edits while retaining completion and verification gates.
 
+The [ledger integrity task](../benchmarks/self-dogfood-v2/ledger-integrity/README.md)
+adds a two-iteration case around the native `coupled-status` command. It uses
+a protected visible test, separate CLI oracles and a bounded Luna pair to
+measure recovery from a partial repair through an authored report.
+
 ## From a baseline failure to a source edit
 
 After a failed Python unittest and a read of its test, Coder and Observer can

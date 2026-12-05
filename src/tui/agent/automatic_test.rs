@@ -11,6 +11,16 @@ pub(super) async fn observed(
     messages: &[serde_json::Value],
     receipt: &mut Option<crate::cargo_inputs::Receipt>,
 ) -> String {
+    // Keep an unrelated project default out of the task's verification path.
+    let task = crate::task_origin::root_user_text(messages);
+    let required = super::requirement_proof::required_commands(task);
+    if !required.is_empty()
+        && !required.iter().any(|command| command.as_str() == cmd)
+        && crate::project::is_inferred_test_command(cwd, cmd)
+    {
+        return String::new();
+    }
+
     let probe = crate::cargo_inputs::Probe::start(messages, cmd, cwd, cwd);
     let mut command = tokio::process::Command::new(if cfg!(target_os = "windows") {
         "powershell"
@@ -51,6 +61,51 @@ pub(super) async fn observed(
 #[cfg(all(test, unix))]
 mod tests {
     use super::*;
+
+    #[tokio::test]
+    async fn declared_checks_bound_the_implicit_project_test() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path().to_str().unwrap();
+        let focused = "printf passed > focused-check";
+        let inferred = "cargo test 2>&1";
+        let configured = "printf passed > project-check";
+        std::fs::write(dir.path().join("Cargo.toml"), "").unwrap();
+        let task = format!(
+            "Update a source file.\n<task_requirements>\n{}\n</task_requirements>",
+            serde_json::json!({
+                "version": 1,
+                "requirements": [{
+                    "id": "source",
+                    "description": "Check the edited source",
+                    "artifacts": [{"path":"file.rs", "kind":"source"}],
+                    "checks": [{"command":focused}],
+                }],
+            })
+        );
+        let messages = [serde_json::json!({"role":"user", "content":task})];
+        let result = observed(inferred, root, &messages, &mut None).await;
+        assert!(result.is_empty(), "{result}");
+        std::fs::write(
+            dir.path().join(".spiral-coder.md"),
+            format!("test_cmd: {inferred}\n"),
+        )
+        .unwrap();
+        assert!(!crate::project::is_inferred_test_command(root, inferred));
+
+        let result = observed(focused, root, &messages, &mut None).await;
+        assert!(result.contains("[auto-test] ✓ PASSED (exit 0)"), "{result}");
+        assert!(dir.path().join("focused-check").is_file());
+
+        let result = observed(configured, root, &messages, &mut None).await;
+        assert!(result.contains("[auto-test] ✓ PASSED (exit 0)"), "{result}");
+        assert!(dir.path().join("project-check").is_file());
+        std::fs::remove_file(dir.path().join("project-check")).unwrap();
+        let messages = [serde_json::json!({"role":"user", "content":"Update a source file."})];
+        let result = observed(configured, root, &messages, &mut None).await;
+        assert!(result.contains("[auto-test] ✓ PASSED (exit 0)"), "{result}");
+        assert!(dir.path().join("project-check").is_file());
+    }
+
     #[tokio::test]
     async fn edit_triggered_tests_use_the_run_cache_and_keep_native_status() {
         let dir = tempfile::tempdir().unwrap();

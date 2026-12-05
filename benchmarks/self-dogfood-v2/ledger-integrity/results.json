@@ -1,0 +1,298 @@
+{
+  "version": 1,
+  "id": "coupled-status-ledger-integrity",
+  "raw_evidence_visibility": "local",
+  "baseline_commit": "89f86a896252f318944accfdcf94fdce17fc7b31",
+  "executor_sha256": "3427afe1b65bbc1d1df9a7224c01773e827d0a14e99258e83aebeeade285d230",
+  "prompt_sha256": "9035c4da04f73236e589ea7feb7823c26544b3da09da240c744f0a0ae48b36fc",
+  "oracle_sha256": "741ee63fa5514986726e65edac80ba8b76c0ae7f4964b97c11592fafb6270a7c",
+  "visible_test_sha256": "aac0734fbfc4534a1f9f07683d425a354a7d751b0535dcef078b0ba771e9df53",
+  "model": {
+    "coder": "gpt-5.6-luna",
+    "observer": "gpt-5.6-luna"
+  },
+  "qualified": false,
+  "stop_reason": "iteration_limit",
+  "wire_requests": 36,
+  "roles": {
+    "coder": 24,
+    "observer": 12
+  },
+  "usage": {
+    "wire_requests": 36,
+    "charges": {
+      "task": 32,
+      "transport": 4
+    },
+    "requests_with_input_and_output": 0,
+    "provider_input_tokens": null,
+    "provider_output_tokens": null,
+    "estimated_input_tokens": 737814,
+    "sum_request_duration_ms": 356425
+  },
+  "iteration_wall_ms": 399264,
+  "iterations": [
+    {
+      "directory": "iteration-01",
+      "termination": "blocked",
+      "completed": false,
+      "task_requests": 16,
+      "wire_requests": 18,
+      "roles": {
+        "coder": 11,
+        "observer": 7
+      },
+      "progress": {
+        "changed_files": [
+          "src/coupled_status.rs",
+          "tests/coupled_status_ledger.rs"
+        ],
+        "newly_reproduced_baselines": [
+          "cargo test --locked --offline --test coupled_status_visible -q"
+        ],
+        "newly_verified": [],
+        "user_refusal": false
+      },
+      "pending_exact_checks": [
+        "cargo test --locked --offline --test coupled_status_visible -q",
+        "cargo test --locked --offline --test coupled_status --test coupled_status_ledger -q"
+      ],
+      "accepted_done": false
+    },
+    {
+      "directory": "iteration-02",
+      "termination": "report_incomplete",
+      "completed": false,
+      "task_requests": 16,
+      "wire_requests": 18,
+      "roles": {
+        "coder": 13,
+        "observer": 5
+      },
+      "progress": {
+        "changed_files": [],
+        "newly_verified": [
+          "cargo test --locked --offline --test coupled_status_visible -q"
+        ],
+        "user_refusal": false
+      },
+      "pending_exact_checks": [
+        "cargo test --locked --offline --test coupled_status --test coupled_status_ledger -q"
+      ],
+      "accepted_done": false
+    }
+  ],
+  "baseline_oracle": {
+    "passed": 6,
+    "total": 16,
+    "cases": {
+      "requests-missing": {
+        "passed": false,
+        "detail": "totals.task_requests: expected None, got 0"
+      },
+      "requests-null": {
+        "passed": false,
+        "detail": "totals.task_requests: expected None, got 0"
+      },
+      "requests-object": {
+        "passed": false,
+        "detail": "totals.task_requests: expected None, got 0"
+      },
+      "request-row-scalar": {
+        "passed": false,
+        "detail": "totals.task_requests: expected None, got 1"
+      },
+      "charge-unknown": {
+        "passed": false,
+        "detail": "totals.task_requests: expected None, got 0"
+      },
+      "charge-null": {
+        "passed": false,
+        "detail": "totals.task_requests: expected None, got 1"
+      },
+      "charge-number": {
+        "passed": false,
+        "detail": "totals.task_requests: expected None, got 1"
+      },
+      "report-malformed-work": {
+        "passed": false,
+        "detail": "totals.task_requests: expected None, got 0"
+      },
+      "valid-empty-ledger": {
+        "passed": true
+      },
+      "valid-legacy-charge": {
+        "passed": true
+      },
+      "valid-durable-precedence": {
+        "passed": true
+      },
+      "valid-report-fallback": {
+        "passed": true
+      },
+      "repeated-finalized-round": {
+        "passed": false,
+        "detail": "totals.task_requests: expected 1, got 2"
+      },
+      "valid-active-round-id-restart": {
+        "passed": true
+      },
+      "valid-interrupted-round-id-restart": {
+        "passed": true
+      },
+      "null-report-work-missing": {
+        "passed": false,
+        "detail": "totals.task_requests: expected None, got 0"
+      }
+    }
+  },
+  "operator_reference_oracle": {
+    "passed": 16,
+    "total": 16,
+    "cases": {
+      "requests-missing": {
+        "passed": true
+      },
+      "requests-null": {
+        "passed": true
+      },
+      "requests-object": {
+        "passed": true
+      },
+      "request-row-scalar": {
+        "passed": true
+      },
+      "charge-unknown": {
+        "passed": true
+      },
+      "charge-null": {
+        "passed": true
+      },
+      "charge-number": {
+        "passed": true
+      },
+      "report-malformed-work": {
+        "passed": true
+      },
+      "valid-empty-ledger": {
+        "passed": true
+      },
+      "valid-legacy-charge": {
+        "passed": true
+      },
+      "valid-durable-precedence": {
+        "passed": true
+      },
+      "valid-report-fallback": {
+        "passed": true
+      },
+      "repeated-finalized-round": {
+        "passed": true
+      },
+      "valid-active-round-id-restart": {
+        "passed": true
+      },
+      "valid-interrupted-round-id-restart": {
+        "passed": true
+      },
+      "null-report-work-missing": {
+        "passed": true
+      }
+    }
+  },
+  "candidate_oracle": {
+    "passed": 10,
+    "total": 17,
+    "cases": {
+      "requests-missing": {
+        "passed": true
+      },
+      "requests-null": {
+        "passed": true
+      },
+      "requests-object": {
+        "passed": true
+      },
+      "request-row-scalar": {
+        "passed": false,
+        "detail": "totals.task_requests: expected None, got 1"
+      },
+      "charge-unknown": {
+        "passed": false,
+        "detail": "totals.task_requests: expected None, got 0"
+      },
+      "charge-null": {
+        "passed": false,
+        "detail": "totals.task_requests: expected None, got 1"
+      },
+      "charge-number": {
+        "passed": false,
+        "detail": "totals.task_requests: expected None, got 1"
+      },
+      "report-malformed-work": {
+        "passed": true
+      },
+      "valid-empty-ledger": {
+        "passed": true
+      },
+      "valid-legacy-charge": {
+        "passed": true
+      },
+      "valid-durable-precedence": {
+        "passed": true
+      },
+      "valid-report-fallback": {
+        "passed": true
+      },
+      "repeated-finalized-round": {
+        "passed": false,
+        "detail": "totals.task_requests: expected 1, got 2"
+      },
+      "valid-active-round-id-restart": {
+        "passed": true
+      },
+      "valid-interrupted-round-id-restart": {
+        "passed": true
+      },
+      "null-report-work-missing": {
+        "passed": false,
+        "detail": "missing work source: expected None, got 'report.json'"
+      },
+      "measured-doc-examples": {
+        "passed": false,
+        "detail": "missing JSON output example for requests-object: totals.wire_requests=None"
+      }
+    }
+  },
+  "changed_paths": [
+    "src/coupled_status.rs",
+    "tests/coupled_status_ledger.rs"
+  ],
+  "candidate_patch_sha256": "fb9bbce0ba80d6c57b605ac43a3686d74df11556da6e31fa5c6476dc7c1b4819",
+  "observations": {
+    "post_edit_unscoped_automatic_test": "cargo test 2>&1",
+    "automatic_first_failure": "loopback listener denied by candidate environment",
+    "first_observer_type_errors": [
+      "response_contract.required: prose string",
+      "suggestions[0].based_on: scalar string"
+    ],
+    "repair_observer_type_error": "suggestions[0].based_on: scalar string",
+    "final_report_blocker": "acceptance evidence for completed criteria was incomplete"
+  },
+  "preflight_hashes": {
+    "frozen/design.json": "56092207b54b7bae78993dcb949cdd426a4860230c3225268d0fbb54629dedd8",
+    "frozen/native_work.json": "5d21beef81732d2144744aa3a36566e1907a75c99d44d7e1ec71925bf4e0dd60",
+    "frozen/launch.py": "9bb503b958ef7415f124fb99e665f8dbdff5efb5d1d620dba129d0159e809ba3",
+    "reference/src/coupled_status.rs": "2b18794ac77ef7da91ec131cad3d8d3df0265ad762eee98bc6a06a34232b4515",
+    "receipts/oracle-baseline.json": "17b2b526d4c07e5bbc0a6356bc5bfb8975d7e4b288a5c955ce07e0df91e529a4",
+    "receipts/oracle-reference.json": "e7247df2ec30c579a21388be87ea101a6001cef4170e1a55d3c3cae5a44ddf3b"
+  },
+  "harness_offline_verification": {
+    "rust_passed": 1428,
+    "rust_ignored": 2,
+    "tui_replay_passed": 27,
+    "tui_replay_total": 27,
+    "python_passed": 114,
+    "node_passed": 98
+  }
+}

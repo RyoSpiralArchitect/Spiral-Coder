@@ -411,12 +411,12 @@ Rules:\n\
 - Read retained diagnostics as well as short digests. A source path mentioned as data does not establish that the file exists.\n\
 - If evidence is weak, make quickest_check purely diagnostic.\n\
 - scores must be normalized 0..1 floats for: correctness, security, efficiency, readability\n\
-- response_contract.required should be true when the next coder turn must explicitly accept, override, or defer your primary suggestion\n\
+- response_contract.required is a JSON boolean: use true when the next Coder turn must explicitly accept, override, or defer your primary suggestion, otherwise false. Put explanations in response_contract.note.\n\
 - response_contract.focus_axes should name the dimensions that most need attention (correctness|security|efficiency|readability)\n\
 - response_contract.note should briefly explain when override/defer is acceptable\n\
 - Match kind to tool: search=search_files/glob/list_dir; read=read_file; edit=patch_file/apply_diff/write_file; verify=exec; done=done. clarify/abandon_path have no tool.\n\
 - quickest_check is an optional display string, not an object. Put tool arguments only in suggestions.suggested_args.\n\
-- suggestions.based_on should cite coarse facts only: task_obligations, execution_evidence, intent_anchor, recent_tool_results, recovery_stage, failure_kind\n\
+- Each suggestion's based_on is a JSON array of strings, for example [\"task_obligations\", \"execution_evidence\"]. Cite only coarse facts: task_obligations, execution_evidence, intent_anchor, recent_tool_results, recovery_stage, failure_kind.\n\
 - Keep suggestions advisory-only; do not claim you already executed anything.\n\n\
 reason_hint: {reason}\n\
 stuck packet:\n\
