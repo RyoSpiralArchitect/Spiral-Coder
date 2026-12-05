@@ -21,3 +21,27 @@ The external auditor measured 10/16 behavior cases and a missing documentation c
 The trace exposed an automatic whole-suite test after a successful scoped edit. Loopback listeners failed in the isolated candidate environment and the runtime sent the pair back to diagnosis. The next harness revision checks an inferred project test against the human task's declared check list before starting it. Explicit project overrides retain their priority. The Observer prompt also states the exact JSON types of `response_contract.required` and `based_on`; both fields caused format repairs in this episode.
 
 The executor was pinned separately and the operator oracle and source reference were outside the candidate tree. The builds shared a Cargo cache. For stricter evidence isolation, use a dependency cache with candidate package outputs cleared between reference and candidate runs. The relay recorded each wire receipt and the native ledger supplied estimates. Exact provider usage was unavailable.
+
+## Repeat with isolated build outputs
+
+The repeat started from the same candidate revision and frozen inputs, with the
+executor at `5937063`. The candidate started with an empty build target. The
+reference and the independent post-run build used separate targets. Probes
+under the same isolation profile confirmed that the candidate could read the
+visible fixture and that reads of the reference source, binary and oracle
+were denied.
+
+The pair again used 36 calls across two iterations. The source patch skipped
+the inferred whole-suite test. Coder ran the public check after the last edit
+and passed 2/2. Both iterations ended with an accepted blocked report. The
+candidate added duplicate-row reconciliation and reached **11/16** behavior
+cases. The independent build also passed the three authored tests, the three
+original status tests and the stock checks. The combined exact command still
+needed a post-edit native receipt, and the guide stayed pending. [Isolated run assessment](results-isolated.json)
+
+The trace also exposed a handoff that restored Diagnose after a native read
+recorded a declared test file as still absent. The local follow-up preserves
+the earlier diagnosis on that marked read. The regression reproduces the
+failure on the executor revision and passes on the follow-up, including a
+control for an ordinary failed read. The repeat measured the executor before
+this follow-up.
