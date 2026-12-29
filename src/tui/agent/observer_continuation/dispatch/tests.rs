@@ -275,10 +275,13 @@ async fn selected_native_read_is_first_and_once_with_omitted_wrong_or_parallel_c
         let think = "<think>\ngoal: Inspect both files\nstep: 1\ntool: read_file\nrisk: wrong path\ndoubt: unknown contents\nnext: read the requested file\nverify: inspect its bytes\n</think>";
         let text = format!("decision: accept\nreason: Inspect the selected file.\n\n{think}");
         let first = server.mock(|when, then| {
-            when.method(POST).path("/chat/completions").matches(|r| {
-                !String::from_utf8_lossy(r.body.as_deref().unwrap_or_default())
-                    .contains("selected_marker")
-            });
+            when.method(POST)
+                .path("/chat/completions")
+                .body_contains("ONCE_DECISION")
+                .matches(|r| {
+                    !String::from_utf8_lossy(r.body.as_deref().unwrap_or_default())
+                        .contains("selected_marker")
+                });
             then.status(200)
                 .header("content-type", "text/event-stream")
                 .body(response(&text, &calls));
@@ -286,7 +289,12 @@ async fn selected_native_read_is_first_and_once_with_omitted_wrong_or_parallel_c
         let second = server.mock(|when, then| {
             when.method(POST)
                 .path("/chat/completions")
-                .body_contains("selected_marker");
+                .body_contains("selected_marker")
+                .body_contains("RETAIN_ADVICE")
+                .matches(|r| {
+                    !String::from_utf8_lossy(r.body.as_deref().unwrap_or_default())
+                        .contains("ONCE_DECISION")
+                });
             then.status(200)
                 .header("content-type", "text/event-stream")
                 .body(response(&text, &[read("second", "other.txt")]));
@@ -296,6 +304,8 @@ async fn selected_native_read_is_first_and_once_with_omitted_wrong_or_parallel_c
         std::fs::write(dir.path().join("other.txt"), "other_marker").unwrap();
         let history = vec![
             json!({"role":"user","content":"Inspect both files selected.txt and other.txt."}),
+            json!({"role":"system","ui_context":true,"content":"<observer_advisory priority=\"soft\">RETAIN_ADVICE</observer_advisory>"}),
+            json!({"role":"system","ui_context":true,"content":"<observer_response_contract required=\"true\">ONCE_DECISION</observer_response_contract>"}),
             json!({"role":"assistant","accepted_plan":{"goal":"Inspect both files","steps":["Read selected.txt", "Read other.txt"],
                 "acceptance_criteria":["Both files were inspected"],"risks":"wrong path","assumptions":"files exist"}}),
         ];
@@ -340,6 +350,9 @@ async fn selected_native_read_is_first_and_once_with_omitted_wrong_or_parallel_c
             .iter()
             .filter(|m| m.get("observer_dispatch").is_some())
             .collect();
+        assert!(result.messages.iter().any(|m| m["content"]
+            .as_str()
+            .is_some_and(|s| s.contains("ONCE_DECISION"))));
         assert_eq!(selected.len(), 1);
         let receipt = &selected[0]["observer_dispatch"];
         assert_eq!(receipt["provider_call_count"], calls.len());

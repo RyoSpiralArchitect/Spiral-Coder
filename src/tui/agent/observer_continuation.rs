@@ -11,6 +11,16 @@ pub(super) use dispatch::{fresh_id, TranscriptReceipt};
 const ACCEPTED_READ: &str = "accepted_observer_read";
 pub(super) const EARLY_GATE_REFUSAL: &str = "[Observer selection refused before dispatch]";
 
+/// Only a native, UI-managed decision request expires with the first delivery.
+/// The advisory, user text and saved transcript remain available for follow-up.
+pub(super) fn is_decision_request(row: &Value) -> bool {
+    row["role"] == "system"
+        && row["ui_context"] == true
+        && row["content"]
+            .as_str()
+            .is_some_and(|s| s.starts_with("<observer_response_contract "))
+}
+
 pub(super) fn accepted_read_result(message: &Value) -> bool {
     message[super::recovery_focus::METADATA_KEY][ACCEPTED_READ] == Value::Bool(true)
 }

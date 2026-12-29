@@ -170,6 +170,7 @@
         { "kind": "observer_contains", "value": "\"required\":true" },
         { "kind": "coder_system_contains", "value": "[Observer response contract]" },
         { "kind": "coder_system_contains", "value": "accept | override | defer" },
+        { "kind": "coder_system_contains", "value": "tool: read_file" },
         { "kind": "coder_system_contains", "value": "Focus axes: security" },
         { "kind": "coder_system_contains", "value": "read_file(path=src/tui/prefs.rs)" }
       ]
@@ -2137,6 +2138,36 @@
           "kind": "coder_system_contains",
           "value": "cargo test --locked --bin spiral-coder -q"
         }
+      ]
+    },
+    {
+      "id": "observer-accept-selects-the-search-before-an-edit",
+      "prompt": "Find the CLI fixtures before adding regression coverage.",
+      "tags": ["tui", "observer", "suggestion"],
+      "coder_messages": [
+        { "role": "user", "content": "Find the CLI fixtures before adding regression coverage." },
+        { "role": "assistant", "content": "[GOVERNOR BLOCK] Identify a fixture before editing." }
+      ],
+      "observer_response": {
+        "summary": "Locate existing integration test fixtures.",
+        "response_contract": { "required": true },
+        "suggestions": [
+          {
+            "kind": "search",
+            "reason": "Identify the test launcher before writing the new CLI test.",
+            "confidence": 0.9,
+            "suggested_tool": "search_files",
+            "suggested_args": { "dir": "tests", "pattern": "Command::new", "case_insensitive": false }
+          }
+        ]
+      },
+      "checks": [
+        { "kind": "suggestion_parsed" },
+        { "kind": "hint_queued" },
+        { "kind": "contract_queued" },
+        { "kind": "coder_system_contains", "value": "pattern=Command::new" },
+        { "kind": "coder_system_contains", "value": "tool: search_files" },
+        { "kind": "coder_system_contains", "value": "Override for another action or different arguments" }
       ]
     },
     {

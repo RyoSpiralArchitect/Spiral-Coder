@@ -179,13 +179,9 @@ Fix: use --provider openai-compatible (or --provider mistral).",
     // Contract-only advice also needs the first raw provider reply for its
     // receipt. This flag grants no action; only a native Dispatch can select one.
     let record_first_decision = first_dispatch.is_some()
-        || messages.iter().any(|m| {
-            m["role"] == "system"
-                && m["ui_context"] == true
-                && m["content"]
-                    .as_str()
-                    .is_some_and(|s| s.starts_with("<observer_response_contract "))
-        });
+        || messages
+            .iter()
+            .any(observer_continuation::is_decision_request);
     let mut dispatch_refused = false;
     for iter in 0..max_iters
         .saturating_add(repair_iterations)

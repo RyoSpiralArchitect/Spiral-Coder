@@ -2560,7 +2560,7 @@ pub(crate) fn build_observer_response_contract_message(
     {
         None => format!("Accept follows {action} in your own words."),
         Some("done") => format!("Accept by authoring your own final report for {action}."),
-        Some(_) if paired => format!("Accept selects {action} through the normal gates."),
+        Some(tool) if paired => format!("Accept selects {action} with its exact arguments through the normal gates. On accept, use `tool: {tool}` in <think> and make that same call."),
         Some(_) => format!("If you accept, make {action} your first call."),
     };
     let mut details = String::new();
@@ -2576,7 +2576,7 @@ pub(crate) fn build_observer_response_contract_message(
     format!(
         "<observer_response_contract required=\"true\" source=\"{source}\">\n\
 [Observer response contract]\n\
-Start your reply at [Observer response] below, then give the next <plan> or visible planning text. Choose accept | override | defer. {accept} Override for another action or defer for a missing prerequisite.\n\
+Start your reply at [Observer response] below. Give the next <plan> only if needed. Choose accept | override | defer. {accept} Override for another action or different arguments. Defer for a missing prerequisite.\n\
 {details}[Observer response]\n\
 decision: accept|override|defer\n\
 reason: short justification\n\
@@ -3192,6 +3192,7 @@ mod tests {
         assert!(contract_msg.contains("[Observer response contract]"));
         assert!(contract_msg.contains("accept | override | defer"));
         assert!(contract_msg.contains("next <plan>"));
+        assert!(contract_msg.contains("tool: read_file"));
         assert!(!contract_msg.contains("read_file(path=src/tui/prefs.rs)"));
         assert!(contract_msg.contains("security"));
         assert!(contract_msg.contains("Explicitly accept, override, or defer."));
@@ -3205,6 +3206,7 @@ mod tests {
         let edit_hint = build_observer_suggestion_soft_hint(&edit).unwrap();
         let with_window = format!("{edit_hint}\n[Native verification handoff]");
         let paired = build_observer_response_contract_message(&edit, Some(&with_window));
+        assert!(paired.contains("tool: patch_file") && paired.contains("exact arguments"));
         assert_eq!(
             format!("{with_window}\n{paired}").matches(&literal).count(),
             1

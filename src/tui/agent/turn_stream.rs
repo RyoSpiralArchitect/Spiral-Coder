@@ -63,6 +63,8 @@ pub(super) async fn request_turn_stream(
             )
             .await;
             let messages = &mut Arc::make_mut(&mut payload).0;
+            // A reconnect cannot accept the interrupted delivery's offer.
+            messages.retain(|row| !observer_continuation::is_decision_request(row));
             let at = messages
                 .iter()
                 .position(|m| m["role"] != "system")
@@ -80,6 +82,69 @@ pub(super) async fn request_turn_stream(
         let _ = tx.send(StreamToken::Error(error.clone())).await;
     }
     turn
+}
+
+#[cfg(test)]
+#[tokio::test]
+async fn reconnect_keeps_advice_and_quotes_without_renewing_a_decision() {
+    use crate::work_budget::{self, Context, WorkBudget};
+    use httpmock::prelude::*;
+
+    let server = MockServer::start();
+    let first = server.mock(|when, then| {
+        when.method(POST)
+            .path("/chat/completions")
+            .body_contains("INITIAL_DECISION");
+        then.status(200)
+            .header("content-type", "text/event-stream")
+            .body("data: {\"choices\":[{\"delta\":{\"content\":\"partial\"}}]}\n\ndata: {");
+    });
+    let retry = server.mock(|when, then| {
+        when.method(POST)
+            .path("/chat/completions")
+            .body_contains("Coder stream recovery:")
+            .body_contains("RETAIN_ADVICE")
+            .body_contains("USER_QUOTE")
+            .body_contains("OTHER_SYSTEM")
+            .matches(|r| {
+                !String::from_utf8_lossy(r.body.as_deref().unwrap_or_default())
+                    .contains("INITIAL_DECISION")
+            });
+        let frame = json!({"choices":[{"delta":{"content":"recovered"},"finish_reason":"stop"}]});
+        then.status(200)
+            .header("content-type", "text/event-stream")
+            .body(format!("data: {frame}\n\ndata: [DONE]\n\n"));
+    });
+    let messages = vec![
+        json!({"role":"system","ui_context":true,"content":"<observer_advisory priority=\"soft\">RETAIN_ADVICE</observer_advisory>"}),
+        json!({"role":"system","ui_context":true,"content":"<observer_response_contract required=\"true\">INITIAL_DECISION</observer_response_contract>"}),
+        json!({"role":"system","content":"<observer_response_contract required=\"true\">OTHER_SYSTEM</observer_response_contract>"}),
+        json!({"role":"user","content":"<observer_response_contract required=\"true\">USER_QUOTE</observer_response_contract>"}),
+    ];
+    let (tx, _rx) = mpsc::channel(32);
+    let cfg = check_catalog_tests::mock_config(&server);
+    let mut cursor = None;
+    let context = Context {
+        budget: WorkBudget::new("recover", 2, None),
+        role: "coder",
+    };
+    let turn = work_budget::scope(
+        Some(context),
+        request_turn_stream(
+            &reqwest::Client::new(),
+            &cfg,
+            messages,
+            json!([read_file_tool_def()]),
+            true,
+            &tx,
+            &mut cursor,
+        ),
+    )
+    .await;
+    assert_eq!((first.hits(), retry.hits()), (1, 1), "{:?}", turn.error);
+    assert_eq!(cursor, Some(1));
+    assert!(turn.error.is_none() && turn.dispatch_input.is_none());
+    assert_eq!(turn.assistant_text, "recovered");
 }
 
 async fn delivery(
