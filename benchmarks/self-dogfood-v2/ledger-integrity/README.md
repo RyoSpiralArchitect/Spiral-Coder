@@ -283,3 +283,38 @@ The input contrast increased the estimated total from 710,786 to 712,601
 tokens on that fixed transcript. The fresh suffixes followed different
 paths. Provider token counts were unavailable. One pair cannot establish
 a change in success rate or cost.
+
+### After H and I, offline only
+
+[Saved-response checks and test variants](results-first-failure-offline.json)
+cover a separate change in executor 3db0a92. The harness can show the
+conditional sum 2 + 1 = 3 when one input label matches the asserted lookup
+and the two printed operands fit exactly. Both roles must still verify the
+default and trace which rows actually reach the assertion.
+
+On both tapes the comparison reached Observer at the first failure and
+after the recheck, and reached Coder before both diagnostic reads. H's
+29 actions and I's 28 actions, including the failed edit, produced the
+original file contents and blocked outcomes. No new model judgments were
+measured. An earlier offline copy of I stopped after 26 saved responses.
+The replay driver had moved Coder paths but left an Observer command
+pointing to the previous workspace. The corrected copy relocated both
+roles' working directories and retained the original Coder path typo.
+
+We separately varied three assertions on copies of the unchanged tests.
+All fixture inputs stayed fixed. The following cells count passes out of
+three. The original qualification scores are unchanged.
+
+| Assertions | Baseline | H | I | Earlier reference | Operator repair |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Original | 0 | 2 | 1 | 1 | 1 |
+| Count only | 0 | 3 | 1 | 1 | 1 |
+| Lookups only | 0 | 2 | 2 | 2 | 2 |
+| Count and lookups | 1 | 3 | 3 | 3 | 3 |
+
+Changing only the task count let I reach the next failing assertion.
+Line 70 expected a run-wide transport count. The existing per-round
+ledger values are zero and one. Line 91 also expected a different
+qualification key. Checking those existing fields with the corrected
+count let the tests pass on I without adding a public field. Even 3/3
+misses the null report work regression.
