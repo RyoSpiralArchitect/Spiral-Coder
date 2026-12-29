@@ -254,3 +254,121 @@ fn examples_ambiguous_or_present_keys_do_not_suggest_a_missing_field() {
         assert!(s.assertion.unwrap().key_difference.is_none(), "{output}");
     }
 }
+
+#[test]
+fn parallel_failure_order_does_not_hide_the_middle_operand_or_grant_proof() {
+    use crate::tui::agent::{build_failed_tool_output, inject_cwd};
+    use std::collections::BTreeMap;
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().canonicalize().unwrap();
+    let root = path.to_str().unwrap();
+    let contract = json!({"version":1,"requirements":[{"id":"format","description":"Fix display.",
+        "artifacts":[{"path":TEST,"kind":"test"}],"checks":[{"command":CHECK}]}]});
+    let text = format!("Fix display.\n<task_requirements>\n{contract}\n</task_requirements>");
+    let mut history = vec![json!({"role":"user","content":text})];
+    let contents = [
+        TEST_BYTES.to_owned(),
+        TEST_BYTES
+            .replace("renders", "counts")
+            .replace("false", "2"),
+        TEST_BYTES.replace("renders", "another"),
+    ]
+    .concat();
+    let (result, error) = crate::file_tools::tool_write_file(TEST, &contents, Some(root));
+    assert!(!error);
+    let mut focus = RecoveryFocus::default();
+    record(
+        &mut history,
+        &mut focus,
+        root,
+        "write",
+        "write_file",
+        json!({"path":TEST,"content":contents}),
+        result,
+    );
+    let runs = [
+        PANIC.to_string(),
+        PANIC
+            .replace("renders", "counts")
+            .replace(":2:5", ":5:5")
+            .replace("Null", "Number(3)")
+            .replace("false", "2"),
+        PANIC
+            .replace("renders", "another")
+            .replace(":2:5", ":8:5")
+            .replace("Null", "Bool(true)"),
+    ];
+    for order in [
+        [0, 1, 2],
+        [0, 2, 1],
+        [1, 0, 2],
+        [1, 2, 0],
+        [2, 0, 1],
+        [2, 1, 0],
+    ] {
+        let mut m = history.clone();
+        let mut f = focus.clone();
+        let gap = "\nprogress\n".repeat(90);
+        let stderr = order.map(|idx| runs[idx].as_str()).join(&gap);
+        let output = inject_cwd(
+            &build_failed_tool_output("running 3 tests", &stderr, 101),
+            &format!("cwd: {root}"),
+            None,
+        );
+        assert!(output.contains("output omitted"));
+        record(
+            &mut m,
+            &mut f,
+            root,
+            "failure",
+            "exec",
+            json!({"command":CHECK}),
+            output,
+        );
+        let mut result = m.pop().unwrap();
+        f.retain_assertion_rows(&m, &mut result, root, "running 3 tests", &stderr);
+        assert_eq!(result["rust_assertion_rows"].as_array().unwrap().len(), 3);
+        m.push(result);
+        assert!(crate::task_origin::provider_messages(&m)
+            .last()
+            .unwrap()
+            .get("rust_assertion_rows")
+            .is_none());
+        let view = |messages: &[Value]| {
+            json!(task_obligations::project_at(
+                messages,
+                Some(CHECK),
+                Some(root)
+            ))
+        };
+        let loaded: Vec<Value> = serde_json::from_slice(&serde_json::to_vec(&m).unwrap()).unwrap();
+        let work = view(&loaded);
+        assert_eq!(work["pending_exact_checks"], json!([CHECK]));
+        assert_eq!(work["required_diagnostic_read"]["path"], TEST);
+        let observed: BTreeMap<_, _> = work["authored_test_failure"]["sites"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|s| {
+                assert_eq!(s["assertion"]["check_call_id"], "failure");
+                (
+                    s["line"].as_u64().unwrap(),
+                    s["assertion"]["left"].as_str().unwrap(),
+                )
+            })
+            .collect();
+        assert_eq!(
+            observed,
+            BTreeMap::from([(2, "Null"), (5, "Number(3)"), (8, "Bool(true)")])
+        );
+        let rows = &mut m.last_mut().unwrap()["rust_assertion_rows"];
+        rows[0]["name"] = json!("foreign");
+        rows[1]["line"] = json!(999);
+        rows[2]["left"] = json!("String(private)");
+        assert!(view(&m)["authored_test_failure"]["sites"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|s| s.get("assertion").is_none()));
+    }
+}

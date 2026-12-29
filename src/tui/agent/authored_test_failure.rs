@@ -82,8 +82,9 @@ impl AuthoredTestFailure {
         &mut self,
         messages: &[Value],
         workspace: &str,
+        tests: &AuthoredTests,
     ) {
-        assertion::attach(self, messages, workspace);
+        assertion::attach(self, messages, workspace, tests);
     }
 
     pub(in crate::tui::agent) fn include_fixture_context(&mut self, workspace: &str) {

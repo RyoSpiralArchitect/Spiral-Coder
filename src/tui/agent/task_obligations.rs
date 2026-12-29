@@ -267,9 +267,8 @@ pub(crate) fn project_at(
     {
         tests.include_workspace_review_source(messages, workspace);
         if let Some(failure) = &mut obligations.authored_test_failure {
-            failure.include_source(tests);
+            failure.include_assertions(messages, workspace, tests);
             failure.include_fixture_context(workspace);
-            failure.include_assertions(messages, workspace);
         }
     }
     if let (Some(followup), Some(root)) = (

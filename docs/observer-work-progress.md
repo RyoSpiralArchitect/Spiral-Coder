@@ -178,6 +178,12 @@ When the observed source constructs a corresponding JSON object, the Observer
 can compare its visible keys with the test lookup and explain which side to
 check against the task. Confirm the result by running the real command.
 
+Several Rust tests can panic in a different order each run. For up to four
+reported sites in one declared test file, the native runner pairs each
+short comparison with its own location before shortening console output.
+This keeps a clipped middle failure available at the first handoff. The
+same failed command still needs diagnosis and a successful recheck.
+
 On a report turn with every exact check pending and no current check to cite,
 the Coder can see how to carry all plan criteria forward. A pass before the
 last edit belongs in the history. Citing it as current proof still fails.

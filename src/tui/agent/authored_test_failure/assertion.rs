@@ -4,12 +4,15 @@ use super::{
     baseline_failure, panic_name, recovery_progress,
     recovery_snapshot::numbered_correlated_results, relative_path, AuthoredTestFailure, Site,
 };
-use crate::tui::agent::requirement_proof;
+use crate::tui::agent::requirement_proof::{self, AuthoredTests};
 use serde::Serialize;
 use serde_json::Value;
 
 #[path = "json_keys.rs"]
 mod json_keys;
+
+#[path = "assertion_capture.rs"]
+mod capture;
 
 #[cfg(test)]
 #[path = "assertion_tests.rs"]
@@ -64,7 +67,13 @@ fn operands<'a>(
     ))
 }
 
-pub(super) fn attach(failure: &mut AuthoredTestFailure, messages: &[Value], root: &str) {
+pub(super) fn attach(
+    failure: &mut AuthoredTestFailure,
+    messages: &[Value],
+    root: &str,
+    tests: &AuthoredTests,
+) {
+    failure.include_source(tests);
     if !failure.path.ends_with(".rs") || !failure.sites.iter().any(|s| s.test_name.is_some()) {
         return;
     }
@@ -86,23 +95,27 @@ pub(super) fn attach(failure: &mut AuthoredTestFailure, messages: &[Value], root
     let Some(output) = result["content"].as_str().filter(|s| s.len() <= 65536) else {
         return;
     };
-    // The native diagnostic digest repeats headers and can omit operands.
-    // Match within the actual streams only. Keep the stream separator so
-    // two truncated fragments cannot be joined into a single comparison.
-    let lines: Vec<_> = output
-        .lines()
-        .skip_while(|line| !matches!(*line, "stdout:" | "stdout (tail):" | "stderr:"))
-        .collect();
-    for site in &mut failure.sites {
-        let Some((left, right)) = operands(&lines, site, &failure.path, root) else {
-            continue;
-        };
-        site.assertion = Some(Comparison {
-            check_call_id: check.id.clone(),
-            left: left.into(),
-            right: right.into(),
-            key_difference: None,
-        });
+    if result.get("rust_assertion_rows").is_some() {
+        capture::restore(failure, result, root, &check.id);
+        failure.include_source(tests);
+    } else {
+        // The native digest repeats headers and can omit operands. Only match
+        // complete blocks in one stream, including for older session formats.
+        let lines: Vec<_> = output
+            .lines()
+            .skip_while(|line| !matches!(*line, "stdout:" | "stdout (tail):" | "stderr:"))
+            .collect();
+        for site in &mut failure.sites {
+            let Some((left, right)) = operands(&lines, site, &failure.path, root) else {
+                continue;
+            };
+            site.assertion = Some(Comparison {
+                check_call_id: check.id.clone(),
+                left: left.into(),
+                right: right.into(),
+                key_difference: None,
+            });
+        }
     }
     if !failure
         .sites

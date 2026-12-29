@@ -46,6 +46,13 @@ enum ArtifactKind {
 }
 
 impl Contract {
+    pub(super) fn names_test(&self, path: &str) -> bool {
+        self.requirements
+            .iter()
+            .flat_map(|r| &r.artifacts)
+            .any(|a| a.path == path && matches!(a.kind, ArtifactKind::Test))
+    }
+
     pub(super) fn has_baseline_failure(&self) -> bool {
         self.requirements
             .iter()

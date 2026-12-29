@@ -2334,8 +2334,16 @@ It requires a later read of a declared Rust source file and a complete
 `json!` object in the observed lines. Native assembly checks the read body,
 line count and byte count against the workspace and parses at most 64 KiB of
 source. It omits ambiguous matches and never supplies a replacement key.
-Only the check and read receipts persist. These fields confer no authority
-to edit or complete a task.
+For multiple panics in a declared Rust test, the failed native tool message
+can include local `rust_assertion_rows`. At the workspace root, the executor
+matches at most four digest sites in source line order against separate
+stdout and stderr streams before display clipping, with a combined input
+limit of 128 KiB. A row holds the test name, line and two scalar strings.
+The projection matches each row back to the same current check, digest
+location and name. Older sessions can supply intact displayed comparisons.
+The provider message adapter removes the local rows. Only the derived
+advisory comparison reaches the prompt. Recovery, edit and completion
+authority are unchanged.
 
 For a localized panic in a declared Rust test, native prompt assembly can attach
 `authored_test_failure.fixture_context`. It quotes the setup through the panic

@@ -71,6 +71,7 @@ pub fn provider_messages(messages: &[Value]) -> Vec<Value> {
                 object.remove("strategy_recall");
                 object.remove("iteration_handoff");
                 object.remove("test_counts");
+                object.remove("rust_assertion_rows");
                 object.remove("blocked_report");
             }
             message
