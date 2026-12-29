@@ -106,6 +106,30 @@ fn observer_wrong_diagnostic_target_is_repaired_consistently_after_resume() {
         assert!(prompt.contains("based_on is a JSON array of strings"));
         assert!(!prompt.contains("Observer action repair: attempt"));
     }
+    // D returned a review card twice. Neither its prose nor its score can
+    // name a tool, specify arguments or grant forwarding confidence.
+    let review = json!({"summary":"Inspect the failing test",
+        "response_contract":{"required":true,"focus_axes":["correctness"],"note":"Read first."},
+        "suggestions":[{"kind":"read","title":"Check failure","score":0.98,
+            "to_coder":"Read test_greet.py with read_file.","reason":"The check failed.",
+            "based_on":["task_obligations"]}]}).to_string();
+    let card = replay_observer_next_action_case(&mut app, "last-fail", "diagnose", &review).unwrap();
+    let browser = crate::observer_action::evaluate(crate::observer_action::Request {
+        packet:json!({}),messages:messages.clone(),test_command:None,lang:"en".into(),
+        reason:"diagnose".into(),response:Some(review),final_summary:None,repair_native:true,
+    });
+    assert!(card.pending_observer_hint.is_none() && card.pending_observer_contract.is_none());
+    assert!(browser.hint.is_none() && browser.response_contract.is_none());
+    for prompt in [card.observer_prompt, browser.prompt] {
+        assert!(prompt.contains("Required keys of suggestions[0]"));
+        assert!(prompt.contains("\"suggested_args\"") && prompt.contains("\"confidence\""));
+    }
+    for repair in [card.observer_repair_prompt.unwrap(), browser.repair_prompt.unwrap()] {
+        let feedback = repair.split_once("Validator feedback").unwrap().1;
+        assert!(feedback.contains("read_file") && feedback.contains("test_greet.py"));
+        assert!(feedback.contains("suggested_tool") && feedback.contains("confidence"));
+        assert!(feedback.contains("suggested_args must be a JSON object"));
+    }
     let right = suggestion_response("read", "read_file", json!({"path":"./test_greet.py"}));
     for (field, invalid) in [
         ("/response_contract/required", json!("Accept this mandatory diagnostic read")),

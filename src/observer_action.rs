@@ -369,12 +369,15 @@ fn validate_action(
         if remaining == Some(0) {
             return Some(format!("{EXHAUSTED} Schema feedback: {issue}").into());
         }
-        if issue.starts_with("suggested_args for read_file:") {
+        if issue.starts_with("suggested_args for read_file:")
+            || issue == "suggested_args must be a JSON object"
+            || issue.starts_with("suggested_tool is required for kind=read")
+        {
             if let Some(required) =
                 agent::task_obligations::project(messages, test_command).required_diagnostic_read
             {
                 let args = json!({"path": required.path});
-                return Some(format!("{issue}. The current native diagnosis requires reading the reported file first. If proposing a tool, return one read_file suggestion. Its complete arguments can be {args}. Omit optional line bounds or narrow the range.").into());
+                return Some(format!("{issue}. The current native diagnosis requires reading the reported file first. If proposing a tool, return one read_file suggestion. Set suggested_tool to read_file and suggested_args to {args}. Supply reason, your own numeric confidence, and based_on as a string array. Omit optional line bounds or narrow the range.").into());
             }
         }
         return Some(issue.into());
