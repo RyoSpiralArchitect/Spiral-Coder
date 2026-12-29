@@ -2302,6 +2302,10 @@ one success per reply containing at least one primary contrast, divided by
 replies with a contrast opportunity. `operand_fraction`, `sum_fraction`
 and `omission_control_fraction` each count primary mentions among replies
 where that particular field was measured. Patch-only turns have their own counts.
+`sample_wire_indices` locates each entry of `cue_sequence` in the same scope's
+zero-based request order, including transport wires. `cue_changes` counts
+stronger, steady and weaker transitions between consecutive samples. Fewer
+than two observations give a null change count.
 Missing measurements or incomplete ledgers leave the corresponding aggregate
 null. Free paraphrases can miss and exact quotes can still be wrong. These
 are communication and source-fit measurements, never an estimate of a

@@ -68,6 +68,8 @@ class CoupledRunMetricsTest(unittest.TestCase):
         self.assertIsNone(signals["omission_control_fraction"])
         self.assertEqual(signals["native_supplements"], 1)
         self.assertEqual(signals["cue_sequence"], ["normal", "remind", "refocus"])
+        self.assertEqual(signals["sample_wire_indices"], [2, 3, 4])
+        self.assertEqual(signals["cue_changes"], {"stronger": 2, "steady": 0, "weaker": 0})
         self.assertEqual(signals["by_signal"]["omitted_count"], {"primary": 1, "summary_only": 1})
         self.assertEqual(signals["by_signal"]["patch_preview"], {"mismatch": 1})
         cases[1]["cue"] = "suggested_by_model"
@@ -107,6 +109,18 @@ class CoupledRunMetricsTest(unittest.TestCase):
         for invalid in [observer(omission_control="primary"), observer(**quantity, omission_control="bad")]:
             with self.assertRaisesRegex(ValueError, "Observer signal"):
                 observer_signals([invalid])
+
+    def test_recorded_cue_changes_skip_unmeasured_requests_and_stop_at_last_sample(self):
+        def observer(level):
+            return dict(role="observer", status="completed", charge="task",
+                        observer_signal=dict(cue=level, output_pair="primary", supplemented=False))
+
+        one = [observer("refocus")]
+        self.assertIsNone(observer_signals(one)["cue_changes"])
+        series = one + [dict(role="coder"), observer("remind"), observer("remind"), observer("normal")]
+        measured = observer_signals(series)
+        self.assertEqual(measured["sample_wire_indices"], [0, 2, 3, 4])
+        self.assertEqual(measured["cue_changes"], {"stronger": 0, "steady": 1, "weaker": 2})
 
     def test_reports_per_role_and_preserves_unknowns_across_rounds(self):
         self.manifest.update(

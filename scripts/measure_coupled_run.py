@@ -58,8 +58,8 @@ def observer_signals(requests):
     def anchors(s):
         return (s.get("omission_control", s.get("omitted_count")), s.get("repeated_flag"))
 
-    samples = []
-    for r in requests:
+    samples, indices = [], []
+    for index, r in enumerate(requests):
         s = r.get("observer_signal")
         if s is None:
             continue
@@ -76,6 +76,7 @@ def observer_signals(requests):
                 or (s["supplemented"] and not any(v in ("summary_only", "missing") for v in anchors(s)))):
             raise ValueError("Invalid Observer signal or request binding")
         samples.append(s)
+        indices.append(index)
     if not samples:
         return None
     contrasts = [s for s in samples if any(k in s for k in offered)]
@@ -87,6 +88,12 @@ def observer_signals(requests):
         values = [s[key] for s in samples if key in s]
         return values.count("primary") / len(values) if values else None
 
+    # Compare actually recorded cue strengths. Do not invent a following
+    # decision for a final sample or infer a result for a skipped wire.
+    sequence = [s["cue"] for s in samples]
+    levels = [cues.index(cue) for cue in sequence]
+    steps = [b - a for a, b in zip(levels, levels[1:])]
+
     return {
         "observer_requests": sum(r["role"] == "observer" for r in requests),
         "sampled_requests": len(samples),
@@ -97,7 +104,13 @@ def observer_signals(requests):
         "sum_fraction": primary_fraction("omitted_count"),
         "omission_control_fraction": primary_fraction("omission_control"),
         "native_supplements": sum(s["supplemented"] for s in samples),
-        "cue_sequence": [s["cue"] for s in samples],
+        "sample_wire_indices": indices,
+        "cue_sequence": sequence,
+        "cue_changes": {
+            "stronger": sum(d > 0 for d in steps),
+            "steady": steps.count(0),
+            "weaker": sum(d < 0 for d in steps),
+        } if steps else None,
         "by_signal": {k: dict(Counter(s[k] for s in samples if k in s))
                       for k in ("count_operands", *offered, "patch_preview")},
     }

@@ -66,6 +66,93 @@ fn existing_repository_replay_cases_remain_executable() {
 }
 
 #[test]
+fn replay_reports_the_native_patch_preview_without_admitting_a_tool() {
+    use crate::work_budget::{Cue, ObserverSignal, PatchPreview};
+    let mut spec = load_spec(&repository_spec_path()).unwrap();
+    let template = spec
+        .cases
+        .iter()
+        .find(|c| c.id == "observer-contrast-checks-patch-against-complete-read")
+        .unwrap()
+        .clone();
+    let variants = [
+        (
+            "mismatch",
+            "stale heading",
+            "beta",
+            Some(PatchPreview::Mismatch),
+            Cue::Remind,
+        ),
+        ("rejected", "alpha", "alpha", None, Cue::Normal),
+        (
+            "noop",
+            "alpha",
+            "alpha",
+            Some(PatchPreview::Unchanged),
+            Cue::Remind,
+        ),
+        (
+            "changes",
+            "alpha",
+            "beta",
+            Some(PatchPreview::Changes),
+            Cue::Normal,
+        ),
+    ];
+    spec.cases = variants
+        .iter()
+        .map(|(id, search, replace, preview, _)| {
+            let mut case = template.clone();
+            case.id = id.to_string();
+            let proposal = &mut case.observer_response["suggestions"][0];
+            if *id == "noop" {
+                proposal["suggested_tool"] = serde_json::json!("apply_diff");
+                proposal["suggested_args"] = serde_json::json!({
+                    "path":"sample.txt", "diff":format!("@@\n-{search}\n+{replace}\n")
+                });
+            } else {
+                proposal["suggested_args"]["search"] = serde_json::json!(search);
+                proposal["suggested_args"]["replace"] = serde_json::json!(replace);
+            }
+            case.checks = vec![
+                TuiReplayCheck::SuggestionParsed,
+                if preview.is_some() {
+                    TuiReplayCheck::HintQueued
+                } else {
+                    TuiReplayCheck::HintNotQueued
+                },
+            ];
+            case
+        })
+        .collect();
+    let root = tempfile::tempdir().unwrap();
+    let path = root.path().join("replay.json");
+    std::fs::write(&path, serde_json::to_string(&spec).unwrap()).unwrap();
+    let report = replay_spec_for_test(&path, root.path(), &root.path().join("out")).unwrap();
+    assert_eq!(report.summary.passed, variants.len());
+    for (case, (id, _, _, preview, next)) in report.cases.iter().zip(variants) {
+        assert_eq!(case.id, id);
+        // Identical patch_file text enters existing action repair. A valid
+        // diff can independently preview as leaving the full text unchanged.
+        if preview.is_none() {
+            assert!(case.artifacts.observer_repair_prompt_path.is_some());
+            assert!(case.metrics.observer_signal.is_none());
+            continue;
+        }
+        let signal = case.metrics.observer_signal.unwrap();
+        assert_eq!(
+            signal,
+            ObserverSignal {
+                patch_preview: preview,
+                ..Default::default()
+            }
+        );
+        assert_eq!(signal.next_cue(), next);
+    }
+    assert!(!root.path().join("sample.txt").exists());
+}
+
+#[test]
 fn invalid_check_diagnostics_include_valid_shapes_without_accepting_the_case() {
     let source = load_spec(&repository_spec_path()).unwrap();
     for invalid in [
