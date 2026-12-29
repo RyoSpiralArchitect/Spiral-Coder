@@ -310,15 +310,18 @@ pub(crate) fn prompt(packet: &Value) -> String {
         ""
     };
     let obligations = &packet["task_obligations"];
-    let absent_test = if brief.absent_test.is_some()
-        && brief.next_coder_turn == "work"
+    let setup = &obligations["task_requirements"]["cargo_test_setup"];
+    let ordinary_work = brief.next_coder_turn == "work"
         && obligations["required_diagnostic_read"].is_null()
         && obligations["required_recheck"].is_null()
-        && obligations["report_repair"].is_null()
-    {
-        "A native read found absent_test missing. Within scope and approval, create it before dependent checks. Offer one concrete case and its fixture control.\n"
+        && obligations["report_repair"].is_null();
+    let absent_test = if ordinary_work && setup.is_object() {
+        let guidance = crate::tui::agent::task_obligations::cargo_setup_guidance(setup);
+        format!("{guidance}For a test design without literal Rust, give a no-tool clarification naming a discriminating case and its control.\n")
+    } else if ordinary_work && brief.absent_test.is_some() {
+        "A native read found absent_test missing. Within scope and approval, create it before dependent checks. Offer one concrete case and its fixture control.\n".to_owned()
     } else {
-        ""
+        String::new()
     };
     let observed_cli = if brief.observed_cli.is_some() {
         crate::tui::agent::task_obligations::OBSERVED_CLI_GUIDANCE

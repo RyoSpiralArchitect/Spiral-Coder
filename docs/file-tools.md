@@ -1,5 +1,17 @@
 # File edit diagnostics
 
+## Paging a Coder read
+
+A single unsigned Coder read with a valid start and an oversized end can select
+the first 200 lines of that interval. The UI shows the requested and selected
+bounds before admission. The native call and all checks use the selected window.
+The usual character limit, EOF handling, approval and path checks still apply.
+Continue from the actual returned lines if more context is needed.
+
+This selection is limited to complete Coder turns. It leaves accepted Observer
+actions, signed calls, Google endpoints and batches untouched. The file tool
+and Observer validator still reject oversized intervals supplied directly.
+
 `patch_file` and `apply_diff` report rejected anchors with numbered excerpts from
 the text they inspected. Missing anchors show the closest informative line context
 and the file tail when it is outside that context. Punctuation-only anchors show

@@ -1234,7 +1234,11 @@ exposes it as `format_recovery` for the shared Web evaluator; TUI records a
 diagnostic even if the action is subsequently rejected. Accepted envelopes keep
 the unmodified original in `Message.raw_content`; rejected ones retain their
 original display text. The
-classification only describes JSON framing. Existing suggestion and evidence
+classification only describes JSON framing. For a single optional read proposal,
+`repeated_read_closers` records removal of one extra trailing `]}` pair after a
+strictly parsed object ending in the same pair. It requires an explicit false
+response contract and preserves the original read arguments. No other recovery
+is applied to that response. Existing suggestion and evidence
 validation still decide whether advice can be forwarded; no new tool authority,
 confidence or native proof is stored.
 `TuiReplayCheck` also supports `suggestion_not_parsed` and `hint_not_queued`
@@ -1628,6 +1632,21 @@ The Coder's shared task JSON occupies a separate line from follow-up guidance.
 An action command clears both observations. Refused tool calls and pending
 approvals provide no new observation. These hints grant no approval, edit or
 verification credit. Required diagnosis, rechecks and reporting retain priority.
+
+During ordinary work, the native prompt builder can derive
+`task_requirements.cargo_test_setup` for a single declared integration test
+selected by name in a non-baseline Cargo check. It checks metadata for a
+plain `tests/<name>.rs` path under a real tests directory in the runtime workspace.
+The advisory evaluator never opens a workspace supplied by an Observer packet.
+The hint identifies a missing test before the dependent check. For a requested
+guide with observed examples, it also suggests capturing actual command output
+from the authored test before the final edit. It retires once the relevant
+artifacts have native edits. No read, write, verification or approval is granted.
+
+For oversized single Coder reads, `read_window_selected` records the call ID,
+start, requested end and selected end before admission. The selected interval
+is the one retained in native call arguments. Only a correlated successful
+result supplies observation evidence. See [paging rules](file-tools.md).
 
 An Observer reply with a path-only edit for a declared test can be projected
 to `clarify` when the Coder has an eligible work turn. The same applies to

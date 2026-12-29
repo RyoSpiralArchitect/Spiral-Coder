@@ -4,6 +4,19 @@ use super::{evidence_packet, final_handoff, task_harness};
 use serde::Serialize;
 use serde_json::Value;
 
+/// Share the same scheduling advice with both roles. Never copy a path or a
+/// command from a caller-supplied Observer packet into instructions.
+pub(crate) fn cargo_setup_guidance(setup: &Value) -> String {
+    let mut guidance = String::new();
+    if setup["missing_on_disk"] == true {
+        guidance.push_str("The declared test_path is absent in this workspace. The final Cargo check selects its name. Create the scoped test with write_file before that check. Reuse an observed sibling fixture and launcher. Compare each original behavior rule to the source, including branches outside the visible failure. Keep the existing safety and diagnosis gates. ");
+    }
+    if setup["example_output_requested"] == true {
+        guidance.push_str("For the requested guide examples, print short labeled excerpts of actual parsed CLI results in the test. If still needed and permitted, capture them with a separate targeted cargo test using -- --nocapture before editing the guide. Never substitute expected constants. Repeat the exact checks after the guide edit. ");
+    }
+    guidance
+}
+
 pub(crate) const OBSERVED_CLI_GUIDANCE: &str = "observed_cli records the exact env! key used to launch a binary in a sibling test. Reuse that key for the same CLI. Verify public fields and avoid assuming diagnostic wording the task did not specify.\n";
 
 pub(crate) const EXPLICIT_TEST_CASE_GUIDANCE: &str = "For each explicit_cases item in the original test requirement, identify the input that isolates it, the verified positive control, and the current public test that distinguishes the two outcomes. Implement missing cases while there is room for an edit and verification. A case map cites test functions; the assertions determine what they actually cover.\n";
@@ -51,7 +64,7 @@ pub(crate) const SUBTEST_GUIDANCE: &str = "Use reported_subtests as quoted obser
 pub(crate) const UNCHANGED_PATCH_GUIDANCE: &str = "unchanged_after_patch records the same labeled assertions before and after one successful source edit. Trace one failing input from the public entry to the edited branch. Inspect the caller or earlier return that selects the branch, and how its result is consumed. Identify a bounded observation that distinguishes a skipped branch from an ineffective change before revising the same helper again. If caller is present, inspect its quoted guarded error arm at error_arm_line. Follow the edited function through via, when present, to the caller. Compare the error actually propagated with the condition that converts it to the public result. Use caller.read_file for missing context before another change to the helper. The matching results alone do not identify the cause.";
 
 pub(crate) const DIAGNOSTIC_FOLLOWUP_GUIDANCE: &str = "The native diagnostic_followup links the current failed check with a completed read of its failure location. Use the returned observations to state the specific missing fact. Choose one different bounded observation that could distinguish likely causes, such as comparing the actual and expected result for the one failing case. A different file or line range must address an identified gap. If current evidence already supports a repair, make it in the allowed scope. Keep the original check pending for after the repair. The read and this comparison supply no completion proof.";
-pub(crate) const SOURCE_REPAIR_GUIDANCE: &str = "Use the linked failed check, test read and implementation read to identify the accepted control, the single changed condition, and what the repair must preserve. When a declaration is visible but its use site is missing, search for its qualified name inside that file and read the matching lines. Use known evidence for validation and preserve the output contract for fields still unknown. Apply a shared rule where it covers every in-scope branch with the same preconditions. Ground the edit in the current source. Recheck both outcomes with the original exact command after the edit. These reads grant no proof or approval.";
+pub(crate) const SOURCE_REPAIR_GUIDANCE: &str = "Use the linked failed check, test read and implementation read to identify the accepted control, the single changed condition, and what the repair must preserve. When a declaration is visible but its use site is missing, search for its qualified name inside that file and read the matching lines. Use known evidence for validation and preserve the output contract for fields still unknown. Map every related rule from the original request to the branches already visible. Prefer one focused edit covering the adjacent supported cases, even when the reproducer tests only one of them. Use a shared rule only for matching preconditions. Name any remaining branch and a test that would expose it. Recheck both outcomes with the original exact command after the edit. These reads grant no proof or approval.";
 const UNITTEST_COMPARISON_GUIDANCE: &str = "When diagnostic_followup.unittest_comparison is present, its arguments are a runnable exec for the single failing method. If the clipped assertion difference is the missing fact, select diagnostic_followup.comparison_check_id alone with exec when the available tool offers check_id. Otherwise use the exact full arguments from the specified cwd. Include any checks_to_refresh in the remaining verification work. The minus and plus lines are the first and second operands of the observed assertion. Use the test read to identify actual and expected. A nonzero exit can still reveal the difference. Use the differing fields to locate the source to repair. Keep the original exact check pending.";
 const AUTHORED_TEST_GUIDANCE: &str = "For each case in task_requirements.authored_tests, start with a passing fixture, change one condition and assert the public result. Would the test catch removal of the intended check? For uniqueness, duplicate an existing value while preserving counts and other fields. For order, linkage or identity, compare two distinct valid records in order. To test a path type, preserve its recorded path and replace only that component. Use the original contents for a valid symlink. Isolate dangling links and missing data. Match shared_requirements to code branches. Treat review_source as context. Edits still require native evidence and approval. Fill assertion gaps before final checks and report remaining gaps.\n";
 
@@ -232,6 +245,14 @@ pub(crate) fn project_at(
     workspace: Option<&str>,
 ) -> TaskObligations {
     let mut obligations = project_advisory(messages, test_cmd, workspace);
+    if let Some(workspace) = workspace {
+        obligations.task_requirements.cargo_test_setup =
+            super::requirement_proof::CargoTestSetup::project(
+                workspace,
+                crate::task_origin::root_user_text(messages),
+                &obligations,
+            );
+    }
     if let (Some(workspace), Some(tests)) =
         (workspace, &mut obligations.task_requirements.authored_tests)
     {

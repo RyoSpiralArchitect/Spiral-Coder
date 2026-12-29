@@ -148,7 +148,13 @@ impl Contract {
             ),
             super::ActivePlan::CloseoutOnly(_) => {}
         }
-        if let Some(absent) = requirements
+        if let Some(setup) = &requirements.cargo_test_setup {
+            let setup = json!(setup);
+            prompt.push_str(&format!(
+                "\n[Cargo test setup]\n{setup}\n{}",
+                super::task_obligations::cargo_setup_guidance(&setup)
+            ));
+        } else if let Some(absent) = requirements
             .authored_tests
             .as_ref()
             .and_then(|tests| tests.absent_test.as_ref())

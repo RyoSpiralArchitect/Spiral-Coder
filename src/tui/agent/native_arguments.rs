@@ -2,6 +2,36 @@
 use crate::streaming::ToolCallData;
 use serde_json::Value;
 
+/// Page a single unsigned Coder read before admission. Only a smaller prefix of
+/// the same interval is eligible. All subsequent gates see the actual bounds.
+pub(super) fn page_read(call: &mut ToolCallData, base_url: &str) -> Option<Value> {
+    use crate::{file_tools::read_range::ReadRequest, streaming::provider_metadata};
+    if call.name != "read_file"
+        || !call.can_rewrite()
+        || provider_metadata::is_google_endpoint(base_url)
+    {
+        return None;
+    }
+    let args = serde_json::from_str::<crate::structured_output::UniqueValue>(&call.arguments)
+        .ok()?
+        .0;
+    if !args.as_object()?.keys().all(|key| match key.as_str() {
+        "path" => args[key].as_str().is_some_and(|s| !s.trim().is_empty()),
+        "start_line" | "end_line" => args[key].is_u64(),
+        _ => false,
+    }) {
+        return None;
+    }
+    let request = serde_json::from_value::<ReadRequest>(args).ok()?;
+    let window = request.first_window()?;
+    let receipt = serde_json::json!({
+        "call_id":call.id, "start_line":window["start_line"],
+        "requested_end_line":request.end_line, "end_line":window["end_line"]
+    });
+    call.arguments = window.to_string();
+    Some(receipt)
+}
+
 pub(super) fn block_invalid_turn(
     messages: &mut Vec<Value>,
     text: &str,
@@ -51,6 +81,81 @@ mod tests {
             arguments: arguments.into(),
             thought_signature: None,
         }
+    }
+
+    #[test]
+    fn oversized_read_uses_the_same_first_window_as_a_manual_retry() {
+        use crate::file_tools::read_range::{execute_args, matches_range_header};
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path().to_str();
+        let name = "ledger.rs";
+        std::fs::write(
+            dir.path().join(name),
+            (1..=410).map(|i| format!("line {i}\n")).collect::<String>(),
+        )
+        .unwrap();
+        for (start, end) in [(130, 400), (1, 240), (200, 430)] {
+            let args = serde_json::json!({"path":name,"start_line":start,"end_line":end});
+            assert!(execute_args(&args, root).1);
+            let mut action = call("read_file", &args.to_string());
+            let receipt = page_read(&mut action, "http://localhost:8111").unwrap();
+            let last = start + 199;
+            assert_eq!(
+                receipt,
+                serde_json::json!({"call_id":"native","start_line":start,
+                "end_line":last,"requested_end_line":end})
+            );
+            let manual = serde_json::json!({"path":name,"start_line":start,"end_line":last});
+            let actual: Value = serde_json::from_str(&action.arguments).unwrap();
+            assert_eq!(actual, manual);
+            let (output, failed) = execute_args(&actual, root);
+            assert!(!failed);
+            assert_eq!(output, execute_args(&manual, root).0);
+            assert!(matches_range_header(
+                &action.arguments,
+                output.lines().next().unwrap()
+            ));
+            assert!(!matches_range_header(
+                &args.to_string(),
+                output.lines().next().unwrap()
+            ));
+            assert_eq!(output.lines().last().unwrap(), format!("line {last}"));
+            assert!(page_read(&mut action, "").is_none());
+        }
+    }
+
+    #[test]
+    fn paging_never_changes_other_arguments_or_signed_reads() {
+        let wide = r#"{"path":"file","end_line":201}"#;
+        for raw in [
+            r#"{"path":"file","start_line":0,"end_line":300}"#,
+            r#"{"path":"file","end_line":200}"#,
+            r#"{"path":"file","start_line":null,"end_line":210}"#,
+            r#"{"path":"file","end_line":"210"}"#,
+            r#"{"path":"file","end_line":201,"end_line":250}"#,
+            r#"{"path":"file","end_line":201,"unknown":true}"#,
+            r#"{"path":"file","path":"other","end_line":201}"#,
+            r#"{"path":" ","end_line":210}"#,
+        ] {
+            let mut a = call("read_file", raw);
+            assert!(page_read(&mut a, "").is_none(), "{raw}");
+            assert_eq!(a.arguments, raw);
+        }
+        let mut a = call("read_file", wide);
+        assert!(page_read(
+            &mut a,
+            "https://generativelanguage.googleapis.com/v1beta/openai"
+        )
+        .is_none());
+        a.thought_signature = crate::streaming::provider_metadata::ThoughtSignature::from_call(
+            &serde_json::json!({"extra_content":{"google":{"thought_signature":"sig"}}}),
+        )
+        .unwrap();
+        assert!(page_read(&mut a, "").is_none());
+        assert_eq!(a.arguments, wide);
+        assert!(page_read(&mut call("write_file", wide), "").is_none());
+        let mut a = call("read_file", wide);
+        assert_eq!(page_read(&mut a, "").unwrap()["end_line"], 200);
     }
 
     #[test]

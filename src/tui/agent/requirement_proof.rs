@@ -7,6 +7,8 @@ use std::collections::{BTreeMap, BTreeSet};
 
 mod authored_tests;
 pub(super) use authored_tests::AuthoredTests;
+mod cargo_test_setup;
+pub(super) use cargo_test_setup::CargoTestSetup;
 mod test_closeout;
 pub(super) use test_closeout::blocked_test_cases;
 pub(super) use test_closeout::test_names;
@@ -180,6 +182,8 @@ pub(crate) struct Status {
     pub(super) document_ending: Option<DocumentEnding>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(super) authored_tests: Option<AuthoredTests>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(super) cargo_test_setup: Option<CargoTestSetup>,
     requirements: Vec<Value>,
 }
 

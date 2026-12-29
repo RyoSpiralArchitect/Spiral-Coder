@@ -2233,6 +2233,68 @@
           "value": "Run a valid fixture first, then change just the parent ID and assert rejection."
         }
       ]
+    },
+    {
+      "id": "observer-repeated-closing-pair-read",
+      "prompt": "Repair the recovery handoff.",
+      "tags": [
+        "observer",
+        "framing-recovery"
+      ],
+      "coder_messages": [
+        {
+          "role": "user",
+          "content": "Repair the recovery handoff."
+        },
+        {
+          "role": "assistant",
+          "content": "[GOVERNOR BLOCK] New verification failure requires diagnosis."
+        }
+      ],
+      "observer_response": "{\"summary\": \"Read the failed source location.\", \"response_contract\": {\"required\": false, \"focus_axes\": [\"correctness\"]}, \"suggestions\": [{\"kind\": \"read\", \"reason\": \"Diagnose before editing.\", \"confidence\": 0.9, \"suggested_tool\": \"read_file\", \"suggested_args\": {\"path\": \"src/tui/agent/recovery.rs\", \"start_line\": 10, \"end_line\": 30}}]}]}",
+      "checks": [
+        {
+          "kind": "suggestion_parsed"
+        },
+        {
+          "kind": "hint_queued"
+        },
+        {
+          "kind": "coder_system_contains",
+          "value": "start_line=10"
+        },
+        {
+          "kind": "coder_system_contains",
+          "value": "end_line=30"
+        }
+      ]
+    },
+    {
+      "id": "observer-repeated-closing-pair-edit-rejected",
+      "prompt": "Repair the recovery handoff.",
+      "tags": [
+        "observer",
+        "framing-recovery"
+      ],
+      "coder_messages": [
+        {
+          "role": "user",
+          "content": "Repair the recovery handoff."
+        },
+        {
+          "role": "assistant",
+          "content": "[GOVERNOR BLOCK] New verification failure requires diagnosis."
+        }
+      ],
+      "observer_response": "{\"summary\": \"Change an implementation.\", \"response_contract\": {\"required\": false}, \"suggestions\": [{\"kind\": \"edit\", \"reason\": \"Change this expression.\", \"confidence\": 0.95, \"suggested_tool\": \"patch_file\", \"suggested_args\": {\"path\": \"src/lib.rs\", \"search\": \"let x = 1;\", \"replace\": \"let x = 0;\"}}]}]}",
+      "checks": [
+        {
+          "kind": "suggestion_not_parsed"
+        },
+        {
+          "kind": "hint_not_queued"
+        }
+      ]
     }
   ]
 }
