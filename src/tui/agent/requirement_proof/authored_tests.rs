@@ -6,6 +6,7 @@ use serde::Serialize;
 use std::collections::{BTreeMap, BTreeSet};
 
 mod accepted_review;
+mod cargo_binary;
 mod fixture_input;
 mod link_fixture;
 mod review_source;
@@ -27,6 +28,8 @@ pub(crate) struct AuthoredTests {
     review_source: Option<review_source::ReviewSource>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(in crate::tui::agent) fixture_input: Option<fixture_input::FixtureInput>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(in crate::tui::agent) observed_cli: Option<cargo_binary::Observation>,
 }
 
 impl AuthoredTests {
@@ -81,6 +84,9 @@ impl AuthoredTests {
     ) {
         self.include_accepted_review(messages, tool_root);
         self.review_source = review_source::project(self, messages, context, tool_root);
+        if baselines_ready {
+            self.observed_cli = cargo_binary::project(self, messages, context, tool_root);
+        }
         if baselines_ready && self.has_explicit_cases() {
             self.fixture_input = fixture_input::project(self, messages, context, tool_root);
         }
@@ -202,6 +208,7 @@ pub(super) fn project(contract: &Contract, actions: &[ActionEvidence]) -> Option
         shared_requirements,
         review_source: None,
         fixture_input: None,
+        observed_cli: None,
     })
 }
 

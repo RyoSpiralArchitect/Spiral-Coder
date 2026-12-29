@@ -374,14 +374,19 @@ fn build_next_action_body(
             failure.remove("fixture_context");
             failure.remove("fixture_observation");
         }
-        if let Some(source) = obligations
+        if let Some(tests) = obligations
             .get_mut("task_requirements")
             .and_then(|requirements| requirements.get_mut("authored_tests"))
-            .and_then(|tests| tests.get_mut("review_source"))
             .and_then(serde_json::Value::as_object_mut)
         {
-            // Keep the receipt identity while the decision brief carries its bytes.
-            source.remove("source");
+            // The decision brief already quotes the launcher and the test source.
+            tests.remove("observed_cli");
+            if let Some(source) = tests
+                .get_mut("review_source")
+                .and_then(serde_json::Value::as_object_mut)
+            {
+                source.remove("source");
+            }
         }
     }
     view["task_horizon"] = crate::observer_action::strategy::general_horizon(packet);

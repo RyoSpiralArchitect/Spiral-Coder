@@ -4,6 +4,8 @@ use super::{evidence_packet, final_handoff, task_harness};
 use serde::Serialize;
 use serde_json::Value;
 
+pub(crate) const OBSERVED_CLI_GUIDANCE: &str = "observed_cli records the exact env! key used to launch a binary in a sibling test. Reuse that key for the same CLI. Verify public fields and avoid assuming diagnostic wording the task did not specify.\n";
+
 pub(crate) const EXPLICIT_TEST_CASE_GUIDANCE: &str = "For each explicit_cases item in the original test requirement, identify the input that isolates it, the verified positive control, and the current public test that distinguishes the two outcomes. Implement missing cases while there is room for an edit and verification. A case map cites test functions; the assertions determine what they actually cover.\n";
 pub(crate) const FIXTURE_INPUT_GUIDANCE: &str = "fixture_input links the pending test to a JSON input actually named by its fixture helper. If the record layout is the missing fact, inspect data_path once or reuse data_read_call_id. Use the prescribed producer to build a valid control for one explicit case, check its public result, then change only the condition under test. The sample describes one fixture. Follow the current diagnosis and recheck first.\n";
 pub(crate) const NULLABLE_COMPARISON_GUIDANCE: &str = "For a nullable_comparison, write down what each recorded side must contain when the underlying input is present and when it is absent. From valid controls for both states, change one recorded side or one component at a time, including known-to-null and null-to-known mismatches. Check the constraints on still-known data before propagating an unknown result. Follow the original rule for which fields must agree.\n";
@@ -510,6 +512,14 @@ pub(super) fn prompt_for(obligations: &TaskObligations, messages: &[Value]) -> O
         .is_some_and(|t| t.fixture_input.is_some())
     {
         prompt.push_str(FIXTURE_INPUT_GUIDANCE);
+    }
+    if obligations
+        .task_requirements
+        .authored_tests
+        .as_ref()
+        .is_some_and(|t| t.observed_cli.is_some())
+    {
+        prompt.push_str(OBSERVED_CLI_GUIDANCE);
     }
     if obligations
         .task_requirements

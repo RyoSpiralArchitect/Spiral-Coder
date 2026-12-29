@@ -59,6 +59,8 @@ struct Brief<'a> {
     #[serde(skip_serializing_if = "Option::is_none")]
     fixture_input: Option<&'a Value>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    observed_cli: Option<&'a Value>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     ordered_record_requirement: Option<&'a str>,
     #[serde(skip_serializing_if = "std::collections::BTreeMap::is_empty")]
     explicit_test_cases: std::collections::BTreeMap<&'a str, &'a Value>,
@@ -144,6 +146,9 @@ fn project(packet: &Value) -> Brief<'_> {
         immediate_admission_block: block,
         fixture_input: packet["task_obligations"]["task_requirements"]["authored_tests"]
             .get("fixture_input")
+            .filter(|v| v.is_object()),
+        observed_cli: packet["task_obligations"]["task_requirements"]["authored_tests"]
+            .get("observed_cli")
             .filter(|v| v.is_object()),
         admitted_plan_fields: fields,
         authored_test_failure: packet["task_obligations"]
@@ -299,6 +304,11 @@ pub(crate) fn prompt(packet: &Value) -> String {
     } else {
         ""
     };
+    let observed_cli = if brief.observed_cli.is_some() {
+        crate::tui::agent::task_obligations::OBSERVED_CLI_GUIDANCE
+    } else {
+        ""
+    };
     let accepted_test =
         &packet["task_obligations"]["task_requirements"]["authored_tests"]["accepted_review"];
     let accepted_test = if accepted_test.is_object() {
@@ -333,7 +343,7 @@ pub(crate) fn prompt(packet: &Value) -> String {
             )
         })
         .unwrap_or_default();
-    format!("{fixture_repair}[Observer decision brief]\n{}\n{follow_up}{observed}{plan}{after_diagnosis}{comparison}{source_repair}{failure_site_guidance}{fixture_guidance}{caller_read}{test_guidance}{accepted_test}{link_review}{fixture_input}{document_ending}{ordered_output}{explicit_cases}{nullable_comparisons}{unchanged_patch}\
+    format!("{fixture_repair}[Observer decision brief]\n{}\n{follow_up}{observed}{plan}{after_diagnosis}{comparison}{source_repair}{failure_site_guidance}{fixture_guidance}{caller_read}{test_guidance}{accepted_test}{link_review}{fixture_input}{observed_cli}{document_ending}{ordered_output}{explicit_cases}{nullable_comparisons}{unchanged_patch}\
 Keep the admitted goal and acceptance criteria. In the primary reason cite what changed in native evidence, which obligation remains, and how the next result will decide the following action. For an information gap, name the missing fact and why the retained evidence cannot settle it. Choose one action that fits the remaining requests. Each pending exact check needs its own exec turn and receipt.\n\
 Honor required_diagnostic_read, required_recheck and approval decisions. A governor refusal records no execution; pending approval needs a decision. Offer executable edits only with concrete supported bytes. Otherwise suggest a bounded observation or no-tool clarification.\n{test_review}",
         serde_json::to_string(&brief).expect("decision brief serializes"))

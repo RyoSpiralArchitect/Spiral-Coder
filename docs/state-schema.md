@@ -1603,6 +1603,14 @@ intervening free function that propagates the edited function's result with
 consumer. They establish neither name resolution nor runtime reachability.
 Test design guidance asks both roles to preserve declared path names when
 exercising filesystem type validation, so a naming rule cannot mask the fault.
+While a declared Rust integration test is unwritten and the baseline is
+ready, `authored_tests.observed_cli` can carry the Cargo environment key from
+a sibling integration test. The projection uses a complete native read of
+up to 16 KiB, records the path, call ID and line of `Command::new(env!(...))`,
+and omits the hint when different launch keys are observed. A subsequent
+read or edit replaces the old observation and an action command clears it.
+This is a syntactic example for both roles. It grants no verification credit.
+
 An Observer reply with a path-only edit for a declared test can be projected
 to `clarify` when the Coder has an eligible work turn. The same applies to
 a whole-file Rust test proposal whose literal content fails to parse as a
