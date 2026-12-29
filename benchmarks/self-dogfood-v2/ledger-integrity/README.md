@@ -426,3 +426,54 @@ inconsistent combinations for diagnosis. D counted one request when
 `completed` was true and two when false, regardless of the termination
 string. A counted two in all four cases. The independent operator repair
 counted one in all four. These extra measurements are outside qualification.
+
+## Can the Observer propose a test that separates two explanations?
+
+The [eight Observer draws and offline controls](results-observer-signal.json)
+used three recorded inputs from X at d2db473. Each condition received one
+Luna response at each listed checkpoint. The legacy prompts reverse the
+new contrast and role cue. The middle condition keeps the contrast with
+the prior system message. At 19 the adaptive cue was still at normal, so
+the two new conditions were identical and shared one draw. Later prompts
+used X's recorded history, independently of the new answers.
+
+| Wire | Legacy | Contrast with prior system | Adaptive |
+| --- | --- | --- | --- |
+| 19 | Required test read | Same input as adaptive | Required test read |
+| 26 | Required test read | Required test read | Required test read |
+| 31 | Correct count | Seek clarification | Correct count and qualification key |
+
+All eight primary reasons mentioned 3 versus 2. Two gave the literal sum,
+five described the calculation in words and one stated the effect.
+**None proposed changing one input and gave two different predictions.**
+At 26 the middle condition misplaced the omitted field in its summary.
+At 31 the adaptive summary advised repairing the source even though the
+proposed diff only changed tests. Native replay recovered one extra closing
+pair locally and forwarded all eight reasons verbatim. No live Coder ran.
+
+The three authored tests passed 1/3 on an untouched copy against the saved
+X CLI. The legacy action at 31 passed 1/3, the clarification left 1/3
+unchanged and the adaptive diff passed 2/3. Line 70 then observed null at
+`totals.transport_requests`. A separate operator control checked the two
+per-iteration ledger values, 0 and 1, and passed 3/3. This control earns
+no model credit. One draw per cell cannot establish a cue effect.
+
+### Offline follow-up at ffc8343
+
+The [revised signal](../../../docs/state-schema.md#observer-contrast-and-cue-strength)
+separates mention of both counts, a literal sum and two predictions.
+Filling only the omitted charge with `task` predicts 3→3 under defaulting
+and 2→3 under explicit-only counting. All three archived CLIs gave 3→3.
+The Observer now sees the Coder as the editor. A current source read can
+also reveal an unmeasured lookup immediately after the failing assertion.
+In Y, the Observer at 31 and the Coder at 32 both received the line 70
+comparison. Seven of the eight standalone responses were measurable.
+The clarification carried no tool. All seven retained both counts and
+none named the intervention together with both predictions.
+
+Y replayed 34 saved responses. The cue moved from normal to remind to
+refocus at 19, 26 and 31. Z replaced only the two Observer responses at
+19 and 26 with their saved adaptive answers. Both still requested the
+same read and put the counts in the primary reason. At 31 the cue stayed
+at remind. Each replay retained the same 28 operations, final files and
+blocked outcome. These are delivery checks with fixed Coder responses.

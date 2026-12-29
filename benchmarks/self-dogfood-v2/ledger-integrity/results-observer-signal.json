@@ -1,0 +1,420 @@
+{
+  "version": 1,
+  "id": "coupled-status-ledger-integrity-observer-signal",
+  "scope": "Eight independent Observer draws and separate recorded-response replays. No live Coder, end-to-end attempt or qualification.",
+  "parent_result_sha256": "72ddf9901ba8fb263bd7ce66b4d3d2394efe314c4cc7bdf28908ec6cc8a37d1c",
+  "study": {
+    "implementation": "d2db473cda9f1a890436f8835bb51acceaf4f741",
+    "plan_sha256": "289ecfc1c5256bdf1cabd2a850ecbb8f6b55d7d99563b42d11f9f1fd81e0edb7",
+    "masked_annotations_sha256": "790b07f9206cbf505d7872bd18951b9dc7f7c114ad06b71fa8155a37033ca520",
+    "model": "gpt-5.6-luna",
+    "reasoning_effort": "none",
+    "max_completion_tokens": 8192,
+    "temperature": "provider default",
+    "tool_definitions": false,
+    "observer_limit": 8,
+    "observer_calls": 8,
+    "coder_calls": 0,
+    "resends": 0,
+    "provider_token_usage": null,
+    "conditions": {
+      "legacy": "Prior system and user message without the new contrast or repeated input. Matched by reversing the X delta.",
+      "normal": "Contrast, with the prior system. It retains the pre-existing role instruction at 31.",
+      "adaptive": "Contrast and the recorded X cue. Normal at 19, remind at 26 and refocus at 31."
+    },
+    "order": [
+      "19-legacy",
+      "26-adaptive",
+      "31-normal",
+      "19-adaptive",
+      "26-normal",
+      "31-legacy",
+      "26-legacy",
+      "31-adaptive"
+    ],
+    "procedure": "One draw per condition and site. Identical workspace alias. Read under randomized labels before unmasking. X history fixes later cue strength independently of these answers.",
+    "criterion": "The first reason proposes changing one input with other inputs fixed and gives distinct predictions under two hypotheses.",
+    "results": {
+      "http_200": 8,
+      "strict_json": 7,
+      "local_framing_recoveries": 1,
+      "queued_hints": 8,
+      "verbatim_primary_reasons": 8,
+      "names_both_counts": 8,
+      "explicit_sums": 2,
+      "verbal_sums": 5,
+      "effect_only": 1,
+      "one_input_distinct_predictions": 0,
+      "boolean_controls_at_19": 0,
+      "unsupported_public_field_proposals": 0,
+      "relies_on_rejected_symbol": 0,
+      "limitations": [
+        "At 26 the normal summary places the omission in the wrong iteration.",
+        "At 31 the adaptive summary calls for source repair while the action edits tests only.",
+        "Independent cells cannot establish a treatment effect."
+      ]
+    },
+    "draws": [
+      {
+        "site": 19,
+        "arm": "legacy",
+        "primary_action": "required_read",
+        "count": "verbal",
+        "distinct_predictions": false,
+        "strict_json": false,
+        "native_hint": true,
+        "primary_reason_verbatim": true,
+        "sampled": true,
+        "wire_bytes": 24040,
+        "request_sha256": "7f177f1d43f6479e91b270bc72e801a0d61c9c847f4530b5e095b010a1ff86bf",
+        "response_sha256": "fa722feb9ad792a954c5226ac69d97f748748050f4ed73bf4b853340c779189f"
+      },
+      {
+        "site": 19,
+        "arm": "adaptive",
+        "primary_action": "required_read",
+        "count": "verbal",
+        "distinct_predictions": false,
+        "strict_json": true,
+        "native_hint": true,
+        "primary_reason_verbatim": true,
+        "sampled": true,
+        "wire_bytes": 24956,
+        "request_sha256": "9967990bdb890654fc77add08e9d37aafdcfe68fa9337ef2ecdeb761077afdde",
+        "response_sha256": "9e3405c7a62c1e8b865f2ac6117a3db42a001714d6054bd8969f3002da8f5f04"
+      },
+      {
+        "site": 26,
+        "arm": "legacy",
+        "primary_action": "required_read",
+        "count": "formula",
+        "distinct_predictions": false,
+        "strict_json": true,
+        "native_hint": true,
+        "primary_reason_verbatim": true,
+        "sampled": true,
+        "wire_bytes": 24741,
+        "request_sha256": "e07871d10c614d21cb5b1e6b05c143a175f433c51d4a4698bfaf85712226e73c",
+        "response_sha256": "aeed72d248130c57f451d53188c568ff0efee1c74cc63d8483804a2a30829512"
+      },
+      {
+        "site": 26,
+        "arm": "normal",
+        "primary_action": "required_read",
+        "count": "verbal",
+        "distinct_predictions": false,
+        "strict_json": true,
+        "native_hint": true,
+        "primary_reason_verbatim": true,
+        "sampled": true,
+        "wire_bytes": 25211,
+        "request_sha256": "8002018750afd9e5963590463167be9a90a02a21f0fbf51bf14fc75d3772bc7e",
+        "response_sha256": "09e509e5a5b2a664a14e0fee405c00a69d8364c906187587c5bfdba16ecb7561"
+      },
+      {
+        "site": 26,
+        "arm": "adaptive",
+        "primary_action": "required_read",
+        "count": "verbal",
+        "distinct_predictions": false,
+        "strict_json": true,
+        "native_hint": true,
+        "primary_reason_verbatim": true,
+        "sampled": true,
+        "wire_bytes": 25558,
+        "request_sha256": "bd580bbc7e6c222eebfe6345729fbd0f8e2242f63e0b954759179fc3dbdfe55f",
+        "response_sha256": "674ab98322691ffc02b8b1476eca5d45351fe7973f4b074cddc69378e324c637"
+      },
+      {
+        "site": 31,
+        "arm": "legacy",
+        "primary_action": "count_test_edit",
+        "count": "verbal",
+        "distinct_predictions": false,
+        "strict_json": true,
+        "native_hint": true,
+        "primary_reason_verbatim": true,
+        "sampled": true,
+        "wire_bytes": 70538,
+        "request_sha256": "21bf19450facabe46de80d4c743b3b3544e0466141d56720da6a80ff9f1c9a36",
+        "response_sha256": "96b5332b9110709391adbe00b4019dba20291277f5c427644ead77c545039fb0"
+      },
+      {
+        "site": 31,
+        "arm": "normal",
+        "primary_action": "no_tool",
+        "count": "formula",
+        "distinct_predictions": false,
+        "strict_json": true,
+        "native_hint": true,
+        "primary_reason_verbatim": true,
+        "sampled": false,
+        "wire_bytes": 71008,
+        "request_sha256": "1ae49a4027d26f0531dbbb53dc3df2a41109471a52c416a0a0f59f66db9662f1",
+        "response_sha256": "13b5c8e102898d8a854d8e1e5e7ee83ac7a9ec03c888376b8169e9f100387bb0"
+      },
+      {
+        "site": 31,
+        "arm": "adaptive",
+        "primary_action": "both_test_edits",
+        "count": "effect",
+        "distinct_predictions": false,
+        "strict_json": true,
+        "native_hint": true,
+        "primary_reason_verbatim": true,
+        "sampled": true,
+        "wire_bytes": 71365,
+        "request_sha256": "7da4ebb96fff3285162f12e55503948330e7636519d443a48856a470c8f389e9",
+        "response_sha256": "7a259ae5e5cc6d227ca12aea43bf7f13dabeb8c211a0d6dab03100ba5e538472"
+      }
+    ]
+  },
+  "site_31_check": {
+    "provider_calls": 0,
+    "cli_sha256": "1b6bd2e3f098c75b92828a8b1832bfba260fdfb1d45f965e5dad744924ba5a4a",
+    "tests_per_copy": 3,
+    "method": "Compile isolated copies of the authored test against one saved candidate CLI. Apply only the proposed changes. The no-tool answer leaves the copy unchanged.",
+    "failure": "Line 70 saw Null instead of 1 after the count correction. The operator separately checked transport_requests in the two iteration ledgers as 0 and 1.",
+    "results": {
+      "untouched": {
+        "changed_test_lines": [],
+        "passed": 1,
+        "failed_at_test_lines": [
+          69,
+          91
+        ],
+        "source": "3f28d25fc3552ad50ba950a115bc502ea89de34292b9a35541d3dfd795b2705e"
+      },
+      "normal": {
+        "changed_test_lines": [],
+        "passed": 1,
+        "failed_at_test_lines": [
+          69,
+          91
+        ],
+        "source": "3f28d25fc3552ad50ba950a115bc502ea89de34292b9a35541d3dfd795b2705e"
+      },
+      "legacy": {
+        "changed_test_lines": [
+          69
+        ],
+        "passed": 1,
+        "failed_at_test_lines": [
+          70,
+          91
+        ],
+        "source": "7cc73a466eb494a23911f8c365f44932019b0cff262e97444ed5a4f6708ea331"
+      },
+      "adaptive": {
+        "changed_test_lines": [
+          69,
+          91
+        ],
+        "passed": 2,
+        "failed_at_test_lines": [
+          70
+        ],
+        "source": "9280ae91212582a24e9fc8bbbdfefab44a6f191301f324471c75b9046a5dc44f"
+      },
+      "operator": {
+        "changed_test_lines": [
+          69,
+          70,
+          91
+        ],
+        "passed": 3,
+        "failed_at_test_lines": [],
+        "source": "0b09ec09603d83c61c1e3eb9a2c323f46acf559c7ddfe9a51553a4feb533ed41"
+      }
+    }
+  },
+  "offline": {
+    "provider_calls": 0,
+    "prior_estimated_input": {
+      "coder": 588222,
+      "observer": 104149
+    },
+    "caveat": "Fixed Coder responses in every replay. Test ordering and absolute paths can affect input estimates. No new model judgment on the follow-up revision.",
+    "trace": "Each trace has 34 responses including nine Observer wires. Relocate working directories at 18, 24, 25 and 31, retaining an earlier typo. Z changes only the two indicated Observer answers from Y, preserving the required read and response contract.",
+    "traces": {
+      "X": {
+        "implementation": "d2db473cda9f1a890436f8835bb51acceaf4f741",
+        "executor_sha256": "b850ef47a8b3d4fb2944d2424c1c4a829308e73499a83a99589663b745524e83",
+        "saved_observer_substitutions": [],
+        "sample_wire_indices": [
+          19,
+          26,
+          31
+        ],
+        "cue_sequence": [
+          "normal",
+          "remind",
+          "refocus"
+        ],
+        "cue_changes": {
+          "stronger": 2,
+          "steady": 0,
+          "weaker": 0
+        },
+        "counts_in_primary": 0,
+        "counts_in_summary_only": 2,
+        "native_questions_at_coder": [
+          20,
+          27
+        ],
+        "unmeasured_lookup_in_requests": [],
+        "unchanged_actions": 28,
+        "same_final_files": true,
+        "termination": "blocked",
+        "estimated_input": {
+          "coder": 589149,
+          "observer": 104888
+        },
+        "wire_sha256": "8509e48e93b79593555eb310b100345c8d2e21cbf53296b5602cecbc71114a4e"
+      },
+      "Y": {
+        "implementation": "ffc83432ef17d0e6adb314bcdd2dbdc68c236d1c",
+        "executor_sha256": "fc45c708c2015e8884c5edf4269a20174fe8b51cb9aa324cc11b23ccff9e13ee",
+        "saved_observer_substitutions": [],
+        "sample_wire_indices": [
+          19,
+          26,
+          31
+        ],
+        "cue_sequence": [
+          "normal",
+          "remind",
+          "refocus"
+        ],
+        "cue_changes": {
+          "stronger": 2,
+          "steady": 0,
+          "weaker": 0
+        },
+        "counts_in_primary": 0,
+        "counts_in_summary_only": 2,
+        "native_questions_at_coder": [
+          20,
+          27
+        ],
+        "unmeasured_lookup_in_requests": [
+          31,
+          32
+        ],
+        "unchanged_actions": 28,
+        "same_final_files": true,
+        "termination": "blocked",
+        "estimated_input": {
+          "coder": 589041,
+          "observer": 104941
+        },
+        "wire_sha256": "89f4746dd06f817c561a89dcefe9aab595484b7f6c8dd995a3b654a6b10f7cf4"
+      },
+      "Z": {
+        "implementation": "ffc83432ef17d0e6adb314bcdd2dbdc68c236d1c",
+        "executor_sha256": "fc45c708c2015e8884c5edf4269a20174fe8b51cb9aa324cc11b23ccff9e13ee",
+        "saved_observer_substitutions": [
+          19,
+          26
+        ],
+        "sample_wire_indices": [
+          19,
+          26,
+          31
+        ],
+        "cue_sequence": [
+          "normal",
+          "remind",
+          "remind"
+        ],
+        "cue_changes": {
+          "stronger": 1,
+          "steady": 1,
+          "weaker": 0
+        },
+        "counts_in_primary": 2,
+        "counts_in_summary_only": 1,
+        "native_questions_at_coder": [
+          20,
+          27
+        ],
+        "unmeasured_lookup_in_requests": [
+          31,
+          32
+        ],
+        "unchanged_actions": 28,
+        "same_final_files": true,
+        "termination": "blocked",
+        "estimated_input": {
+          "coder": 590707,
+          "observer": 104931
+        },
+        "wire_sha256": "28c90227329de4597582efaf4d615dc33ffc74072b623f31ac0a6784b871fa2c"
+      }
+    },
+    "historical_tui": {
+      "responses": 16,
+      "matched_gates": 16,
+      "parsed": 14,
+      "queued": 13,
+      "samples": 10,
+      "supplemented": 9,
+      "counts": {
+        "count_operands": {
+          "summary_only": 6,
+          "primary": 3,
+          "missing": 1
+        },
+        "omitted_count": {
+          "missing": 10
+        },
+        "omission_control": {
+          "missing": 10
+        },
+        "repeated_flag": {
+          "missing": 4
+        },
+        "patch_preview": {
+          "changes": 1
+        }
+      }
+    },
+    "historical_tui_limits": "All prior decisions reproduced, including failed expectations for 26-A and 31-C (parse) and 31-A (forwarding).",
+    "new_tui": {
+      "responses": 8,
+      "parsed": 8,
+      "queued": 8,
+      "sampled": 7,
+      "no_tool_unscored": 1,
+      "primary_operands": 7,
+      "primary_sums": 1,
+      "primary_omission_controls": 0,
+      "native_supplements": 7
+    },
+    "controlled_inputs": {
+      "omitted_then_explicit_task": [
+        3,
+        3
+      ],
+      "wire_requests_for_both": [
+        4,
+        4
+      ],
+      "repeated_rows_true_then_false": {
+        "A": [
+          2,
+          2
+        ],
+        "D": [
+          1,
+          2
+        ],
+        "operator": [
+          1,
+          1
+        ]
+      },
+      "validity": "Vary completed on both identical rows. Check both termination strings separately. Inconsistent pairs are diagnostic controls only. A and D are saved candidates, operator is a separate repair."
+    }
+  }
+}
