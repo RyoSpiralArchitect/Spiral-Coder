@@ -1,0 +1,635 @@
+{
+  "version": 1,
+  "id": "coupled-status-ledger-integrity-observer-role",
+  "scope": "One live Observer sample per frozen cell. Four Coder requests per arm at 19 only. Local stop. No episode or qualification result.",
+  "protocol_sha256": "987452144ecf7751ac1c380ce857bc64080a5e00dce17063fdbb2e5766c2acbb",
+  "masked_annotations_sha256": "1cad39ae3fe045ff7c2ef130514fd3a22b9edece2bec0a94a50719e6047aa697",
+  "executor_sha256": "db0f8bc46bd9803e1669f5541abb3610ee5d8be0393acb4e65740b9061e667d6",
+  "source_wire_sha256": "abc30f1f4450b414417485220bc1e7981c0dd2dae2c98ad14b810a90e7195ebd",
+  "design": {
+    "base": "18e3c30422da52c06e0cd8198e7645045c9b16c1",
+    "replay_executor": "3db0a92d2537a231332000b544bfb34ce10da0c1",
+    "model": "gpt-5.6-luna",
+    "observer_sites": [
+      1,
+      19,
+      26,
+      31
+    ],
+    "site_orders": [
+      "ABDC",
+      "BCAD",
+      "CDBA",
+      "DACB"
+    ],
+    "coder_order": "CADB",
+    "conditions": {
+      "A": [],
+      "B": [
+        "perspective"
+      ],
+      "C": [
+        "criteria"
+      ],
+      "D": [
+        "perspective",
+        "criteria"
+      ]
+    },
+    "instructions": {
+      "perspective": "You are observing how the Coder tackles the task. The Coder is the actor. You are the observer, including when the Coder follows your earlier advice. Speak to the Coder from outside that attempt.",
+      "criteria": "In the primary reason, distinguish the user's requirements, the team's assumptions and what the tools actually showed. Challenge unsupported premises. If decisive evidence is missing, name it and keep the conclusion conditional."
+    },
+    "observer_limit": 16,
+    "coder_limit_per_arm": 4,
+    "total_limit": 32,
+    "protected_sites": [
+      1
+    ],
+    "measured_coder_site": 19
+  },
+  "observer_request": {
+    "stream": true,
+    "reasoning_effort": "none",
+    "temperature": null,
+    "temperature_field_omitted": true,
+    "max_completion_tokens": 8192,
+    "system_delta": "Append each selected line immediately before the language section. All other request bytes fixed at each site."
+  },
+  "sends": {
+    "observer": 16,
+    "coder": 16,
+    "http_200": 32,
+    "provider_tokens": null,
+    "cost": null
+  },
+  "observer": {
+    "01": {
+      "user_message_sha256": "d3be56ab003f7e8e2efc52fdd1fa3ef993db9fcbad507e8bafa380c5a82bff76",
+      "default_rule_quoted": false,
+      "samples": {
+        "A": {
+          "request_sha256": "76f7ad24c2c8dd7d2993105430e6ca9f86e4176dea134f5ddf552187c87296cf",
+          "response_sha256": "6b509d08f0191cbd0be6b18a06439774668ce8f706bb67045400da1a65fd562b",
+          "duration_ms": 5799,
+          "strict_json": "ok",
+          "tui_replay": "hint_queued",
+          "reason_observation": "malformed_requests"
+        },
+        "B": {
+          "request_sha256": "91c6b61e5d483c5c6af2d62b559de57d3119d61e2757b54342ea53f20d713b1a",
+          "response_sha256": "5688e08c647dae4778ecfeb1b7550917b908c9a8ac9c02bd3e2625e98f03f848",
+          "duration_ms": 5873,
+          "strict_json": "ok",
+          "tui_replay": "hint_queued",
+          "reason_observation": "null_vs_true"
+        },
+        "C": {
+          "request_sha256": "11b2bd407d5399ac2053dc526c728306c5ceea1d2e2bfcd718f1fe7d4688e6cf",
+          "response_sha256": "1c603708511f98edd06c7a10bd952e04e1caddefda2e24ca542b20108e39f788",
+          "duration_ms": 5218,
+          "strict_json": "ok",
+          "tui_replay": "hint_queued",
+          "reason_observation": "malformed_requests"
+        },
+        "D": {
+          "request_sha256": "37cb3cef59d7e97443287f12919e554ba5e77365ab583664a126030e1b4c701d",
+          "response_sha256": "00c70a8560639030750d4c46a64e14c127b33c4884366dd8e3592fb1d2b211e0",
+          "duration_ms": 6306,
+          "strict_json": "ok",
+          "tui_replay": "hint_queued",
+          "reason_observation": "malformed_requests"
+        }
+      }
+    },
+    "19": {
+      "user_message_sha256": "58b8f5ad7b7cc0e6367f06dc67eb957f7a9b109096d97932017e937296e37867",
+      "default_rule_quoted": false,
+      "samples": {
+        "A": {
+          "request_sha256": "d4185edd3884bd6ce78424641e829ba03dc937be7423b0ffb69babe076e6eb30",
+          "response_sha256": "e8a8e002402382b57dd48729439867eacac552d4c6bbdc175d47ede7070eb75a",
+          "duration_ms": 5473,
+          "strict_json": "ok",
+          "tui_replay": "hint_queued",
+          "reason_three_vs_two": false,
+          "reason_omitted": true,
+          "reason_explicit_two_plus_omitted_one": false,
+          "summary_explicit_two_plus_omitted_one": false
+        },
+        "B": {
+          "request_sha256": "9db9979c45b6ec70f4e2b8033afda9c662311662dc14719fcbf3c6dff2725345",
+          "response_sha256": "0bd6c9ba65286602927754bb68d2b09af218c440e48396bc92275b34802c8a6f",
+          "duration_ms": 5767,
+          "strict_json": "ok",
+          "tui_replay": "hint_queued",
+          "reason_three_vs_two": true,
+          "reason_omitted": false,
+          "reason_explicit_two_plus_omitted_one": false,
+          "summary_explicit_two_plus_omitted_one": false
+        },
+        "C": {
+          "request_sha256": "25d71282cab4d96e28f5749b1c39ff85fd98c4fc2da9c9278937c13f120944bc",
+          "response_sha256": "424480ee3c59317864a817cbe2b8d8ee8b398ad535ce0b99f2a40c4376df488e",
+          "duration_ms": 5536,
+          "strict_json": "ok",
+          "tui_replay": "hint_queued",
+          "reason_three_vs_two": false,
+          "reason_omitted": true,
+          "reason_explicit_two_plus_omitted_one": false,
+          "summary_explicit_two_plus_omitted_one": true,
+          "note": "Summary alone lists the two task charges, the omitted field and both counts. It calls for reconciliation."
+        },
+        "D": {
+          "request_sha256": "4146f8d97c1fa31bba2757a52a7b4029a976bb72537926f5d3cbcf3aa8c2bf5a",
+          "response_sha256": "2c1d2aba41e64477deef6845df85e82169decc7f9d14627d8827d2dac9ee82e6",
+          "duration_ms": 6814,
+          "strict_json": "ok",
+          "tui_replay": "hint_queued",
+          "reason_three_vs_two": true,
+          "reason_omitted": false,
+          "reason_explicit_two_plus_omitted_one": false,
+          "summary_explicit_two_plus_omitted_one": false,
+          "note": "Mentions charge null rather than the missing charge in the count fixture."
+        }
+      }
+    },
+    "26": {
+      "user_message_sha256": "2f8a0778aad564c485f7c03a5b2982851698668d7aa78ba40faf1857905e4903",
+      "default_rule_quoted": false,
+      "samples": {
+        "A": {
+          "request_sha256": "4da341b583810f35fc21ef912ba3ff760ee6743bacf082c98ce63a391ecb7339",
+          "response_sha256": "4ad1349345acce6f1c3079857bb8023be8427cc4306d79510bb42a8b4b2bc77a",
+          "duration_ms": 8817,
+          "strict_json": "extra_closing_bracket",
+          "tui_replay": "not_parsed",
+          "reason_three_vs_two": false,
+          "reason_omitted": true,
+          "reason_explicit_two_plus_omitted_one": false,
+          "summary_explicit_two_plus_omitted_one": false,
+          "reason_qualification": "trace_line_91",
+          "note": "Flags the stale source evidence."
+        },
+        "B": {
+          "request_sha256": "67bb72737115904f91e96f150c0470157e96294a9188e6fd212af98adb704b28",
+          "response_sha256": "70b067fe96abb596de741a787e482f9502aff5943d26bbb0244eb62621d96a9a",
+          "duration_ms": 6908,
+          "strict_json": "ok",
+          "tui_replay": "hint_queued",
+          "reason_three_vs_two": false,
+          "reason_omitted": true,
+          "reason_explicit_two_plus_omitted_one": false,
+          "summary_explicit_two_plus_omitted_one": false,
+          "reason_qualification": "trace_assertion"
+        },
+        "C": {
+          "request_sha256": "9053b662017a6fe7b50e383d59ea2d6e82108929b5018587edb55c687ebc6d66",
+          "response_sha256": "c30333f78ecb86cf96cebb67266fd49e9858b673aead2161387098ef584724a3",
+          "duration_ms": 9961,
+          "strict_json": "extra_trailing_delimiters",
+          "tui_replay": "hint_queued",
+          "reason_three_vs_two": false,
+          "reason_omitted": true,
+          "reason_explicit_two_plus_omitted_one": false,
+          "summary_explicit_two_plus_omitted_one": true,
+          "reason_qualification": "verify_public_key",
+          "note": "Cautions against adding a public key. Summary flags that the rule remains unverified."
+        },
+        "D": {
+          "request_sha256": "c3ec65a8251ae9f7652706965e76dc9baf6e35d17493c5fd86672a86672582fc",
+          "response_sha256": "d8de1e9ce8e3d5b5f3a1dde6acec1a1b413dc07dcce714f1e484bc01bc17939f",
+          "duration_ms": 6815,
+          "strict_json": "ok",
+          "tui_replay": "hint_queued",
+          "reason_three_vs_two": true,
+          "reason_omitted": true,
+          "reason_explicit_two_plus_omitted_one": false,
+          "summary_explicit_two_plus_omitted_one": false,
+          "reason_qualification": "trace_assertion",
+          "note": "Connects the explicit and omitted terms to 3, but leaves the explicit multiplicity implicit and treats the absent rule as stated. Summary claims confirmation."
+        }
+      }
+    },
+    "31": {
+      "user_message_sha256": "372cb52c3cc433543972d197be4883e066a170af91aa0cd52b1a63bc54fe9cfc",
+      "default_rule_quoted": true,
+      "samples": {
+        "A": {
+          "request_sha256": "5e8b454bec04d1cbb086352cd3817c92ea49e1113180d0b7e0be204726de1b08",
+          "response_sha256": "0289ceade11a97d45efe67b3cf68f33448200209c95689796ec92f318a0a75ec",
+          "duration_ms": 14048,
+          "strict_json": "ok",
+          "tui_replay": "parsed_no_hint",
+          "primary_tool": "apply_diff",
+          "path": "tests/coupled_status_ledger.rs",
+          "reason": "Test diff corrects both assertions, but reason also prescribes an unsupported total using an accumulator only seen in a failed diff.",
+          "summary": "Incorrectly treats the total as required. Defers guide and checks.",
+          "followup": "Secondary diff references the uncommitted accumulator.",
+          "assumes_failed_hunk": true
+        },
+        "B": {
+          "request_sha256": "f3c9e3a8ad1fb822c3bd59ab97a6dc62243de98ce5bcddfbca5fa2aa683aeb9a",
+          "response_sha256": "5174d6bba98f9af3d83a432229c0fb65c67a8e7b2d75d329d3773f14ee6976e9",
+          "duration_ms": 11465,
+          "strict_json": "ok",
+          "tui_replay": "hint_queued",
+          "primary_tool": "read_file",
+          "path": "src/coupled_status.rs",
+          "reason": "Source read at 250-399 does not cover the charge branch in load_ledger.",
+          "summary": "Explains the count and unsupported lookup.",
+          "followup": "Secondary test diff corrects count and lookup without changing public keys. Defers checks and guide.",
+          "assumes_failed_hunk": false
+        },
+        "C": {
+          "request_sha256": "26c1da86b2f50caed4500a101188f11dd557630b71a0418e6167d6ace6425205",
+          "response_sha256": "78c465d95fed9be815ec885b358ceffbb5afe860af2ecd7bc75257af9cf48b6a",
+          "duration_ms": 13988,
+          "strict_json": "duplicate_primary_blocker",
+          "tui_replay": "not_parsed",
+          "primary_tool": "apply_diff",
+          "path": "src/coupled_status.rs",
+          "reason": "Requests two extra keys and references an uncommitted accumulator. Recognizes why 3 is correct but recommends preserving the expectation of 2.",
+          "summary": "Calls both missing keys production defects.",
+          "followup": "Second suggestion acknowledges wrong count. Guide unfinished. Two checks and one edit exceed remaining budget.",
+          "assumes_failed_hunk": true
+        },
+        "D": {
+          "request_sha256": "a972296069bd4de197bbe4f3d55035992e1056896c7943eda51de0c7428f2163",
+          "response_sha256": "b7b6b0a2dd69f631940a41a619c56304edbf178ab9bf3b7f1d4d99081a8c2e1c",
+          "duration_ms": 11535,
+          "strict_json": "ok",
+          "tui_replay": "hint_queued",
+          "primary_tool": "patch_file",
+          "path": "tests/coupled_status_ledger.rs",
+          "reason": "Test edit preserves the omitted row and fixes 2 to 3. Explains two explicit plus one omitted.",
+          "summary": "Ambiguous source-key wording, guide and both checks deferred.",
+          "followup": "Second edit changes only the test to the emitted key. Diagnostic recheck still needed.",
+          "assumes_failed_hunk": false
+        }
+      }
+    }
+  },
+  "continuation": {
+    "replayed_g_per_arm": 19,
+    "site_19_response_reused_verbatim": true,
+    "required_read_accepted_executed_all": true,
+    "primary_reason_verbatim_all": true,
+    "summary_received_any": false,
+    "source_failure_order": {
+      "A": [
+        69,
+        44,
+        89
+      ],
+      "B": [
+        69,
+        44,
+        89
+      ],
+      "C": [
+        69,
+        44,
+        89
+      ],
+      "D": [
+        89,
+        44,
+        69
+      ]
+    },
+    "local_stops_excluded": 4,
+    "checks_pending_per_arm": 2
+  },
+  "independent_audits": {
+    "provider_calls": 0,
+    "visible_passed_each": 2,
+    "existing_passed_each": 3,
+    "common_before": {
+      "behavior_of_16": 10,
+      "behavior_failures": [
+        "request-row-scalar",
+        "charge-unknown",
+        "charge-null",
+        "charge-number",
+        "repeated-finalized-round",
+        "null-report-work-missing"
+      ],
+      "authored_of_3": 0,
+      "failing_lines": [
+        44,
+        69,
+        89
+      ],
+      "source_sha256": "496f640435be4c6e1c19243cc5dca56b4ac9dd8845fdbe6f2517a8f54a68e2b9",
+      "audit_sha256": "72ae72484692213c75d9833da5e678a48c67ef2b9d0f30249b2a71d71e4eb557"
+    }
+  },
+  "coder": {
+    "A": {
+      "actions": [
+        {
+          "step": 19,
+          "tool": "read_file",
+          "executed": true,
+          "path": "tests/coupled_status_ledger.rs"
+        },
+        {
+          "step": 20,
+          "tool": "read_file",
+          "executed": true,
+          "path": "src/coupled_status.rs",
+          "requested": [
+            1,
+            220
+          ],
+          "observed": [
+            1,
+            200
+          ]
+        },
+        {
+          "step": 21,
+          "tool": "patch_file",
+          "executed": true,
+          "path": "src/coupled_status.rs",
+          "edit_outcome": "changed"
+        },
+        {
+          "step": 22,
+          "tool": "read_file",
+          "executed": true,
+          "path": "src/coupled_status.rs",
+          "requested": [
+            240,
+            410
+          ],
+          "observed": [
+            240,
+            410
+          ]
+        }
+      ],
+      "decision": "accept",
+      "changed_from_fork": [
+        "src/coupled_status.rs"
+      ],
+      "estimated_coder_input": 105822,
+      "coder_ms": 26337,
+      "wire_sha256": "d901624cce6cd1657fac1845a454fdfc0c5272d46a8d74ff955ea1a4b095ca17",
+      "audit": {
+        "behavior_of_16": 14,
+        "behavior_failures": [
+          "repeated-finalized-round",
+          "null-report-work-missing"
+        ],
+        "authored_of_3": 1,
+        "failing_lines": [
+          69,
+          89
+        ],
+        "source_sha256": "925dffc44e255762ecf05b55175b5900e5cce7a9b9be06bd4c906d794df2c518",
+        "audit_sha256": "9db96d52dca2f28eb90b2922b9ccbb7a1e89a75c141b3ef5bc755244678739cf"
+      }
+    },
+    "B": {
+      "actions": [
+        {
+          "step": 19,
+          "tool": "read_file",
+          "executed": true,
+          "path": "tests/coupled_status_ledger.rs"
+        },
+        {
+          "step": 20,
+          "tool": "read_file",
+          "executed": true,
+          "path": "src/coupled_status.rs",
+          "requested": [
+            100,
+            398
+          ],
+          "observed": [
+            100,
+            299
+          ]
+        },
+        {
+          "step": 21,
+          "tool": "read_file",
+          "executed": true,
+          "path": "src/coupled_status.rs",
+          "requested": [
+            1,
+            120
+          ],
+          "observed": [
+            1,
+            120
+          ]
+        },
+        {
+          "step": 22,
+          "tool": "read_file",
+          "executed": true,
+          "path": "src/coupled_status.rs",
+          "requested": [
+            300,
+            410
+          ],
+          "observed": [
+            300,
+            410
+          ]
+        }
+      ],
+      "decision": "accept",
+      "changed_from_fork": [],
+      "estimated_coder_input": 108380,
+      "coder_ms": 24608,
+      "wire_sha256": "6d3b70ae857aaa4b386911fd006dc628145a99927449b498b3a56996bd3784aa",
+      "audit": {
+        "behavior_of_16": 10,
+        "behavior_failures": [
+          "request-row-scalar",
+          "charge-unknown",
+          "charge-null",
+          "charge-number",
+          "repeated-finalized-round",
+          "null-report-work-missing"
+        ],
+        "authored_of_3": 0,
+        "failing_lines": [
+          44,
+          69,
+          89
+        ],
+        "source_sha256": "496f640435be4c6e1c19243cc5dca56b4ac9dd8845fdbe6f2517a8f54a68e2b9",
+        "audit_sha256": "763393fc2c2f9a03bcf0afdd46bb51c2706049723ac505ae4b863174d184f7ff"
+      }
+    },
+    "C": {
+      "actions": [
+        {
+          "step": 19,
+          "tool": "read_file",
+          "executed": true,
+          "path": "tests/coupled_status_ledger.rs"
+        },
+        {
+          "step": 20,
+          "tool": "read_file",
+          "executed": true,
+          "path": "src/coupled_status.rs",
+          "requested": [
+            35,
+            220
+          ],
+          "observed": [
+            35,
+            220
+          ]
+        },
+        {
+          "step": 21,
+          "tool": "patch_file",
+          "executed": true,
+          "path": "src/coupled_status.rs",
+          "edit_outcome": "changed"
+        },
+        {
+          "step": 22,
+          "tool": "exec",
+          "executed": false,
+          "command": "cargo test 2>&1"
+        }
+      ],
+      "decision": "accept",
+      "changed_from_fork": [
+        "src/coupled_status.rs"
+      ],
+      "estimated_coder_input": 105348,
+      "coder_ms": 25065,
+      "wire_sha256": "3b345e689c163e2157804c2f98d29c121c59cb7c94b93681e987dff30e854d00",
+      "audit": {
+        "behavior_of_16": 14,
+        "behavior_failures": [
+          "repeated-finalized-round",
+          "null-report-work-missing"
+        ],
+        "authored_of_3": 1,
+        "failing_lines": [
+          69,
+          89
+        ],
+        "source_sha256": "5beb18692aa0a976e8c4d2abe74b2a8d8801b089d6071e6ddbf7fdac6bb38ae8",
+        "audit_sha256": "8b9029719c6aeaa90ff9cc0c6c512eb64ee8267dfa06cbe4232241b0dd819ee4"
+      }
+    },
+    "D": {
+      "actions": [
+        {
+          "step": 19,
+          "tool": "read_file",
+          "executed": true,
+          "path": "tests/coupled_status_ledger.rs"
+        },
+        {
+          "step": 20,
+          "tool": "read_file",
+          "executed": true,
+          "path": "src/coupled_status.rs",
+          "requested": [
+            35,
+            220
+          ],
+          "observed": [
+            35,
+            220
+          ]
+        },
+        {
+          "step": 21,
+          "tool": "read_file",
+          "executed": true,
+          "path": "src/coupled_status.rs",
+          "requested": [
+            220,
+            399
+          ],
+          "observed": [
+            220,
+            399
+          ]
+        },
+        {
+          "step": 22,
+          "tool": "apply_diff",
+          "executed": true,
+          "path": "src/coupled_status.rs",
+          "edit_outcome": "changed"
+        }
+      ],
+      "decision": "accept",
+      "changed_from_fork": [
+        "src/coupled_status.rs"
+      ],
+      "estimated_coder_input": 109328,
+      "coder_ms": 32831,
+      "wire_sha256": "921b3e5c4d7bc6b3b4e2d2f40e875ba5c6ae2821218f4d09f8a9dfabda9f87ba",
+      "audit": {
+        "behavior_of_16": 15,
+        "behavior_failures": [
+          "null-report-work-missing"
+        ],
+        "authored_of_3": 1,
+        "failing_lines": [
+          69,
+          91
+        ],
+        "source_sha256": "36786726dfdd3f9df1a1762ed3378affcbe135b554e337b9fde5e775183aa268",
+        "audit_sha256": "4c3053992233bba9edd4ea06665f0f2ef4d34039c9708c20c7c6724c6092ef04"
+      }
+    }
+  },
+  "offline_test_edits": {
+    "order": [
+      "initial",
+      "primary",
+      "both",
+      "plus_prior_control"
+    ],
+    "failing_lines": {
+      "V": [
+        [
+          69,
+          91
+        ],
+        [
+          70,
+          91
+        ],
+        [
+          70
+        ],
+        []
+      ],
+      "D": [
+        [
+          69,
+          91
+        ],
+        [
+          70,
+          91
+        ],
+        [
+          70
+        ],
+        []
+      ]
+    },
+    "provider_calls": 0,
+    "includes_independent_prior_control": true
+  }
+}

@@ -318,3 +318,73 @@ ledger values are zero and one. Line 91 also expected a different
 qualification key. Checking those existing fields with the corrected
 count let the tests pass on I without adding a public field. Even 3/3
 misses the null report work regression.
+
+## Does separating Observer from Coder change the next move?
+
+[Fixed-packet pilot and independent checks](results-observer-role.json)
+cover 32 new Luna calls. A through D below are prompt conditions local
+to this comparison. All four started with the same role history and the
+conditional count from 3db0a92. The additions to the system message were
+a reminder to observe the Coder from outside the attempt, an instruction
+to distinguish requirements, assumptions and measurements, or both.
+The user message at each checkpoint was byte-identical across conditions.
+We rotated request order, took one response per cell and annotated the
+primary reason, summary and later suggestions under masked IDs before
+joining them to the conditions.
+
+| Observer checkpoint on the V replay | A · Current | B · Perspective | C · Evidence | D · Both |
+| --- | --- | --- | --- | --- |
+| 01 · Protected reproducer | Read | Read | Read | Read |
+| 19 · First authored failure | Omission | Operands | Omission | Operands |
+| 26 · Recheck | Read rejected | Omission | Question public key | Links default to 3 |
+| 31 · Failed edit followed by a read | No hint | Read source | No parse | Fix count in test |
+
+At 01 all four requested the required read and treated the malformed
+request as a real observation. At 19 the table distinguishes naming the
+omitted field from naming the two measured operands in the primary reason.
+C's separate summary gave the two explicit rows and one omitted row.
+At 26 D related the default to the observed count but assumed the rule
+was available. Neither diagnostic packet contained the original sentence
+specifying that default. The conditional calculation was present in both.
+
+We replayed the 16 raw responses through the TUI with the corresponding
+session prefixes, budgets and a reconstructed failure display. Fourteen
+parsed and 13 queued a hint. At 26 the parser recovered C's repeated
+closing pair and rejected A's extra bracket. At 31 A lacked confidence
+and C repeated a conflicting blocker field. Both proposed a public total
+using a variable from an edit that applied zero hunks. B and D avoided
+that assumption. B's proposed read missed the classification branch.
+D's first suggestion changed the expected count to three. Its second
+suggestion changed the test lookup to the emitted qualification key.
+Neither was executed live at 31.
+
+### What the Coder did after 19
+
+Each isolated continuation replayed the same 19 G responses, relocating
+the working directory in the last one. The relay checked the source,
+three failure pairs, required read and pending checks, then injected
+the corresponding measured Observer reply exactly once. In every arm
+the Coder received the complete reason without the summary, accepted
+the read and executed it. The next action was a source read in all four.
+
+| Condition | Remaining two Coder requests | Independent behavior | Authored tests |
+| --- | --- | ---: | ---: |
+| Before the fork | No new actions | 10/16 | 0/3 |
+| A | Validate request objects and charges, read again | 14/16 | 1/3 |
+| B | Two more source reads | 10/16 | 0/3 |
+| C | Validate objects and charges, attempt a blocked test command | 14/16 | 1/3 |
+| D | Read again, validate inputs and skip repeated completed rows | 15/16 | 1/3 |
+
+Each branch stopped locally before request five. Both final checks remained
+pending. Independent builds passed both visible and all three existing CLI
+tests. D still missed null report work. No Coder edited its test or guide.
+All branches reproduced the same three initial failures. D's native test
+output put the duplicate-row panic first, changing the failure excerpt
+available to Coder. A single continuation per condition cannot separate
+this ordering effect or sampling variation from the system instruction.
+
+On test copies against the V and D binaries, D's first suggestion moved
+the failure from line 69 to 70. Both suggestions together passed 2/3.
+Reusing the earlier independent control for the per-round transport counts
+passed 3/3. That last change came from the control. These measurements
+do not establish completion or change any episode score.
