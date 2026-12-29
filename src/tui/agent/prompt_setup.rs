@@ -154,7 +154,7 @@ pub fn read_file_tool_def() -> serde_json::Value {
             "name": "read_file",
             "description": "Read the full content of a file. Use before editing to see the exact current text. \
                             Path is relative to tool_root (or absolute within tool_root). \
-                            Large files are truncated. Set start_line/end_line (one-based inclusive, at most 200 lines) to read later sections. A partial read does not authorize write_file; use patch_file for targeted edits.",
+                            Large files are truncated. To page forward, set start_line alone for up to 200 lines. Optional end_line is inclusive and must be at most start_line + 199. A partial read does not authorize write_file; use patch_file for targeted edits.",
             "parameters": {
                 "type": "object",
                 "properties": {
