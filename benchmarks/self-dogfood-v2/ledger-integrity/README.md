@@ -327,7 +327,7 @@ to this comparison. All four started with the same role history and the
 conditional count from 3db0a92. The additions to the system message were
 a reminder to observe the Coder from outside the attempt, an instruction
 to distinguish requirements, assumptions and measurements, or both.
-The user message at each checkpoint was byte-identical across conditions.
+The Observer user message at each checkpoint was byte-identical across conditions.
 We rotated request order, took one response per cell and annotated the
 primary reason, summary and later suggestions under masked IDs before
 joining them to the conditions.
@@ -388,3 +388,41 @@ the failure from line 69 to 70. Both suggestions together passed 2/3.
 Reusing the earlier independent control for the per-round transport counts
 passed 3/3. That last change came from the control. These measurements
 do not establish completion or change any episode score.
+
+### What changed after the pilot
+
+[Offline replays and separate controls](results-observer-role-offline.json)
+record the follow-up to the four conditions. In all four continuations
+the handoff guidance asked for an explicit decision. A, C and D also
+requested a mandatory response contract and the Coder explicitly wrote
+`accept`. B omitted that extra contract. Its Coder made the exact call
+and the runtime inferred acceptance. The reason arrived verbatim in all
+four cases. A required contract can also deliver the Observer's note.
+
+Perspective tracked fewer false assumptions about the failed edit in
+both comparisons at 31. At 19 neither perspective condition identified
+the omitted field in the primary reason. We therefore limited the
+perspective cue to general reviews of a current failed edit. We kept
+the separate evidence instruction out of the default system message.
+
+In f87bce3 the diagnostic can quote one relevant human task line.
+A failed atomic edit now displays context from the original file, and
+the Observer's prompt excludes the failed diff and old provisional
+excerpts. Replaying all 34 V responses changed just one of the nine
+Observer system messages, at checkpoint 31. The task line reached 19 and
+26. In a separate TUI replay of the 16 raw responses the four mentions
+of the unwritten accumulator at 31 disappeared. All 16 receipt packets
+and hint decisions were unchanged. The native run retained 28 actions,
+the same final files and the blocked outcome. Estimated input across
+both roles went from 692,111 to 692,371 tokens. Test ordering also
+varied. These replays measured prompt delivery with fixed responses.
+
+On the prior six additional tests, the starting point and B passed 2/6.
+A, C and D passed 3/6. All three still failed on null report work, a
+directory at the durable ledger path and a repeated finalized row.
+The fixture varies both `completed` and `termination` on the first row.
+We crossed the two values independently, including two deliberately
+inconsistent combinations for diagnosis. D counted one request when
+`completed` was true and two when false, regardless of the termination
+string. A counted two in all four cases. The independent operator repair
+counted one in all four. These extra measurements are outside qualification.
