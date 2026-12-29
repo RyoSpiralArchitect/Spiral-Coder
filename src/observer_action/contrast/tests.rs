@@ -34,6 +34,20 @@ fn review(packet: &Value) -> Option<Review> {
 }
 
 #[test]
+fn a_low_confidence_reply_can_inform_the_next_cue_without_reaching_the_coder() {
+    let study = review(&example()).unwrap();
+    let mut raw: Value = serde_json::from_str(&response("Inspect the test", "Read")).unwrap();
+    raw["suggestions"][0]["confidence"] = json!(0.74);
+    let text = raw.to_string();
+    let env = suggestion::parse_observer_suggestion_envelope(&text).unwrap();
+    assert!(crate::tui::events::build_observer_suggestion_soft_hint(&env).is_none());
+    assert!(crate::tui::events::build_observer_response_contract(&env).is_none());
+    let signal = study.assess(&text, Cue::Normal, None, None).unwrap();
+    assert!(!signal.supplemented);
+    assert_eq!(signal.next_cue(), Cue::Remind);
+}
+
+#[test]
 fn raw_reason_summary_and_runtime_fallback_have_separate_attribution() {
     let study = review(&example()).unwrap();
     let prompt = study.prompt();

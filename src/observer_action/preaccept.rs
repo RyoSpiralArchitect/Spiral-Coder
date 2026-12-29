@@ -303,7 +303,7 @@ pub(super) fn coder_hint(
         comparison["tui_replay_case_preflight"] = replay;
     }
     let guidance = match tool {
-        _ if invalid_replay => "The proposed replay case cannot run as supplied. Override with a case that fixes the reported detail. Use the target shape from a working case when fixing target selection.",
+        _ if invalid_replay => "The proposed replay case cannot run as supplied. Correct the reported detail. Use the target shape from a working case when fixing target selection.",
         "read_file" if comparison["requested_lines_without_complete_receipt_count"] == 0
             && comparison["required_diagnostic_read_pending"] != true =>
             "The requested interval is already covered by retained native reads. Reuse those bytes for the next decision. Read again only for a concrete need for fresh evidence.",
@@ -324,7 +324,7 @@ pub(super) fn coder_hint(
         ) => Some(PatchPreview::Mismatch),
         _ => None,
     };
-    let hint = format!("\n[Before choosing the Observer action]\n{comparison} {guidance} Accept to select the offered action, or override to send your grounded alternative.");
+    let hint = format!("\n[Before choosing the Observer action]\n{comparison} {guidance}");
     Some(Preflight {
         hint,
         patch_preview,

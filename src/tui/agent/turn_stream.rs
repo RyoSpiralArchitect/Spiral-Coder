@@ -94,7 +94,8 @@ async fn reconnect_keeps_advice_and_quotes_without_renewing_a_decision() {
     let first = server.mock(|when, then| {
         when.method(POST)
             .path("/chat/completions")
-            .body_contains("INITIAL_DECISION");
+            .body_contains("ONCE_DECISION")
+            .body_contains("exactly these arguments");
         then.status(200)
             .header("content-type", "text/event-stream")
             .body("data: {\"choices\":[{\"delta\":{\"content\":\"partial\"}}]}\n\ndata: {");
@@ -107,20 +108,26 @@ async fn reconnect_keeps_advice_and_quotes_without_renewing_a_decision() {
             .body_contains("USER_QUOTE")
             .body_contains("OTHER_SYSTEM")
             .matches(|r| {
-                !String::from_utf8_lossy(r.body.as_deref().unwrap_or_default())
-                    .contains("INITIAL_DECISION")
+                let body = String::from_utf8_lossy(r.body.as_deref().unwrap_or_default());
+                ![
+                    "ONCE_DECISION",
+                    "decision: accept",
+                    "exactly these arguments",
+                    "Accept to select",
+                ]
+                .iter()
+                .any(|phrase| body.contains(phrase))
             });
         let frame = json!({"choices":[{"delta":{"content":"recovered"},"finish_reason":"stop"}]});
         then.status(200)
             .header("content-type", "text/event-stream")
             .body(format!("data: {frame}\n\ndata: [DONE]\n\n"));
     });
-    let messages = vec![
-        json!({"role":"system","ui_context":true,"content":"<observer_advisory priority=\"soft\">RETAIN_ADVICE</observer_advisory>"}),
-        json!({"role":"system","ui_context":true,"content":"<observer_response_contract required=\"true\">INITIAL_DECISION</observer_response_contract>"}),
+    let mut messages = observer_continuation::read_offer_rows(true);
+    messages.extend([
         json!({"role":"system","content":"<observer_response_contract required=\"true\">OTHER_SYSTEM</observer_response_contract>"}),
         json!({"role":"user","content":"<observer_response_contract required=\"true\">USER_QUOTE</observer_response_contract>"}),
-    ];
+    ]);
     let (tx, _rx) = mpsc::channel(32);
     let cfg = check_catalog_tests::mock_config(&server);
     let mut cursor = None;

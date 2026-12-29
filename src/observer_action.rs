@@ -699,7 +699,7 @@ pub(crate) fn evaluate(mut request: Request) -> Response {
             .as_ref()
             .and_then(events::build_observer_response_contract)
             .as_ref()
-            .map(|env| events::build_observer_response_contract_message(env, hint.as_deref()))
+            .map(|env| events::build_observer_response_contract_message(env, hint.as_deref(), None))
     } else {
         None
     };

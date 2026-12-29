@@ -1,5 +1,7 @@
 mod assist_receipt;
 mod coder_run;
+#[cfg(test)]
+pub(crate) use coder_run::observer_prompt_rows;
 mod coder_slice;
 use coder_run::{
     build_coder_request_messages, send_coder_input, send_coder_message, send_coder_with_text,
@@ -2477,7 +2479,11 @@ fn preview_coder_continuation_messages(app: &App, text: &str) -> Vec<ChatMessage
             .and_then(build_observer_response_contract)
             .as_ref()
             .map(|env| {
-                build_observer_response_contract_message(env, app.pending_observer_hint.as_deref())
+                build_observer_response_contract_message(
+                    env,
+                    app.pending_observer_hint.as_deref(),
+                    None,
+                )
             }),
         &[],
         text,
@@ -2550,6 +2556,7 @@ fn paired_observer_hint(env: &suggestion::ObserverSuggestionEnvelope, hint: Opti
 pub(crate) fn build_observer_response_contract_message(
     env: &suggestion::ObserverSuggestionEnvelope,
     hint: Option<&str>,
+    observation: Option<&agent::observer_continuation::Observation>,
 ) -> String {
     let source = env.action_source();
     let paired = paired_observer_hint(env, hint);
@@ -2568,6 +2575,10 @@ pub(crate) fn build_observer_response_contract_message(
         Some(_) => format!("If you accept, make {action} your first call."),
     };
     let mut details = String::new();
+    if let Some(action) = observation {
+        details.push_str(&action.guidance());
+        details.push('\n');
+    }
     if !env.response_contract.focus_axes.is_empty() {
         details.push_str(&format!(
             "Focus axes: {}\n",
@@ -3191,7 +3202,7 @@ mod tests {
         assert!(hint.contains("[Observer advisory"));
         assert!(hint.contains("read_file(path=src/tui/prefs.rs)"));
         let contract = build_observer_response_contract(&high).expect("contract");
-        let contract_msg = build_observer_response_contract_message(&contract, Some(&hint));
+        let contract_msg = build_observer_response_contract_message(&contract, Some(&hint), None);
         assert!(contract_msg.contains("<observer_response_contract"));
         assert!(contract_msg.contains("[Observer response contract]"));
         assert!(contract_msg.contains("accept | override | defer"));
@@ -3209,7 +3220,7 @@ mod tests {
             json!({"path":"src/a.rs","search":"before","replace":literal});
         let edit_hint = build_observer_suggestion_soft_hint(&edit).unwrap();
         let with_window = format!("{edit_hint}\n[Native verification handoff]");
-        let paired = build_observer_response_contract_message(&edit, Some(&with_window));
+        let paired = build_observer_response_contract_message(&edit, Some(&with_window), None);
         assert!(paired.contains("tool: patch_file") && paired.contains("exact arguments"));
         assert_eq!(
             format!("{with_window}\n{paired}").matches(&literal).count(),
@@ -3217,7 +3228,7 @@ mod tests {
         );
         assert!(edit_hint.contains("target_files"));
         for stale in [None, Some(hint.as_str()), Some("unrelated system message")] {
-            assert!(build_observer_response_contract_message(&edit, stale).contains(&literal));
+            assert!(build_observer_response_contract_message(&edit, stale, None).contains(&literal));
         }
     }
 

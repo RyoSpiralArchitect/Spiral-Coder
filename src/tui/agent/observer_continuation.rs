@@ -249,12 +249,74 @@ impl Observation {
 }
 
 #[cfg(test)]
+pub(super) fn read_offer_rows(required: bool) -> Vec<Value> {
+    use crate::tui::events;
+    use serde_json::json;
+    let args = json!({"path":"selected.txt"});
+    let session = AgentSession::new(
+        Some("/workspace".into()),
+        None,
+        None,
+        None,
+        vec![
+            json!({"role":"user","content":"Inspect selected.txt and other.txt."}),
+            json!({"role":"assistant","tool_calls":[{"id":"prior","function":{"name":"read_file","arguments":args.to_string()}}]}),
+            json!({"role":"tool","tool_call_id":"prior","content":"[selected.txt] (2 lines, 4 bytes)\na\nb\n"}),
+        ],
+    );
+    let raw = json!({"summary":"Inspect selected.txt","response_contract":{"required":required, "note":"ONCE_DECISION"},
+        "suggestions":[{"kind":"read","suggested_tool":"read_file","suggested_args":args,
+        "confidence":0.95,"reason":"RETAIN_ADVICE"}]}).to_string();
+    let advice = crate::observer_action::resolve_advice(
+        &raw,
+        &session.messages,
+        None,
+        Some("/workspace"),
+        Some(8),
+    );
+    assert!(advice.issue.is_none(), "{:?}", advice.issue);
+    let env = advice.envelope.unwrap();
+    let action = Observation::from_advice(&env, &session, None, "/workspace").unwrap();
+    let contract = events::build_observer_response_contract(&env);
+    let (hint, decision) =
+        events::observer_prompt_rows(advice.hint, contract.as_ref(), Some(&action));
+    assert!(hint
+        .as_deref()
+        .unwrap()
+        .contains("requested_lines_without_complete_receipt_count"));
+    hint.into_iter()
+        .chain(decision)
+        .map(|content| json!({"role":"system","ui_context":true,"content":content}))
+        .collect()
+}
+
+#[cfg(test)]
 mod tests {
     use super::*;
     use serde_json::json;
 
     const CHECK: &str = "cargo test --locked --bin spiral-coder -q";
     const ROOT: &str = "/workspace";
+
+    #[test]
+    fn optional_and_required_offers_expire_with_the_first_delivery() {
+        for required in [false, true] {
+            let rows = read_offer_rows(required);
+            assert_eq!(rows.iter().filter(|r| is_decision_request(r)).count(), 1);
+            for row in rows {
+                let text = row["content"].as_str().unwrap();
+                if is_decision_request(&row) {
+                    assert!(text.contains("decision: accept"));
+                    assert!(text.contains("exactly these arguments"));
+                    assert_eq!(text.contains("ONCE_DECISION"), required);
+                } else {
+                    assert!(text.contains("RETAIN_ADVICE"));
+                    assert!(!text.contains("decision: accept"));
+                    assert!(!text.contains("Accept to select"));
+                }
+            }
+        }
+    }
 
     fn session(cwd: &str) -> AgentSession {
         AgentSession::new(

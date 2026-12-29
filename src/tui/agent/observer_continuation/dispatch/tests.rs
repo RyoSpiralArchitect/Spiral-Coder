@@ -278,6 +278,7 @@ async fn selected_native_read_is_first_and_once_with_omitted_wrong_or_parallel_c
             when.method(POST)
                 .path("/chat/completions")
                 .body_contains("ONCE_DECISION")
+                .body_contains("exactly these arguments")
                 .matches(|r| {
                     !String::from_utf8_lossy(r.body.as_deref().unwrap_or_default())
                         .contains("selected_marker")
@@ -292,8 +293,14 @@ async fn selected_native_read_is_first_and_once_with_omitted_wrong_or_parallel_c
                 .body_contains("selected_marker")
                 .body_contains("RETAIN_ADVICE")
                 .matches(|r| {
-                    !String::from_utf8_lossy(r.body.as_deref().unwrap_or_default())
-                        .contains("ONCE_DECISION")
+                    let body = String::from_utf8_lossy(r.body.as_deref().unwrap_or_default());
+                    ![
+                        "ONCE_DECISION",
+                        "exactly these arguments",
+                        "Accept to select",
+                    ]
+                    .iter()
+                    .any(|phrase| body.contains(phrase))
                 });
             then.status(200)
                 .header("content-type", "text/event-stream")
@@ -302,13 +309,13 @@ async fn selected_native_read_is_first_and_once_with_omitted_wrong_or_parallel_c
         let dir = tempfile::tempdir().unwrap();
         std::fs::write(dir.path().join("selected.txt"), "selected_marker").unwrap();
         std::fs::write(dir.path().join("other.txt"), "other_marker").unwrap();
-        let history = vec![
-            json!({"role":"user","content":"Inspect both files selected.txt and other.txt."}),
-            json!({"role":"system","ui_context":true,"content":"<observer_advisory priority=\"soft\">RETAIN_ADVICE</observer_advisory>"}),
-            json!({"role":"system","ui_context":true,"content":"<observer_response_contract required=\"true\">ONCE_DECISION</observer_response_contract>"}),
+        let mut history =
+            vec![json!({"role":"user","content":"Inspect both files selected.txt and other.txt."})];
+        history.extend(super::super::read_offer_rows(true));
+        history.push(
             json!({"role":"assistant","accepted_plan":{"goal":"Inspect both files","steps":["Read selected.txt", "Read other.txt"],
                 "acceptance_criteria":["Both files were inspected"],"risks":"wrong path","assumptions":"files exist"}}),
-        ];
+        );
         let start = agent::AgenticStartState {
             messages: history,
             checkpoint: None,

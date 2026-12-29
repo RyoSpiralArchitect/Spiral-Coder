@@ -2262,6 +2262,11 @@ reconnect uses its own receipt. A skipped sample leaves the cue unchanged.
 The signal stores small enums and a boolean. It contains no source, generated
 prose or model score.
 
+The signal measures the Observer's reply. An otherwise eligible answer below
+the 0.75 delivery threshold can affect the next cue even when the Coder gets
+no advice. Count delivery from the Coder request, acceptance from the
+decision receipt and execution from the matching tool result separately.
+
 | Field | Observation |
 | --- | --- |
 | `cue` | Strength used for this request, one of `normal`, `remind`, `refocus` |
@@ -2544,8 +2549,11 @@ a fresh native failure locates it again.
 A budgeted Coder turn can retry one interrupted stream when its own slice has
 another request. The failed delivery stays in the ledger. The retry's wire
 receipt carries `purpose: "coder_reconnect"` and `retry_of` points to the
-interrupted request. The retry receives the original messages and a recovery
-instruction. Only a complete response can issue tool calls. An exhausted slice,
+interrupted request. The retry keeps the advisory evidence and adds a recovery
+instruction. The first delivery owns the decision request and its exact-call
+instructions, including optional read and verification offers. Both expire
+on reconnect or the next Coder call. Saved history and quoted text remain
+intact. Only a complete response can issue tool calls. An exhausted slice,
 a final-report turn, an HTTP or protocol error, and a second failed delivery
 keep their terminal outcomes. Canceling the Coder task cancels its provider call.
 
