@@ -51,7 +51,10 @@ their authority.
 
 When a native failure requires an exact diagnostic read, the next-action prompt
 asks for a single response contract and one read or no-tool clarification. It
-quotes the failed check and its source path. On the hosted OpenAI native route,
+quotes the failed check and its source path. The first prompt specifies the
+boolean `response_contract.required`, the explanatory string `response_contract.note`
+and the string arrays `focus_axes` and `based_on`. This also covers endpoints
+that receive the prompt without a response schema. On the hosted OpenAI native route,
 the request uses a strict schema for these two alternatives; the Observer still
 authors the path and confidence. Ordinary assistance, including terminal
 diagnosis, keeps its existing format. Unsupported request options use the

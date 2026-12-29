@@ -98,7 +98,27 @@ fn observer_wrong_diagnostic_target_is_repaired_consistently_after_resume() {
     assert!(web.issue.unwrap().contains("read_file(path=test_greet.py)"));
     assert!(web.hint.is_none());
     assert_eq!(web.packet["task_obligations"]["required_diagnostic_read"]["path"],"test_greet.py");
+    // A compatible endpoint may receive only the text, without a hosted
+    // schema. The first request needs the same field types as its repair.
+    for prompt in [&tui.observer_prompt, &web.prompt] {
+        assert!(prompt.contains("response_contract.required is a JSON boolean"));
+        assert!(prompt.contains("response_contract.note"));
+        assert!(prompt.contains("based_on is a JSON array of strings"));
+        assert!(!prompt.contains("Observer action repair: attempt"));
+    }
     let right = suggestion_response("read", "read_file", json!({"path":"./test_greet.py"}));
+    for (field, invalid) in [
+        ("/response_contract/required", json!("Accept this mandatory diagnostic read")),
+        ("/suggestions/0/based_on", json!("task_obligations")),
+    ] {
+        let mut malformed: serde_json::Value = serde_json::from_str(&right).unwrap();
+        malformed["response_contract"] = json!({"required":true,"focus_axes":["correctness"],"note":"Read first"});
+        malformed["suggestions"][0]["based_on"] = json!(["task_obligations"]);
+        *malformed.pointer_mut(field).unwrap() = invalid;
+        let rejected = replay_observer_next_action_case(&mut app, "last-fail", "diagnose", &malformed.to_string()).unwrap();
+        assert!(rejected.pending_observer_hint.is_none());
+        assert!(rejected.observer_repair_prompt.is_some());
+    }
     let tui = replay_observer_next_action_case(&mut app,"last-fail","diagnose",&right).unwrap();
     assert!(tui.pending_observer_hint.is_some()); assert!(tui.observer_repair_prompt.is_none());
     let mut uncertain: serde_json::Value = serde_json::from_str(&wrong).unwrap();
