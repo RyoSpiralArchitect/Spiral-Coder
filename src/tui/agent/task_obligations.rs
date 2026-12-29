@@ -69,6 +69,8 @@ pub(crate) use super::recovery_focus::{
 
 pub(crate) const ASSERTION_GUIDANCE: &str = "Quote assertion.left and assertion.right in their printed order. Identify which is measured from the test line. For counts, reconcile each fixture entry, including omitted fields and defaults. A key_difference compares a test lookup with one observed json! object. Check the original contract and trace the emitted value. If the test assumed an unsupported key, fix the authored assertion before expanding the product output. A source excerpt alone cannot prove the runtime result. Follow the mandatory read or recheck first.\n";
 
+pub(crate) const INPUT_OMISSIONS_GUIDANCE: &str = "Audit assertion.input_omissions first. Check that the listed rows feed this count. Add the explicit_at rows by value and apply the user's rule for the named field at each absent_at line. Another field's label cannot supply the missing value. Compare your sum to both operands. Preserve the control and justify any test correction from the rule. Diagnose other failures separately.\n";
+
 pub(crate) const SUBTEST_GUIDANCE: &str = "Use reported_subtests as quoted observations from the latest failed check. Trace each row through the test setup to its controlling source condition. Name which rows the next edit addresses, which control must keep passing, and which rows still need a separate change or read. For a patch suggestion, compare its literal search and replacement before claiming coverage. Keep changes needed elsewhere in the remaining work. Rerun the original exact check to measure coverage.";
 pub(crate) const UNCHANGED_PATCH_GUIDANCE: &str = "unchanged_after_patch records the same labeled assertions before and after one successful source edit. Trace one failing input from the public entry to the edited branch. Inspect the caller or earlier return that selects the branch, and how its result is consumed. Identify a bounded observation that distinguishes a skipped branch from an ineffective change before revising the same helper again. If caller is present, inspect its quoted guarded error arm at error_arm_line. Follow the edited function through via, when present, to the caller. Compare the error actually propagated with the condition that converts it to the public result. Use caller.read_file for missing context before another change to the helper. The matching results alone do not identify the cause.";
 
@@ -575,6 +577,9 @@ pub(super) fn prompt_for(obligations: &TaskObligations, messages: &[Value]) -> O
         prompt.push_str(FAILURE_SITE_GUIDANCE);
         if failure.has_assertion() {
             prompt.push_str(ASSERTION_GUIDANCE);
+        }
+        if failure.has_input_omissions() {
+            prompt.push_str(INPUT_OMISSIONS_GUIDANCE);
         }
         if fixture_repair.is_empty() && failure.has_fixture_context() {
             prompt.push_str(FIXTURE_CONTEXT_GUIDANCE);

@@ -78,6 +78,14 @@ impl AuthoredTestFailure {
         self.sites.iter().any(|s| s.assertion.is_some())
     }
 
+    pub(in crate::tui::agent) fn has_input_omissions(&self) -> bool {
+        self.sites.iter().any(|s| {
+            s.assertion
+                .as_ref()
+                .is_some_and(|a| a.input_omissions.is_some())
+        })
+    }
+
     pub(in crate::tui::agent) fn include_assertions(
         &mut self,
         messages: &[Value],

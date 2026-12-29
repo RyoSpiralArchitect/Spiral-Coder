@@ -68,6 +68,27 @@ impl ReviewSource {
     }
 }
 
+impl AuthoredTests {
+    /// Only relate inputs to a failure in our own test, at the exact revision
+    /// available for review. A partial read or matching line alone is insufficient.
+    pub(in crate::tui::agent) fn current_authored_text(
+        &self,
+        workspace: &str,
+        path: &str,
+    ) -> Option<&str> {
+        let view = self
+            .review_source
+            .as_ref()
+            .filter(|v| v.path == path && !matches!(v.origin, Origin::WorkspaceReadback))?;
+        self.targets
+            .iter()
+            .find(|t| t.path == path && t.latest_changed_call_id.is_some())?;
+        let root = Path::new(workspace).canonicalize().ok()?;
+        let current = bounded_workspace_text(&root, path, MAX_SOURCE_BYTES as u64)?;
+        (current == view.source).then_some(view.source.as_str())
+    }
+}
+
 pub(super) fn project(
     tests: &AuthoredTests,
     messages: &[Value],

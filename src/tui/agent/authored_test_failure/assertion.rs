@@ -11,6 +11,9 @@ use serde_json::Value;
 #[path = "json_keys.rs"]
 mod json_keys;
 
+#[path = "fixture_rows.rs"]
+mod fixture_rows;
+
 #[path = "assertion_capture.rs"]
 mod capture;
 
@@ -25,6 +28,8 @@ pub(super) struct Comparison {
     right: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     key_difference: Option<json_keys::Difference>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(super) input_omissions: Option<fixture_rows::Omissions>,
 }
 
 // Keep short, non-string scalars only. Do not copy fixture contents, panic
@@ -114,9 +119,12 @@ pub(super) fn attach(
                 left: left.into(),
                 right: right.into(),
                 key_difference: None,
+                input_omissions: None,
             });
         }
     }
+    let task = crate::task_origin::root_user_text(messages);
+    fixture_rows::attach(&mut failure.sites, tests, root, &failure.path, task);
     if !failure
         .sites
         .iter()
@@ -124,7 +132,7 @@ pub(super) fn attach(
     {
         return;
     }
-    let sources = requirement_proof::source_paths(crate::task_origin::root_user_text(messages));
+    let sources = requirement_proof::source_paths(task);
     let mut latest = None;
     // Keep an occurrence boundary, since a call ID can be reused on resume.
     for (step, call, message) in numbered_correlated_results(messages) {

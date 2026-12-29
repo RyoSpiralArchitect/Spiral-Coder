@@ -2334,6 +2334,20 @@ It requires a later read of a declared Rust source file and a complete
 `json!` object in the observed lines. Native assembly checks the read body,
 line count and byte count against the workspace and parses at most 64 KiB of
 source. It omits ambiguous matches and never supplies a replacement key.
+
+For differing unsigned integer operands, `assertion.input_omissions` can
+name one `field`, its `absent_at` line numbers and an `explicit_at` map
+from string labels to line numbers. Native projection requires a successful
+test edit, an exact workspace match to the bounded review source (8 KiB),
+and a matching `assert_eq!` with an integer literal on the printed side
+in the named top-level Rust test. It compares two to eight distinct object
+lines from preceding `json!` array literals in direct setup expressions.
+Objects must share keys with just one variation in field presence. The key
+and explicit string labels must be short identifiers in the human task.
+A present null, dynamic value or unrecognized label suppresses the hint.
+These lines describe source inputs. They confer no knowledge of runtime
+data flow, expected count, edit authority or check credit.
+
 For multiple panics in a declared Rust test, the failed native tool message
 can include local `rust_assertion_rows`. At the workspace root, the executor
 matches at most four digest sites in source line order against separate

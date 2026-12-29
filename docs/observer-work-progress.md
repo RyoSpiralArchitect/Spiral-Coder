@@ -178,6 +178,15 @@ When the observed source constructs a corresponding JSON object, the Observer
 can compare its visible keys with the test lookup and explain which side to
 check against the task. Confirm the result by running the real command.
 
+When a count fails in a Rust test that Coder edited, both roles may also see
+which literal JSON rows omit a field and where the test sets it explicitly.
+First check that the rows reach the assertion. For example, if the task says
+an omitted tier means free, add those rows to the explicit free rows before
+comparing the two operands. A name in a different column can be misleading.
+Even when a diagnostic read must come first, Observer should pass the field,
+line, rule, arithmetic and proposed correction in its primary reason. Keep the
+control that exercises omission and investigate other failures separately.
+
 Several Rust tests can panic in a different order each run. For up to four
 reported sites in one declared test file, the native runner pairs each
 short comparison with its own location before shortening console output.

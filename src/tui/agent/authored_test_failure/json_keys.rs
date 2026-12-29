@@ -52,7 +52,7 @@ fn lookup(line: &str) -> Option<[String; 2]> {
 
 // Commas inside calls or nested objects stay in their token groups. Drop
 // dynamic or duplicate keys and unsupported expressions conservatively.
-fn entries(group: &Group) -> Option<Vec<(String, Vec<TokenTree>)>> {
+pub(super) fn entries(group: &Group) -> Option<Vec<(String, Vec<TokenTree>)>> {
     if group.delimiter() != Delimiter::Brace {
         return None;
     }

@@ -118,6 +118,7 @@ pub(super) fn restore(failure: &mut AuthoredTestFailure, result: &Value, root: &
             left: row.left,
             right: row.right,
             key_difference: None,
+            input_omissions: None,
         });
         if let Some(old) = failure
             .sites

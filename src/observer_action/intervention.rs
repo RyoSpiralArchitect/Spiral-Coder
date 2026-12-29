@@ -289,11 +289,17 @@ pub(crate) fn prompt(packet: &Value) -> String {
         crate::tui::agent::task_obligations::EXPLICIT_TEST_CASE_GUIDANCE
     };
     let failure_site_guidance = brief.authored_test_failure.map_or(String::new(), |failure| {
-        use crate::tui::agent::task_obligations::{ASSERTION_GUIDANCE, FAILURE_SITE_GUIDANCE};
+        use crate::tui::agent::task_obligations::{ASSERTION_GUIDANCE, FAILURE_SITE_GUIDANCE, INPUT_OMISSIONS_GUIDANCE};
         let mut text = FAILURE_SITE_GUIDANCE.to_owned();
-        if failure["sites"].as_array().is_some_and(|sites| sites.iter().any(|s| s["assertion"].is_object())) {
+        let Some(sites) = failure["sites"].as_array() else { return text };
+        if sites.iter().any(|s| s["assertion"].is_object()) {
             text.push_str(ASSERTION_GUIDANCE);
-            text.push_str("In the primary reason, name the mismatched lookup and visible keys when present, and which side needs the next change.\n");
+            if sites.iter().any(|s| s["assertion"]["input_omissions"].is_object()) {
+                text.push_str(INPUT_OMISSIONS_GUIDANCE);
+                text.push_str("Even for a required read, start the primary reason with the omitted field and line, the rule, the arithmetic and which side needs correction. Include any separate lookup mismatch.\n");
+            } else {
+                text.push_str("In the primary reason, name the mismatched lookup and visible keys when present, and which side needs the next change.\n");
+            }
         }
         text
     });

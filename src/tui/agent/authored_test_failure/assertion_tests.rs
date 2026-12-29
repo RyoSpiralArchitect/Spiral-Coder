@@ -6,6 +6,9 @@ use crate::tui::agent::{
 use serde_json::json;
 use std::fs;
 
+#[path = "fixture_rows_tests.rs"]
+mod fixture_rows_tests;
+
 const TEST: &str = "tests/format.rs";
 const SOURCE: &str = "src/display.rs";
 const CHECK: &str = "cargo test --locked --test format -q";
@@ -240,6 +243,7 @@ fn examples_ambiguous_or_present_keys_do_not_suggest_a_missing_field() {
             left: "Null".into(),
             right: "false".into(),
             key_difference: None,
+            input_omissions: None,
         });
         let (output, error) = crate::file_tools::tool_read_file(SOURCE, Some(root));
         assert!(!error);
