@@ -45,3 +45,34 @@ the earlier diagnosis on that marked read. The regression reproduces the
 failure on the executor revision and passes on the follow-up, including a
 control for an ordinary failed read. The repeat measured the executor before
 this follow-up.
+
+## Episode C and the accepted test write
+
+With executor `0c85271`, both iterations returned accepted blocked reports
+after 32 task requests and four transport repairs. The pair reproduced the
+failure, changed the source at step 8 and passed the visible check at step 9.
+The later marked read of the absent test file did not reopen diagnosis. The
+visible check was already green at that point, so this trace cannot isolate
+the earlier recovery change.
+
+At step 19 the Observer supplied a 314-byte instruction as the literal body
+of a Rust test. The Coder accepted the suggestion and supplied 4,413 bytes of
+Rust for the same path. The native dispatcher selected the Observer's exact
+arguments. Step 26 added an unused set without an inferable element type.
+The final candidate failed compilation and neither exact check had a current
+receipt. The independent behavior score and TUI result are unavailable.
+[Episode C assessment and replay digests](results-write-replay.json)
+
+A separate reconstruction of the step 8 source passed 11/16 behavior cases.
+The discarded test used the wrong Cargo binary name. Supplying an alias
+only in a diagnostic copy let two of four tests pass on that source and
+three of four on the reference. One assertion required diagnostic wording
+beyond the task.
+
+We replayed the same first 25 recorded replies through three executors on
+fresh candidate copies with no provider traffic. The loopback server stopped
+at the next request. The original reproduced the 314-byte write. The
+guarded and combined versions kept the Coder's 4,413 bytes exactly. The
+combined version also carried the launch key from the earlier native read
+into both requests at the handoff. This tests selection and delivery only.
+The archived responses cannot show how a model would use the new context.
