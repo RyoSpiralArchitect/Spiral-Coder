@@ -2339,6 +2339,7 @@ failure packet:\n\
 
 #[derive(Debug, Clone, Serialize)]
 pub(crate) struct TuiNextActionReplayOutcome {
+    pub observer_signal: Option<crate::work_budget::ObserverSignal>,
     pub selector: String,
     pub reason_hint: String,
     pub target_message_id: Option<String>,
@@ -2425,6 +2426,7 @@ pub(crate) fn replay_observer_next_action_round(
     );
 
     Ok(TuiNextActionReplayOutcome {
+        observer_signal: app.observer_assist_request.as_ref().and_then(|r| r.signal),
         selector: selector.to_string(),
         reason_hint: reason_hint.to_string(),
         target_message_id,

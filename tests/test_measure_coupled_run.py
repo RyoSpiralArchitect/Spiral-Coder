@@ -41,6 +41,49 @@ class CoupledRunMetricsTest(unittest.TestCase):
         save(self.root / "iterations.json", self.manifest)
         save(self.first / "report.json", self.report)
 
+    def test_observer_coverage_excludes_transport_and_counts_one_offer_per_request(self):
+        self.assertIsNone(report_metrics(self.root)["observer_signals"])
+        cases = [
+            dict(cue="normal", count_operands="primary", omitted_count="summary_only",
+                 repeated_flag="missing", supplemented=True),
+            dict(cue="remind", patch_preview="mismatch", supplemented=False),
+            dict(cue="refocus", count_operands="primary", omitted_count="primary",
+                 repeated_flag="primary", supplemented=False),
+        ]
+        for i, sample in enumerate(cases, 2):
+            self.work["requests"].append(dict(id=i, role="observer", status="completed",
+                                              observer_signal=sample))
+        for obj in [self.row, self.manifest]:
+            obj.update(task_requests=4, wire_requests=5)
+        self.report["role_requests"]["observer"] = 4
+        save(self.first / "report.json", self.report)
+        save(self.root / "iterations.json", self.manifest)
+        measured = report_metrics(self.root)
+        signals = measured["observer_signals"]
+        self.assertEqual(signals, measured["iterations"][0]["observer_signals"])
+        self.assertEqual(signals["observer_requests"], 4)
+        self.assertEqual(signals["sampled_requests"], 3)
+        self.assertEqual(signals["contrast_requests"], 2)
+        self.assertEqual(signals["primary_fraction"], 0.5)
+        self.assertEqual(signals["native_supplements"], 1)
+        self.assertEqual(signals["cue_sequence"], ["normal", "remind", "refocus"])
+        self.assertEqual(signals["by_signal"]["omitted_count"], {"primary": 1, "summary_only": 1})
+        self.assertEqual(signals["by_signal"]["patch_preview"], {"mismatch": 1})
+        cases[1]["cue"] = "suggested_by_model"
+        save(self.first / "report.json", self.report)
+        with self.assertRaisesRegex(ValueError, "Observer signal"):
+            report_metrics(self.root)
+
+    def test_reject_signal_on_transport_or_coder_wire(self):
+        for index in (0, 1):
+            wire = self.work["requests"][index]
+            wire.update(status="completed", observer_signal=dict(
+                cue="normal", output_pair="primary", supplemented=False))
+            save(self.first / "report.json", self.report)
+            with self.assertRaisesRegex(ValueError, "Observer signal"):
+                report_metrics(self.root)
+            del wire["observer_signal"]
+
     def test_reports_per_role_and_preserves_unknowns_across_rounds(self):
         self.manifest.update(
             stop_reason="interrupted", task_requests=2, wire_requests=3,

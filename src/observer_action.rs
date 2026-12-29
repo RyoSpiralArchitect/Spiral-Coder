@@ -4,6 +4,7 @@ use agent::context_compaction::role_memory::reread::RereadHandoff;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
+pub(crate) mod contrast;
 pub(crate) mod diagnostic;
 mod guide_anchor;
 pub(crate) mod identity_scope;
@@ -106,6 +107,7 @@ pub(crate) fn validation_issue_with_capacity(
 }
 
 pub(crate) struct ResolvedAdvice {
+    pub patch_preview: Option<crate::work_budget::PatchPreview>,
     pub hint: Option<String>,
     pub envelope: Option<suggestion::ObserverSuggestionEnvelope>,
     pub issue: Option<String>,
@@ -258,6 +260,7 @@ pub(crate) fn resolve_advice(
             }
         }
     }
+    let mut patch_preview = None;
     let hint = envelope
         .as_ref()
         .filter(|_| issue.is_none() && remaining != Some(0))
@@ -272,7 +275,8 @@ pub(crate) fn resolve_advice(
                     work.get().zip(remaining),
                 )
             }) {
-                hint.push_str(&comparison);
+                patch_preview = comparison.patch_preview;
+                hint.push_str(&comparison.hint);
             }
             if let Some(verification) = work
                 .get()
@@ -283,6 +287,7 @@ pub(crate) fn resolve_advice(
             hint
         });
     ResolvedAdvice {
+        patch_preview,
         hint,
         envelope,
         issue,
@@ -654,6 +659,7 @@ pub(crate) fn evaluate(mut request: Request) -> Response {
         &request.reason,
     );
     let ResolvedAdvice {
+        patch_preview: _,
         mut hint,
         envelope,
         mut issue,
@@ -661,6 +667,7 @@ pub(crate) fn evaluate(mut request: Request) -> Response {
         test_recipe_retained,
     } = request.response.as_deref().map_or(
         ResolvedAdvice {
+            patch_preview: None,
             hint: None,
             envelope: None,
             issue: None,

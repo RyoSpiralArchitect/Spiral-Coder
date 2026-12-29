@@ -5,6 +5,8 @@ use std::hash::{Hash, Hasher};
 
 mod delivery;
 mod perspective;
+#[cfg(test)]
+mod signal_tests;
 mod uncertain;
 mod work_return;
 pub(super) use delivery::take_delivery_window;
@@ -19,6 +21,10 @@ pub(crate) struct ObserverAssistRequest {
     source_stamp: u64,
     pub(super) output: crate::observer_action::diagnostic::Output,
     perspective: perspective::Perspective,
+    task_id: String,
+    cue: crate::work_budget::Cue,
+    review: Option<crate::observer_action::contrast::Review>,
+    pub(super) signal: Option<crate::work_budget::ObserverSignal>,
     original_prompt: String,
     repair_used: bool,
     repair_started: bool,
@@ -33,6 +39,7 @@ pub(crate) struct ObserverAssistRequest {
 
 impl ObserverAssistRequest {
     pub(super) fn new(app: &App, original_prompt: String) -> Self {
+        let work = app.work_budget.snapshot();
         Self {
             source_stamp: source_stamp(app),
             original_prompt,
@@ -43,7 +50,11 @@ impl ObserverAssistRequest {
             repairing_done: false,
             pending_report_closeout: None,
             return_for_delivery: None,
-            request_cursor: app.work_budget.snapshot().requests.len(),
+            request_cursor: work.requests.len(),
+            cue: work.observer_cue(),
+            task_id: work.task_id,
+            review: None,
+            signal: None,
             terminal_diagnosis: false,
             pending_repair: None,
             reconnect: reconnect::State::default(),
@@ -63,6 +74,10 @@ impl ObserverAssistRequest {
     ) -> Self {
         self.output = output;
         self.perspective = perspective::Perspective::for_packet(packet, output, reason);
+        self.review = crate::observer_action::contrast::Review::for_packet(packet, output, reason);
+        if self.review.is_some() {
+            self.perspective = self.perspective.with_cue(self.cue);
+        }
         self.for_reason(reason)
     }
 
@@ -125,9 +140,9 @@ fn source_stamp(app: &App) -> u64 {
 }
 
 fn request_is_current(app: &App) -> bool {
-    app.observer_assist_request
-        .as_ref()
-        .is_none_or(|request| request.source_stamp == source_stamp(app))
+    app.observer_assist_request.as_ref().is_none_or(|request| {
+        request.source_stamp == source_stamp(app) && app.work_budget.is_task(&request.task_id)
+    })
 }
 
 /// Coder advancement invalidates in-flight advice, even on a continuation. Only
@@ -217,7 +232,8 @@ pub(super) fn finalize_observer_next_action_suggestion(app: &mut App) {
     let raw = app.observer.messages[idx].content.clone();
     let coder_remaining = app.work_budget.remaining_for("coder");
     let crate::observer_action::ResolvedAdvice {
-        hint,
+        patch_preview,
+        mut hint,
         envelope: parsed,
         issue,
         reread_handoff,
@@ -316,6 +332,26 @@ pub(super) fn finalize_observer_next_action_suggestion(app: &mut App) {
             app.observer.push_tool("(next-action) repair rejected. Returning one report-only request to the Coder within its own allowance. The Coder must account for every unfinished criterion.".into());
         }
     } else if let Some(parsed) = parsed.as_ref() {
+        if let Some(request) = app
+            .observer_assist_request
+            .as_mut()
+            .filter(|r| !r.repair_started)
+        {
+            request.signal = request
+                .review
+                .as_ref()
+                .and_then(|review| review.assess(&raw, request.cue, patch_preview, hint.as_mut()));
+            if let Some(signal) = request.signal {
+                if let Err(error) = app.work_budget.record_observer_signal(
+                    &request.task_id,
+                    request.request_cursor,
+                    signal,
+                ) {
+                    app.observer
+                        .push_tool(format!("Observer comparison could not be saved: {error}"));
+                }
+            }
+        }
         app.observer.messages[idx].raw_content = Some(raw);
         app.observer.messages[idx].content =
             suggestion::format_observer_suggestion_envelope(parsed);

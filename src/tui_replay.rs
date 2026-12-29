@@ -166,6 +166,8 @@ pub struct TuiReplayArtifacts {
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct TuiReplayMetrics {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) observer_signal: Option<crate::work_budget::ObserverSignal>,
     pub suggestion_parsed: bool,
     pub hint_queued: bool,
     pub contract_queued: bool,
@@ -403,6 +405,7 @@ fn run_case(
     .with_context(|| format!("failed to write {}", preview_messages_path.display()))?;
 
     let metrics = TuiReplayMetrics {
+        observer_signal: outcome.observer_signal,
         suggestion_parsed: outcome.parsed_suggestion.is_some(),
         hint_queued: outcome.pending_observer_hint.is_some(),
         contract_queued: outcome.pending_observer_contract.is_some(),

@@ -1,6 +1,6 @@
 //! Give a count mismatch its local input context. This is a source comparison,
 //! not a claim that the program consumed these rows or applied any default.
-use super::{json_keys, AuthoredTests, Comparison, Site};
+use super::{json_keys, repeated_input, AuthoredTests, Comparison, Site};
 use proc_macro2::{Delimiter, TokenTree};
 use serde::Serialize;
 use std::collections::{BTreeMap, BTreeSet};
@@ -55,6 +55,7 @@ type Fields = BTreeMap<String, Vec<TokenTree>>;
 #[derive(Default)]
 struct Inputs {
     rows: Vec<(usize, Fields)>,
+    helper_arrays: Vec<proc_macro2::Group>,
     ambiguous: bool,
 }
 
@@ -67,6 +68,12 @@ impl Inputs {
             .iter()
             .any(|t| matches!(t, TokenTree::Group(g) if g.delimiter()==Delimiter::Brace))
         {
+            if tokens
+                .iter()
+                .any(|t| matches!(t, TokenTree::Group(g) if g.delimiter()==Delimiter::Parenthesis))
+            {
+                self.helper_arrays.push(array);
+            }
             return Some(());
         }
         let mut tokens = tokens.into_iter();
@@ -193,7 +200,12 @@ fn counts(pair: &Comparison) -> bool {
     matches!((number(&pair.left),number(&pair.right)),(Some(a),Some(b)) if a!=b)
 }
 
-pub(super) fn project(file: &syn::File, site: &Site, task: &str) -> Option<Omissions> {
+pub(super) struct Projection {
+    pub(super) omissions: Option<Omissions>,
+    repeated: Option<repeated_input::Control>,
+}
+
+pub(super) fn project(file: &syn::File, site: &Site, task: &str) -> Option<Projection> {
     let pair = site.assertion.as_ref().filter(|a| counts(a))?;
     let name = site.test_name.as_deref()?;
     let mut inputs = Inputs::default();
@@ -228,9 +240,20 @@ pub(super) fn project(file: &syn::File, site: &Site, task: &str) -> Option<Omiss
                     (None, Some(n)) if number(&pair.right) == Some(n) => &args[0],
                     _ => return None,
                 };
-                let mut rows = inputs.contrast(task)?;
-                rows.if_default = rows.count_check(lookup, pair);
-                return Some(rows);
+                let repeated = match inputs.helper_arrays.as_slice() {
+                    [array] if !inputs.ambiguous && json_keys::index(lookup).is_some() => {
+                        repeated_input::project(file, array)
+                    }
+                    _ => None,
+                };
+                let mut omissions = inputs.contrast(task);
+                if let Some(rows) = &mut omissions {
+                    rows.if_default = rows.count_check(lookup, pair);
+                }
+                return Some(Projection {
+                    omissions,
+                    repeated,
+                });
             }
             Stmt::Local(local) if local.attrs.is_empty() => {
                 if let Some(init) = &local.init {
@@ -270,7 +293,8 @@ pub(super) fn attach(
     for site in sites {
         if let Some(rows) = project(&file, site, prose) {
             if let Some(pair) = &mut site.assertion {
-                pair.input_omissions = Some(rows);
+                pair.input_omissions = rows.omissions;
+                pair.repeated_input = rows.repeated;
             }
         }
     }

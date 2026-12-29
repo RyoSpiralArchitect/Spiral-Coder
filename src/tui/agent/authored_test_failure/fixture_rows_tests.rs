@@ -25,9 +25,10 @@ fn project(text: &str, task: &str, left: &str, right: &str) -> Value {
         check_call_id: "failed".into(),
         key_difference: None,
         input_omissions: None,
+        repeated_input: None,
     });
     let file = syn::parse_file(text).unwrap();
-    json!(fixture_rows::project(&file, &site, task))
+    json!(fixture_rows::project(&file, &site, task).and_then(|p| p.omissions))
 }
 
 fn expected() -> Value {

@@ -272,9 +272,13 @@ pub(crate) fn next_action_request(
         }
     }
     let output = Output::for_packet(packet, reason_hint);
+    let contrast =
+        crate::observer_action::contrast::Review::for_packet(packet, output, reason_hint)
+            .map(|review| review.prompt())
+            .unwrap_or_default();
     let outlook = crate::observer_action::intervention::task_outlook(packet);
     let prompt = format!(
-        "{role_history}{}\n{outlook}{}\n{}",
+        "{role_history}{}\n{contrast}{outlook}{}\n{}",
         crate::observer_action::intervention::prompt(packet),
         crate::observer_action::work_route::prompt(packet),
         build_next_action_body(packet, language, reason_hint, output)

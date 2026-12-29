@@ -11,6 +11,9 @@ use serde_json::Value;
 #[path = "json_keys.rs"]
 mod json_keys;
 
+#[path = "repeated_input.rs"]
+mod repeated_input;
+
 #[path = "fixture_rows.rs"]
 mod fixture_rows;
 
@@ -30,6 +33,8 @@ pub(super) struct Comparison {
     key_difference: Option<json_keys::Difference>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(super) input_omissions: Option<fixture_rows::Omissions>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    repeated_input: Option<repeated_input::Control>,
 }
 
 // Keep short, non-string scalars only. Do not copy fixture contents, panic
@@ -120,6 +125,7 @@ pub(super) fn attach(
                 right: right.into(),
                 key_difference: None,
                 input_omissions: None,
+                repeated_input: None,
             });
         }
     }

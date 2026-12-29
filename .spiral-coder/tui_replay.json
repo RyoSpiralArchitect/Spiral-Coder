@@ -2464,6 +2464,84 @@
           "value": "let id = 1;"
         }
       ]
+    },
+    {
+      "id": "observer-contrast-checks-patch-against-complete-read",
+      "prompt": "Change sample.txt from alpha to beta. Preserve other lines.",
+      "reason_hint": "bad_edit",
+      "tags": [
+        "observer",
+        "preaccept",
+        "contrast"
+      ],
+      "coder_messages": [
+        {
+          "role": "user",
+          "content": "Change sample.txt from alpha to beta. Preserve other lines."
+        },
+        {
+          "role": "assistant",
+          "content": "[GOVERNOR BLOCK] Review the proposed edit."
+        }
+      ],
+      "session_messages": [
+        {
+          "role": "user",
+          "content": "Change sample.txt from alpha to beta. Preserve other lines."
+        },
+        {
+          "role": "assistant",
+          "tool_calls": [
+            {
+              "id": "read",
+              "function": {
+                "name": "read_file",
+                "arguments": "{\"path\":\"sample.txt\"}"
+              }
+            }
+          ]
+        },
+        {
+          "role": "tool",
+          "tool_call_id": "read",
+          "content": "[sample.txt] (2 lines, 12 bytes)\nalpha\nomega\n"
+        }
+      ],
+      "observer_response": {
+        "summary": "Check the replacement against the current read.",
+        "suggestions": [
+          {
+            "kind": "edit",
+            "reason": "Change the heading only if the previous value still matches.",
+            "confidence": 0.91,
+            "suggested_tool": "patch_file",
+            "suggested_args": {
+              "path": "sample.txt",
+              "search": "stale heading",
+              "replace": "beta"
+            },
+            "based_on": [
+              "read"
+            ]
+          }
+        ]
+      },
+      "checks": [
+        {
+          "kind": "suggestion_parsed"
+        },
+        {
+          "kind": "hint_queued"
+        },
+        {
+          "kind": "observer_prompt_contains",
+          "value": "Check whether the old text matches"
+        },
+        {
+          "kind": "coder_system_contains",
+          "value": "full_read_does_not_confirm_complete_edit"
+        }
+      ]
     }
   ]
 }

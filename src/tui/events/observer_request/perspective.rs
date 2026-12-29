@@ -1,6 +1,7 @@
 //! Keep the role cue with the request, including a reconnect to that request.
 use crate::observer_action::{diagnostic::Output, strategy};
 use crate::tui::agent::current_evidence;
+use crate::work_budget::Cue;
 use serde_json::Value;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -8,9 +9,19 @@ pub(super) enum Perspective {
     #[default]
     Standard,
     ReviewAttempt,
+    Remind,
+    Refocus,
 }
 
 impl Perspective {
+    pub(super) fn with_cue(self, cue: Cue) -> Self {
+        match cue {
+            Cue::Normal => self,
+            Cue::Remind => Self::Remind,
+            Cue::Refocus => Self::Refocus,
+        }
+    }
+
     pub(super) fn for_packet(packet: &Value, output: Output, reason: &str) -> Self {
         if output == Output::General
             && reason != "blocked_terminal_diagnosis"
@@ -24,14 +35,20 @@ impl Perspective {
     }
 
     pub(super) fn system(self, language: &str) -> String {
+        let role = if self == Self::Standard {
+            ""
+        } else {
+            "\nYou are observing how the Coder tackles the task. The Coder is the actor. You are the observer, including when the Coder follows your earlier advice. Speak to the Coder from outside that attempt."
+        };
         let cue = match self {
-            Self::Standard => "",
-            Self::ReviewAttempt => "\nYou are observing how the Coder tackles the task. The Coder is the actor. You are the observer, including when the Coder follows your earlier advice. Speak to the Coder from outside that attempt.",
+            Self::Standard | Self::ReviewAttempt => "",
+            Self::Remind => "\nSeparate the human rule from the Coder's hypothesis. Check both against a native result. Give the Coder the concrete comparison in the first reason.",
+            Self::Refocus => "\nReset your review. Treat even your last recommendation as a hypothesis. Separate the human rule, the Coder's assumption and the measured result. Find one valid counterexample that separates two explanations. In the first reason include the concrete contrast and say what result would reverse your advice. Preserve the required next action and uncertainty.",
         };
         format!(
             "You are Observer in next-action assist mode.\n\
 Consider the task objective, retained history, outstanding evidence and remaining requests.\n\
-Recommend one feasible next step or a handoff for a future continuation.{cue}\n\n\
+Recommend one feasible next step or a handoff for a future continuation.{role}{cue}\n\n\
 [Language]\n{language}"
         )
     }

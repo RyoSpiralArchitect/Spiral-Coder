@@ -244,6 +244,7 @@ fn examples_ambiguous_or_present_keys_do_not_suggest_a_missing_field() {
             right: "false".into(),
             key_difference: None,
             input_omissions: None,
+            repeated_input: None,
         });
         let (output, error) = crate::file_tools::tool_read_file(SOURCE, Some(root));
         assert!(!error);

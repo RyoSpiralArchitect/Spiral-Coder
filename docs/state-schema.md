@@ -2225,6 +2225,72 @@ for tool admission and retain its acceptance references for both roles. This
 plan stays tied to the original closeout even after a successful resumed read.
 No new persisted state, budget, progress credit or completion exception is added.
 
+## Observer contrast and cue strength
+
+`src/observer_action/contrast.rs` projects a testable alternative on
+eligible next-action work turns. The existing diagnostic read remains first.
+Terminal diagnosis, handoff, report repair, required recheck, verification
+handoff and dedicated test review retain their own instructions.
+
+The projection uses a current failed check with a unique matching call ID,
+command and an authored assertion, or a current source-bound output comparison
+in role history. The assertion can carry `repeated_input` with
+`row_lines`, `field`, `value` and `held_fields`. The source must still
+match the Coder's observed test. The Rust extractor recognizes two identical
+literal calls to one local JSON helper, a single boolean argument copied
+directly to one key, and fixed remaining fields. The line numbers describe
+the fixture. They cannot establish that the consumer used either row or
+that the alternative is a legal producer state. The omission check keeps
+the original input intact and compares two conditional counts.
+
+`src/work_budget/observer_signal.rs` owns optional
+`requests[].observer_signal` in the native work ledger. Only a single,
+completed task-charged Observer request for the captured task and cursor can
+receive a sample. Interrupted, malformed, rejected and explicit repair turns,
+no-tool replies and unavailable comparisons carry no score. A successful
+reconnect uses its own receipt. A skipped sample leaves the cue unchanged.
+The signal stores small enums and a boolean. It contains no source, generated
+prose or model score.
+
+| Field | Observation |
+| --- | --- |
+| `cue` | Strength used for this request, one of `normal`, `remind`, `refocus` |
+| `count_operands` | Both counts near the field or a label, irrespective of order. Descriptive only |
+| `omitted_count` | Named field and the explicit plus omitted sum |
+| `repeated_flag` | Both true and false bound to the same repeated field |
+| `output_pair` | A current named output leaf with observed and target values in order |
+| `patch_preview` | `changes`, `unchanged` or `mismatch` from a complete retained source preview |
+| `supplemented` | A separate untested native question accompanied an already eligible hint |
+
+The four text fields use `primary`, `summary_only` or `missing` for
+literal matches in the original primary reason and summary. An absent field
+means there was no corresponding opportunity. A single primary contrast
+lowers the next cue by one step. Missing every offered contrast raises it
+by one. A complete preview that fails or changes nothing raises it even if
+the text matched. When no contrast was offered, a changing preview lowers
+it. Partial, whitespace-only and runtime-substituted previews are unscored.
+The range saturates in both directions. The original role cue on a rejected
+edit remains a floor. A new task starts at normal. A verified coupled
+continuation can inherit only the prior level as `initial_observer_cue`,
+omitted at normal. Old receipts remain neutral on reload.
+
+Native TUI and coupled requests apply the cue to the Observer system message
+and retain it on reconnect. A Coder hint can include a separate native
+contrast after the paired advisory. Model-authored arguments, acceptance,
+checks, request charges and completion criteria are unchanged. Browser
+projection can reuse the prompt guidance with native evidence. Browser
+display state does not set native cue history.
+
+TUI replay reports a standalone sample as `metrics.observer_signal` without
+creating wire receipts. `python3 scripts/measure_coupled_run.py RUN_DIR`
+reports `observer_signals` per round and overall. `primary_fraction` counts
+one success per reply containing at least one primary contrast, divided by
+replies with a contrast opportunity. Patch-only turns have their own counts.
+Missing measurements or incomplete ledgers leave the corresponding aggregate
+null. Free paraphrases can miss and exact quotes can still be wrong. These
+are communication and source-fit measurements, never an estimate of a
+model's mental state or of the correctness of a proposed fix.
+
 ## Observer intervention decision brief
 
 `observer_action/work_route.rs` derives the version-1 whole-task route from
