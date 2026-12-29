@@ -167,6 +167,10 @@ fn only_absent_declared_artifacts_skip_diagnosis() {
     {
         std::os::unix::fs::symlink(root.path().join("nowhere"), root.path().join(TESTS)).unwrap();
         assert!(!absent(TESTS));
+        std::fs::remove_file(root.path().join(TESTS)).unwrap();
+        std::fs::remove_dir(root.path().join("tests")).unwrap();
+        std::fs::write(root.path().join("tests"), "not a directory").unwrap();
+        assert!(!absent(TESTS), "a non-directory parent needs diagnosis");
     }
 }
 

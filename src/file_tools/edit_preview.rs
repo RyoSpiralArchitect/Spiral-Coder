@@ -87,6 +87,9 @@ pub(crate) fn changed_lines_after_diff(source: &str, diff: &str) -> Option<(usiz
     ))
 }
 
+pub(crate) const REJECTED_TRAILER: &str =
+    "ERROR: could not safely ignore trailing `*** End Patch`; no hunks applied.";
+
 pub(crate) fn diff(path: &str, content: &str, diff: &str) -> Result<(String, String)> {
     anyhow::ensure!(!diff.trim().is_empty(), "diff cannot be empty");
     let repaired = without_patch_trailer(diff, content)?;
@@ -128,6 +131,30 @@ pub(crate) fn diff(path: &str, content: &str, diff: &str) -> Result<(String, Str
         let new_block = new_lines.join("\n");
 
         let count = new_content.matches(&old_block).count();
+        if count != 1 && diagnostic_contexts.len() < 2 {
+            // Trailer repair commits all hunks together. Earlier replacements
+            // in the scratch buffer disappear on any error. A regular partial
+            // diff still needs the actual input to the skipped hunk.
+            let (source, label, ambiguous) = if repaired.is_some() {
+                (
+                    content,
+                    "original file (no hunks applied)",
+                    content.matches(&old_block).nth(1).is_some(),
+                )
+            } else {
+                (
+                    new_content.as_str(),
+                    "input (before this hunk; diagnostic only)",
+                    count > 1,
+                )
+            };
+            let excerpt = if ambiguous {
+                diagnostics::ambiguous_anchor(source, &old_block)
+            } else {
+                diagnostics::missing_anchor(source, &old_block)
+            };
+            diagnostic_contexts.push(format!("Hunk {} {label}:\n{excerpt}", i + 1));
+        }
         if count == 0 {
             let preview: String = old_lines
                 .iter()
@@ -140,25 +167,11 @@ pub(crate) fn diff(path: &str, content: &str, diff: &str) -> Result<(String, Str
                 i + 1,
                 preview
             ));
-            if diagnostic_contexts.len() < 2 {
-                diagnostic_contexts.push(format!(
-                    "Hunk {} input (before this hunk; diagnostic only):\n{}",
-                    i + 1,
-                    diagnostics::missing_anchor(&new_content, &old_block)
-                ));
-            }
         } else if count > 1 {
             errors.push(format!(
                 "hunk {}: old block not unique ({count} matches) — add more context lines",
                 i + 1
             ));
-            if diagnostic_contexts.len() < 2 {
-                diagnostic_contexts.push(format!(
-                    "Hunk {} input (before this hunk; diagnostic only):\n{}",
-                    i + 1,
-                    diagnostics::ambiguous_anchor(&new_content, &old_block)
-                ));
-            }
         } else if repaired.is_some() && !whole_line_anchor(&new_content, &old_block) {
             errors.push(format!(
                 "hunk {}: expected a unique, nonblank, complete line anchor",
@@ -172,7 +185,7 @@ pub(crate) fn diff(path: &str, content: &str, diff: &str) -> Result<(String, Str
 
     if repaired.is_some() && !errors.is_empty() {
         anyhow::bail!(
-            "ERROR: could not safely ignore trailing `*** End Patch`; no hunks applied. {}\n{}\nSend only the intended @@ hunks with unique, complete context lines.",
+            "{REJECTED_TRAILER} {}\n{}\nSend only the intended @@ hunks with unique, complete context lines.",
             errors.join("; "), diagnostic_contexts.join("\n")
         );
     }

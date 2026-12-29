@@ -1,0 +1,167 @@
+{
+  "version": 1,
+  "id": "coupled-status-ledger-integrity-observer-role-offline",
+  "scope": "Saved responses, repeated TUI injections and copied tests only. No new provider decisions or qualification.",
+  "provider_calls": 0,
+  "implementation": "f87bce386c6cefd3f7cbabcd2022cb4ffc81dbad",
+  "executor_sha256": "6911aba2b3d7f52939a3af1c12ba4414531510b20ffc42f0bb3d4e043c5d01e3",
+  "original_result_sha256": "8a3f3166c5b34d13374172d32434cddc84488cfa856544395379b8352f51aed2",
+  "native": {
+    "responses": 34,
+    "relocated_cwd_indices": [
+      18,
+      24,
+      25,
+      31
+    ],
+    "previous_cwd_typo_preserved": true,
+    "observer_requests": 9,
+    "perspective_changed_at": [
+      31
+    ],
+    "matched_treatment": "B",
+    "quoted_task_line_added_at": [
+      19,
+      26
+    ],
+    "unchanged_native_actions": 28,
+    "unchanged_candidate_files": true,
+    "termination": "blocked",
+    "wire_sha256": "0486f1c5cf8edbeec946d106252897698ccde12c4b09e2d07ecc46813d74e5bf",
+    "estimated_input_before": {
+      "coder": 588106,
+      "observer": 104005
+    },
+    "estimated_input_after": {
+      "coder": 588222,
+      "observer": 104149
+    },
+    "test_output_order_identical": false
+  },
+  "tui": {
+    "raw_responses": 16,
+    "parsed_before_and_after": 14,
+    "queued_before_and_after": 13,
+    "unchanged_receipt_packets": 16,
+    "observer_user_bytes_by_site": {
+      "01": {
+        "before": 10388,
+        "after": 10388
+      },
+      "19": {
+        "before": 23757,
+        "after": 24195
+      },
+      "26": {
+        "before": 23600,
+        "after": 24038
+      },
+      "31": {
+        "before": 67962,
+        "after": 66282
+      }
+    },
+    "failed_preview_mentions_at_31": [
+      4,
+      0
+    ]
+  },
+  "independent_supplement": {
+    "test_sha256": "9d323a88b2ebf58e89de80bd1f0fe61057fad194eda5eb24f1b3cb262e691350",
+    "passed_of_six": {
+      "A": 3,
+      "B": 2,
+      "C": 3,
+      "D": 3,
+      "prefix": 2
+    },
+    "duplicate_check_by_first_completed_value": {
+      "true": {
+        "A": false,
+        "D": true,
+        "operator": true
+      },
+      "false": {
+        "A": false,
+        "D": false,
+        "operator": true
+      }
+    }
+  },
+  "site_19_handoff_audit": {
+    "A": {
+      "guidance_requests_decision": true,
+      "required_contract_sent": true,
+      "note_delivered": true,
+      "explicit_accept": true,
+      "native_decision": "accept",
+      "exact_action_matches": true
+    },
+    "B": {
+      "guidance_requests_decision": true,
+      "required_contract_sent": false,
+      "note_delivered": false,
+      "explicit_accept": false,
+      "native_decision": "accept",
+      "exact_action_matches": true
+    },
+    "C": {
+      "guidance_requests_decision": true,
+      "required_contract_sent": true,
+      "note_delivered": true,
+      "explicit_accept": true,
+      "native_decision": "accept",
+      "exact_action_matches": true
+    },
+    "D": {
+      "guidance_requests_decision": true,
+      "required_contract_sent": true,
+      "note_delivered": true,
+      "explicit_accept": true,
+      "native_decision": "accept",
+      "exact_action_matches": true
+    }
+  },
+  "duplicate_row_probe": [
+    {
+      "first_completed": true,
+      "first_termination": "completed",
+      "synthetic_mismatch": false,
+      "observed_wire_requests": {
+        "A": 2,
+        "D": 1,
+        "operator": 1
+      }
+    },
+    {
+      "first_completed": true,
+      "first_termination": "budget_exhausted",
+      "synthetic_mismatch": true,
+      "observed_wire_requests": {
+        "A": 2,
+        "D": 1,
+        "operator": 1
+      }
+    },
+    {
+      "first_completed": false,
+      "first_termination": "completed",
+      "synthetic_mismatch": true,
+      "observed_wire_requests": {
+        "A": 2,
+        "D": 2,
+        "operator": 1
+      }
+    },
+    {
+      "first_completed": false,
+      "first_termination": "budget_exhausted",
+      "synthetic_mismatch": false,
+      "observed_wire_requests": {
+        "A": 2,
+        "D": 2,
+        "operator": 1
+      }
+    }
+  ]
+}

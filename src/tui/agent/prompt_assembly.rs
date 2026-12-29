@@ -103,6 +103,9 @@ pub(super) async fn assemble_turn(ctx: &mut AssemblyCtx<'_>) -> AssemblyOut {
     let harness_evolution_warned = &mut *ctx.harness_evolution_warned;
 
     let mut msgs_for_call = messages.clone();
+    if iter > 0 {
+        msgs_for_call.retain(|row| !observer_continuation::is_decision_request(row));
+    }
     let obligations =
         task_obligations::project_at(messages, test_cmd.as_deref(), tool_root_abs.as_deref());
     if let Some(hint) = task_obligations::prompt_for(&obligations, messages) {
@@ -499,7 +502,8 @@ pub(super) async fn assemble_turn(ctx: &mut AssemblyCtx<'_>) -> AssemblyOut {
         &mut tools_clone,
         &final_handoff::report_context(&root_user_text, &messages, test_cmd.as_deref()),
     );
-    msgs_for_call.push(json!({"role":"system", "content":next_action.prompt()}));
+    let turn = next_action.native_turn_prompt(active_plan, &obligations, &msgs_for_call);
+    msgs_for_call.push(json!({"role":"system", "content":turn}));
     let (msgs_for_call, compaction) = context_compaction::coder(
         &msgs_for_call,
         test_cmd.as_deref(),

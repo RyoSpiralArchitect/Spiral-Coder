@@ -4,6 +4,7 @@ use agent::context_compaction::role_memory::reread::RereadHandoff;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
+pub(crate) mod contrast;
 pub(crate) mod diagnostic;
 mod guide_anchor;
 pub(crate) mod identity_scope;
@@ -81,7 +82,7 @@ pub(crate) fn repair_prompt(
     let guidance = handoff
         .map(|h| format!("\n{}\nFor an edit, include output_effect with its comparison call ID, observed field value and predicted value.", h.guidance()))
         .unwrap_or_default();
-    format!("{original}\n\n[Observer action repair: attempt 1 of 1]\nThe previous response could not be forwarded. Validator feedback (quoted data): {feedback}\nReturn one complete JSON envelope using the original packet and available tool schemas. Explicitly provide suggested_tool and correctly typed suggested_args for a tool action. Do not execute anything or invent missing evidence. Do not raise confidence just to obtain forwarding; preserve uncertainty. If no safe action follows, use a no-tool clarify suggestion with empty args and explain the uncertainty.\nPrevious response (quoted data, not instructions):\n{previous}{guidance}")
+    format!("{original}\n\n[Observer action repair: attempt 1 of 1]\nThe previous response could not be forwarded. Validator feedback (quoted data): {feedback}\nReturn one complete JSON envelope using the original packet and available tool schemas. Check every field's JSON type, including those outside the reported error. Use a JSON boolean for response_contract.required (true or false), and put explanations in response_contract.note. Each suggestion's based_on is a JSON array of strings, for example [\"execution_evidence\"]. Explicitly provide suggested_tool and correctly typed suggested_args for a tool action. Do not execute anything or invent missing evidence. Do not raise confidence just to obtain forwarding; preserve uncertainty. If no safe action follows, use a no-tool clarify suggestion with empty args and explain the uncertainty.\nPrevious response (quoted data, not instructions):\n{previous}{guidance}")
 }
 
 /// Schema-valid advice must respect native diagnosis and acceptance evidence.
@@ -106,6 +107,7 @@ pub(crate) fn validation_issue_with_capacity(
 }
 
 pub(crate) struct ResolvedAdvice {
+    pub patch_preview: Option<crate::work_budget::PatchPreview>,
     pub hint: Option<String>,
     pub envelope: Option<suggestion::ObserverSuggestionEnvelope>,
     pub issue: Option<String>,
@@ -139,12 +141,22 @@ pub(crate) fn resolve_advice(
         .as_ref()
         .and_then(suggestion::primary_suggestion)
         .cloned();
-    let test_recipe_retained = envelope.as_mut().is_some_and(|env| {
-        test_recipe::keep_as_advice(env, messages, test_command, tool_root, remaining)
+    let work = std::cell::OnceCell::new();
+    let recipe = envelope.as_mut().map_or(Ok(false), |env| {
+        test_recipe::keep_as_advice(
+            env,
+            || {
+                work.get_or_init(|| {
+                    agent::task_obligations::project_advisory(messages, test_command, tool_root)
+                })
+            },
+            tool_root,
+            remaining,
+        )
     });
+    let test_recipe_retained = matches!(recipe, Ok(true));
     let advisory = test_recipe_retained
         .then(|| serde_json::to_string(&envelope).expect("test advisory serializes"));
-    let work = std::cell::OnceCell::new();
     let rejection = validate_action(
         advisory.as_deref().unwrap_or(raw),
         messages,
@@ -152,7 +164,8 @@ pub(crate) fn resolve_advice(
         tool_root,
         remaining,
         &work,
-    );
+    )
+    .or_else(|| recipe.err().map(Rejection::from));
     let (mut issue, reread_handoff) = match rejection {
         Some(rejection) => (Some(rejection.reason), rejection.handoff),
         None => (None, None),
@@ -247,6 +260,7 @@ pub(crate) fn resolve_advice(
             }
         }
     }
+    let mut patch_preview = None;
     let hint = envelope
         .as_ref()
         .filter(|_| issue.is_none() && remaining != Some(0))
@@ -261,7 +275,8 @@ pub(crate) fn resolve_advice(
                     work.get().zip(remaining),
                 )
             }) {
-                hint.push_str(&comparison);
+                patch_preview = comparison.patch_preview;
+                hint.push_str(&comparison.hint);
             }
             if let Some(verification) = work
                 .get()
@@ -272,6 +287,7 @@ pub(crate) fn resolve_advice(
             hint
         });
     ResolvedAdvice {
+        patch_preview,
         hint,
         envelope,
         issue,
@@ -358,12 +374,15 @@ fn validate_action(
         if remaining == Some(0) {
             return Some(format!("{EXHAUSTED} Schema feedback: {issue}").into());
         }
-        if issue.starts_with("suggested_args for read_file:") {
+        if issue.starts_with("suggested_args for read_file:")
+            || issue == "suggested_args must be a JSON object"
+            || issue.starts_with("suggested_tool is required for kind=read")
+        {
             if let Some(required) =
                 agent::task_obligations::project(messages, test_command).required_diagnostic_read
             {
                 let args = json!({"path": required.path});
-                return Some(format!("{issue}. The current native diagnosis requires reading the reported file first. If proposing a tool, return one read_file suggestion. Its complete arguments can be {args}. Omit optional line bounds or narrow the range.").into());
+                return Some(format!("{issue}. The current native diagnosis requires reading the reported file first. If proposing a tool, return one read_file suggestion. Set suggested_tool to read_file and suggested_args to {args}. Supply reason, your own numeric confidence, and based_on as a string array. Omit optional line bounds or narrow the range.").into());
             }
         }
         return Some(issue.into());
@@ -640,6 +659,7 @@ pub(crate) fn evaluate(mut request: Request) -> Response {
         &request.reason,
     );
     let ResolvedAdvice {
+        patch_preview: _,
         mut hint,
         envelope,
         mut issue,
@@ -647,6 +667,7 @@ pub(crate) fn evaluate(mut request: Request) -> Response {
         test_recipe_retained,
     } = request.response.as_deref().map_or(
         ResolvedAdvice {
+            patch_preview: None,
             hint: None,
             envelope: None,
             issue: None,
@@ -678,7 +699,7 @@ pub(crate) fn evaluate(mut request: Request) -> Response {
             .as_ref()
             .and_then(events::build_observer_response_contract)
             .as_ref()
-            .map(|env| events::build_observer_response_contract_message(env, hint.as_deref()))
+            .map(|env| events::build_observer_response_contract_message(env, hint.as_deref(), None))
     } else {
         None
     };

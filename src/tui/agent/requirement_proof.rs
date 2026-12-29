@@ -7,6 +7,8 @@ use std::collections::{BTreeMap, BTreeSet};
 
 mod authored_tests;
 pub(super) use authored_tests::AuthoredTests;
+mod cargo_test_setup;
+pub(super) use cargo_test_setup::CargoTestSetup;
 mod test_closeout;
 pub(super) use test_closeout::blocked_test_cases;
 pub(super) use test_closeout::test_names;
@@ -44,6 +46,13 @@ enum ArtifactKind {
 }
 
 impl Contract {
+    pub(super) fn names_test(&self, path: &str) -> bool {
+        self.requirements
+            .iter()
+            .flat_map(|r| &r.artifacts)
+            .any(|a| a.path == path && matches!(a.kind, ArtifactKind::Test))
+    }
+
     pub(super) fn has_baseline_failure(&self) -> bool {
         self.requirements
             .iter()
@@ -180,6 +189,8 @@ pub(crate) struct Status {
     pub(super) document_ending: Option<DocumentEnding>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(super) authored_tests: Option<AuthoredTests>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(super) cargo_test_setup: Option<CargoTestSetup>,
     requirements: Vec<Value>,
 }
 
@@ -733,7 +744,10 @@ pub(super) fn absent_declared_artifact(
     let Some(root) = tool_root else {
         return false;
     };
-    if path.is_empty() || std::fs::symlink_metadata(std::path::Path::new(root).join(path)).is_ok() {
+    if path.is_empty()
+        || !std::fs::symlink_metadata(std::path::Path::new(root).join(path))
+            .is_err_and(|error| error.kind() == std::io::ErrorKind::NotFound)
+    {
         return false;
     }
     project(messages, test_cmd)

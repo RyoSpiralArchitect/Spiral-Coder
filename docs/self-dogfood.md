@@ -15,6 +15,15 @@ The first live runs also exposed a runtime coercion conflict; the
 [follow-up edit safety contract](followup-edit-safety.md) preserves diagnostic
 reads and authored local edits while retaining completion and verification gates.
 
+The [ledger integrity task](../benchmarks/self-dogfood-v2/ledger-integrity/README.md)
+adds a two-iteration case around the native `coupled-status` command. It uses
+a protected visible test, separate CLI oracles and a bounded Luna pair to
+measure recovery from a partial repair through an authored report.
+
+The [Observer continuity task](../benchmarks/self-dogfood-v2/observer-continuity/README.md)
+asks the pair to expose its own cue history through the public CLI and
+test one competing explanation by changing a single receipt field.
+
 ## From a baseline failure to a source edit
 
 After a failed Python unittest and a read of its test, Coder and Observer can
@@ -278,6 +287,13 @@ Each reset has a bounded log and JSON receipt. A failed reset stops before check
 or provider calls. The live reset has a separate 60-second pre-start bound;
 verifier resets count against the declared evaluation deadline.
 This lane targets the `spiral-coder` package; it is not a general workspace cleaner.
+
+For an isolated replay, give the candidate a fresh temporary target directory
+outside the workspace. Keep it through both iterations and the last check of
+[Cargo inputs](cargo-inputs.md). Save the executor, candidate patch, reports,
+logs and any binaries needed for independent scoring outside that directory.
+The owner can then discard the temporary build tree. Give the reference and
+the independent audit their own targets to keep their outputs separate.
 
 Older frozen drivers retain their original behavior and receipts. In particular,
 the [first visible episodes](evals/2026-10-26-visible-regression/README.md#post-run-build-provenance-limitation)

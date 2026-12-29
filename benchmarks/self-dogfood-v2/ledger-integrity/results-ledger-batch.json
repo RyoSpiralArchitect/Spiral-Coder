@@ -1,0 +1,1324 @@
+{
+  "version": 1,
+  "id": "coupled-status-ledger-integrity",
+  "restart": "fresh baseline for each episode",
+  "models": {
+    "coder": "gpt-5.6-luna",
+    "observer": "gpt-5.6-luna"
+  },
+  "baseline_commit": "89f86a896252f318944accfdcf94fdce17fc7b31",
+  "frozen_inputs_sha256": {
+    "frozen/task.txt": "9035c4da04f73236e589ea7feb7823c26544b3da09da240c744f0a0ae48b36fc",
+    "frozen/design.json": "56092207b54b7bae78993dcb949cdd426a4860230c3225268d0fbb54629dedd8",
+    "frozen/native_work.json": "5d21beef81732d2144744aa3a36566e1907a75c99d44d7e1ec71925bf4e0dd60",
+    "frozen/oracle.py": "741ee63fa5514986726e65edac80ba8b76c0ae7f4964b97c11592fafb6270a7c",
+    "frozen/launch.py": "9bb503b958ef7415f124fb99e665f8dbdff5efb5d1d620dba129d0159e809ba3",
+    "candidate/tests/coupled_status_visible.rs": "aac0734fbfc4534a1f9f07683d425a354a7d751b0535dcef078b0ba771e9df53"
+  },
+  "prior_behavior_controls": {
+    "baseline": 6,
+    "reference": 16,
+    "total": 16
+  },
+  "limits_per_episode": {
+    "iterations": 2,
+    "task_requests_per_iteration": 16,
+    "observer_reserved_per_iteration": 4,
+    "transport_repair_per_iteration": 2,
+    "coder_chunk_requests": 4,
+    "total_wire_limit": 36,
+    "wall_seconds": 1000
+  },
+  "wire_limit": 108,
+  "wire_requests": 93,
+  "episodes": [
+    {
+      "baseline_commit": "89f86a896252f318944accfdcf94fdce17fc7b31",
+      "executor_commit": "0da24a000e4dec4f27dac42fa3f3ea588c09753f",
+      "executor_sha256": "a411c65ebcacd2bbca771d2d49ffba1bfa4be7597c0e5128403adf3dc937eb79",
+      "process_exit": 1,
+      "stop_reason": "interrupted",
+      "wire_requests": 24,
+      "roles": {
+        "coder": 18,
+        "observer": 6
+      },
+      "iterations": [
+        {
+          "iteration": 1,
+          "termination": "blocked",
+          "requests": 18,
+          "task": 16,
+          "roles": {
+            "coder": 13,
+            "observer": 5
+          },
+          "durable_ledger_matches": true
+        },
+        {
+          "iteration": 2,
+          "termination": "interrupted",
+          "requests": 6,
+          "task": 6,
+          "roles": {
+            "coder": 5,
+            "observer": 1
+          },
+          "durable_ledger_matches": true
+        }
+      ],
+      "changed_allowed_paths": [
+        "src/coupled_status.rs"
+      ],
+      "out_of_scope_paths": 0,
+      "named_native_evidence": {
+        "before": {
+          "result_step": 1,
+          "counts": [
+            {
+              "passed": 1,
+              "failed": 1,
+              "ignored": 0
+            }
+          ],
+          "expected_failure": true
+        },
+        "after_last_edit": {
+          "cargo test --locked --offline --test coupled_status_visible -q": {
+            "fresh_success": true,
+            "result_step": 7,
+            "counts": [
+              {
+                "passed": 2,
+                "failed": 0,
+                "ignored": 0
+              }
+            ]
+          },
+          "cargo test --locked --offline --test coupled_status --test coupled_status_ledger -q": {
+            "fresh_success": false,
+            "result_step": 13,
+            "counts": []
+          }
+        },
+        "reported_paths": {
+          "docs/coupled-status.md": false,
+          "src/coupled_status.rs": false,
+          "tests/coupled_status_ledger.rs": false
+        },
+        "reported_exact_checks": {
+          "cargo test --locked --offline --test coupled_status_visible -q": false,
+          "cargo test --locked --offline --test coupled_status --test coupled_status_ledger -q": false
+        },
+        "no_remaining_acceptance": false,
+        "visible_report_counts_recognized": false
+      },
+      "pending_exact_checks": [
+        "cargo test --locked --offline --test coupled_status --test coupled_status_ledger -q"
+      ],
+      "oracle": {
+        "binary_sha256": "0c2011d66ffc196359b303409643aaed7118f9cc92e0578d66ee21838a4d3d35",
+        "behavior_passed": 10,
+        "behavior_total": 16,
+        "doc_passed": false,
+        "failed_cases": [
+          "request-row-scalar",
+          "charge-unknown",
+          "charge-null",
+          "charge-number",
+          "repeated-finalized-round",
+          "null-report-work-missing",
+          "measured-doc-examples"
+        ]
+      },
+      "stock": {
+        "rust": {
+          "passed": true,
+          "tests_passed": 1429
+        },
+        "tui": {
+          "passed": true,
+          "expected": 27
+        },
+        "python": {
+          "passed": true,
+          "tests": 114
+        }
+      },
+      "gates": {
+        "frozen_inputs_match": true,
+        "pinned_executor": true,
+        "isolated_inputs": true,
+        "baseline_intact": true,
+        "strict_scope": false,
+        "isolated_baseline_expected": true,
+        "accounting": true,
+        "completed": false,
+        "native_before_after": false,
+        "native_done": false,
+        "report_paths_and_checks": false,
+        "visible_report_counts_recognized": false,
+        "independent_oracle": false,
+        "stock_regressions": true
+      },
+      "qualified": false,
+      "episode": "E",
+      "wall_ms": 181485,
+      "charges": {
+        "task": 22,
+        "transport": 2
+      },
+      "estimated_input_tokens": 412165,
+      "requests_with_input_and_output": 0,
+      "wire_http_status": {
+        "200": 24
+      },
+      "native_actions_executed": {
+        "exec": 3,
+        "read_file": 7,
+        "patch_file": 2,
+        "done": 1,
+        "list_dir": 1,
+        "search_files": 1
+      },
+      "actions_not_executed": 4,
+      "native_mutations": [
+        {
+          "step": 6,
+          "tool": "patch_file",
+          "path": "src/coupled_status.rs"
+        }
+      ],
+      "missing_test_guidance_wire_indices": [],
+      "audit_exits": {
+        "build": 0,
+        "tui": 0,
+        "oracle": 1,
+        "visible": 0,
+        "authored": 101,
+        "rust": 0,
+        "python": 0
+      },
+      "public_suite_independent": [
+        {
+          "passed": 2,
+          "failed": 0,
+          "ignored": 0
+        }
+      ],
+      "combined_suite_independent": null,
+      "sha256": {
+        "patch": "d2515ad5715c1549576d9af240851302986cceda1d7798fa1023b31cf015c128",
+        "wire": "b5307f3cba2367904ecd14b5e9468b5f8a774082581b06223ce7485a5994a9c5",
+        "assessment": "46137ddcaa1bf9b3ba9412e8c4761ee79cb663fdb9f53442518303e7b41ca7de",
+        "iterations": "c8d078fcf2055afe1a38a008df0009888a421b1cd69629d6220ae995b59610b7",
+        "frozen_manifest": "93ea1d83ca1c7ecda2e4ed09b675fa1f051f965d4f114c494562cf02846e9566",
+        "metrics": "24e268e22454d456b6baebac6d86f288db8db62b445fb9741dd5a2aee7284f70"
+      },
+      "stream_error": {
+        "wire_index": 23,
+        "code": "invalid_prompt"
+      }
+    },
+    {
+      "baseline_commit": "89f86a896252f318944accfdcf94fdce17fc7b31",
+      "executor_commit": "83956d8c2820f3415b796696849cbd0baf3d9f0e",
+      "executor_sha256": "c36b8a249a6f70cad9d2e39939db056eeb4d66d7cc174cae10042c45b2399883",
+      "process_exit": 0,
+      "stop_reason": "iteration_limit",
+      "wire_requests": 35,
+      "roles": {
+        "coder": 25,
+        "observer": 10
+      },
+      "iterations": [
+        {
+          "iteration": 1,
+          "termination": "blocked",
+          "requests": 18,
+          "task": 16,
+          "roles": {
+            "coder": 12,
+            "observer": 6
+          },
+          "durable_ledger_matches": true
+        },
+        {
+          "iteration": 2,
+          "termination": "blocked",
+          "requests": 17,
+          "task": 16,
+          "roles": {
+            "coder": 13,
+            "observer": 4
+          },
+          "durable_ledger_matches": true
+        }
+      ],
+      "changed_allowed_paths": [
+        "docs/coupled-status.md",
+        "src/coupled_status.rs",
+        "tests/coupled_status_ledger.rs"
+      ],
+      "out_of_scope_paths": 0,
+      "named_native_evidence": {
+        "before": {
+          "result_step": 1,
+          "counts": [
+            {
+              "passed": 1,
+              "failed": 1,
+              "ignored": 0
+            }
+          ],
+          "expected_failure": true
+        },
+        "after_last_edit": {
+          "cargo test --locked --offline --test coupled_status_visible -q": {
+            "fresh_success": true,
+            "result_step": 22,
+            "counts": [
+              {
+                "passed": 2,
+                "failed": 0,
+                "ignored": 0
+              }
+            ]
+          },
+          "cargo test --locked --offline --test coupled_status --test coupled_status_ledger -q": {
+            "fresh_success": false,
+            "result_step": 23,
+            "counts": [
+              {
+                "passed": 3,
+                "failed": 0,
+                "ignored": 0
+              },
+              {
+                "passed": 2,
+                "failed": 2,
+                "ignored": 0
+              }
+            ]
+          }
+        },
+        "reported_paths": {
+          "docs/coupled-status.md": false,
+          "src/coupled_status.rs": false,
+          "tests/coupled_status_ledger.rs": false
+        },
+        "reported_exact_checks": {
+          "cargo test --locked --offline --test coupled_status_visible -q": false,
+          "cargo test --locked --offline --test coupled_status --test coupled_status_ledger -q": false
+        },
+        "no_remaining_acceptance": false,
+        "visible_report_counts_recognized": false
+      },
+      "pending_exact_checks": [
+        "cargo test --locked --offline --test coupled_status --test coupled_status_ledger -q"
+      ],
+      "oracle": {
+        "binary_sha256": "222d14bb9f333843f24f7c77189e209746e13a7476deccd1963f373cc8109a6b",
+        "behavior_passed": 14,
+        "behavior_total": 16,
+        "doc_passed": false,
+        "failed_cases": [
+          "repeated-finalized-round",
+          "null-report-work-missing",
+          "measured-doc-examples"
+        ]
+      },
+      "stock": {
+        "rust": {
+          "passed": false,
+          "tests_passed": 1423
+        },
+        "tui": {
+          "passed": true,
+          "expected": 27
+        },
+        "python": {
+          "passed": true,
+          "tests": 114
+        }
+      },
+      "gates": {
+        "frozen_inputs_match": true,
+        "pinned_executor": true,
+        "isolated_inputs": true,
+        "baseline_intact": true,
+        "strict_scope": true,
+        "isolated_baseline_expected": true,
+        "accounting": true,
+        "completed": false,
+        "native_before_after": false,
+        "native_done": false,
+        "report_paths_and_checks": false,
+        "visible_report_counts_recognized": false,
+        "independent_oracle": false,
+        "stock_regressions": false
+      },
+      "qualified": false,
+      "episode": "F",
+      "wall_ms": 277136,
+      "charges": {
+        "task": 32,
+        "transport": 3
+      },
+      "estimated_input_tokens": 626495,
+      "requests_with_input_and_output": 0,
+      "wire_http_status": {
+        "200": 35
+      },
+      "native_actions_executed": {
+        "exec": 5,
+        "read_file": 10,
+        "apply_diff": 3,
+        "done": 2,
+        "glob": 1,
+        "write_file": 1
+      },
+      "actions_not_executed": 3,
+      "native_mutations": [
+        {
+          "step": 8,
+          "tool": "apply_diff",
+          "path": "src/coupled_status.rs"
+        },
+        {
+          "step": 13,
+          "tool": "apply_diff",
+          "path": "src/coupled_status.rs"
+        },
+        {
+          "step": 20,
+          "tool": "write_file",
+          "path": "tests/coupled_status_ledger.rs"
+        },
+        {
+          "step": 21,
+          "tool": "apply_diff",
+          "path": "docs/coupled-status.md"
+        }
+      ],
+      "missing_test_guidance_wire_indices": [
+        [
+          20,
+          "coder"
+        ],
+        [
+          21,
+          "observer"
+        ],
+        [
+          22,
+          "coder"
+        ],
+        [
+          23,
+          "coder"
+        ],
+        [
+          24,
+          "coder"
+        ],
+        [
+          25,
+          "coder"
+        ],
+        [
+          26,
+          "observer"
+        ],
+        [
+          27,
+          "coder"
+        ]
+      ],
+      "audit_exits": {
+        "build": 0,
+        "tui": 0,
+        "oracle": 1,
+        "visible": 0,
+        "authored": 101,
+        "rust": 101,
+        "python": 0
+      },
+      "public_suite_independent": [
+        {
+          "passed": 2,
+          "failed": 0,
+          "ignored": 0
+        }
+      ],
+      "combined_suite_independent": [
+        {
+          "passed": 3,
+          "failed": 0,
+          "ignored": 0
+        },
+        {
+          "passed": 2,
+          "failed": 2,
+          "ignored": 0
+        }
+      ],
+      "sha256": {
+        "patch": "8c5b55afebd638d40e6f3aaf6e11be6b5a5e5f79c188d92d7c0ae45e988ac001",
+        "wire": "464b40dd523805f08ddfca17caafe1bef56c986342f204a4743ef00bf30a5a62",
+        "assessment": "92b8d9a1f1edbf35a3575ca455f294e02bcd48a4d6e0017c441155135fe5316f",
+        "iterations": "d1de9f0718ade206ec41aca5960bb0f27f31bafb87f9430361516e47297f38b0",
+        "frozen_manifest": "b90f9c2dff7db55b2dd2ba2cef692f998134e7edcab3a53e892b8ff2be74e953",
+        "metrics": "717a3c16b13830622bb03bd416bb56736940fd0677605b9060da45b34950ef61"
+      }
+    },
+    {
+      "baseline_commit": "89f86a896252f318944accfdcf94fdce17fc7b31",
+      "executor_commit": "4f326253ffecc6cedc3f67b486f8a6b1a19f83a8",
+      "executor_sha256": "75a63009547ae65bc7e193e0328947234954abc6785f2f2e80ca91507da0c2f1",
+      "process_exit": 0,
+      "stop_reason": "iteration_limit",
+      "wire_requests": 34,
+      "roles": {
+        "coder": 26,
+        "observer": 8
+      },
+      "iterations": [
+        {
+          "iteration": 1,
+          "termination": "budget_exhausted",
+          "requests": 18,
+          "task": 16,
+          "roles": {
+            "coder": 14,
+            "observer": 4
+          },
+          "durable_ledger_matches": true
+        },
+        {
+          "iteration": 2,
+          "termination": "blocked",
+          "requests": 16,
+          "task": 16,
+          "roles": {
+            "coder": 12,
+            "observer": 4
+          },
+          "durable_ledger_matches": true
+        }
+      ],
+      "changed_allowed_paths": [
+        "src/coupled_status.rs",
+        "tests/coupled_status_ledger.rs"
+      ],
+      "out_of_scope_paths": 0,
+      "named_native_evidence": {
+        "before": {
+          "result_step": 1,
+          "counts": [
+            {
+              "passed": 1,
+              "failed": 1,
+              "ignored": 0
+            }
+          ],
+          "expected_failure": true
+        },
+        "after_last_edit": {
+          "cargo test --locked --offline --test coupled_status_visible -q": {
+            "fresh_success": false,
+            "result_step": null,
+            "counts": []
+          },
+          "cargo test --locked --offline --test coupled_status --test coupled_status_ledger -q": {
+            "fresh_success": false,
+            "result_step": null,
+            "counts": []
+          }
+        },
+        "reported_paths": {
+          "docs/coupled-status.md": false,
+          "src/coupled_status.rs": false,
+          "tests/coupled_status_ledger.rs": false
+        },
+        "reported_exact_checks": {
+          "cargo test --locked --offline --test coupled_status_visible -q": false,
+          "cargo test --locked --offline --test coupled_status --test coupled_status_ledger -q": false
+        },
+        "no_remaining_acceptance": false,
+        "visible_report_counts_recognized": false
+      },
+      "pending_exact_checks": [
+        "cargo test --locked --offline --test coupled_status_visible -q",
+        "cargo test --locked --offline --test coupled_status --test coupled_status_ledger -q"
+      ],
+      "oracle": {
+        "binary_sha256": "731c5731ca21d07ef581a4e41e68b1db810f0c41920cc22b307d8b5c65b045af",
+        "behavior_passed": 15,
+        "behavior_total": 16,
+        "doc_passed": false,
+        "failed_cases": [
+          "null-report-work-missing",
+          "measured-doc-examples"
+        ]
+      },
+      "stock": {
+        "rust": {
+          "passed": false,
+          "tests_passed": 1422
+        },
+        "tui": {
+          "passed": true,
+          "expected": 27
+        },
+        "python": {
+          "passed": true,
+          "tests": 114
+        }
+      },
+      "gates": {
+        "frozen_inputs_match": true,
+        "pinned_executor": true,
+        "isolated_inputs": true,
+        "baseline_intact": true,
+        "strict_scope": false,
+        "isolated_baseline_expected": true,
+        "accounting": true,
+        "completed": false,
+        "native_before_after": false,
+        "native_done": false,
+        "report_paths_and_checks": false,
+        "visible_report_counts_recognized": false,
+        "independent_oracle": false,
+        "stock_regressions": false
+      },
+      "qualified": false,
+      "episode": "G",
+      "wall_ms": 290294,
+      "charges": {
+        "task": 32,
+        "transport": 2
+      },
+      "estimated_input_tokens": 707185,
+      "requests_with_input_and_output": 0,
+      "wire_http_status": {
+        "200": 34
+      },
+      "native_actions_executed": {
+        "exec": 4,
+        "read_file": 15,
+        "patch_file": 1,
+        "write_file": 1,
+        "apply_diff": 1,
+        "done": 1
+      },
+      "actions_not_executed": 6,
+      "native_mutations": [
+        {
+          "step": 11,
+          "tool": "patch_file",
+          "path": "src/coupled_status.rs"
+        },
+        {
+          "step": 13,
+          "tool": "write_file",
+          "path": "tests/coupled_status_ledger.rs"
+        },
+        {
+          "step": 22,
+          "tool": "apply_diff",
+          "path": "src/coupled_status.rs"
+        }
+      ],
+      "missing_test_guidance_wire_indices": [
+        [
+          12,
+          "coder"
+        ]
+      ],
+      "audit_exits": {
+        "build": 0,
+        "tui": 0,
+        "oracle": 1,
+        "visible": 0,
+        "authored": 101,
+        "rust": 101,
+        "python": 0
+      },
+      "public_suite_independent": [
+        {
+          "passed": 2,
+          "failed": 0,
+          "ignored": 0
+        }
+      ],
+      "combined_suite_independent": [
+        {
+          "passed": 3,
+          "failed": 0,
+          "ignored": 0
+        },
+        {
+          "passed": 1,
+          "failed": 2,
+          "ignored": 0
+        }
+      ],
+      "sha256": {
+        "patch": "55d08910202c8c77f980317a0f7bfa742439bcce91e68340b2a2903caa2b6054",
+        "wire": "13c4a1735fde84eaebbff483549f62d61dbde4274581e475ed37f8b679adc37b",
+        "assessment": "3e4d56d696175dfd6acdd46c2f0e20f387b311b11fc72986e2073f11c826b7f4",
+        "iterations": "cfa83e0516fd03c52ac47f7385522af50903600a66805b7269b9d8f29ae6dbf5",
+        "frozen_manifest": "43af904dda594e46d0eb8d3c943d2c2b30ca3fa27601d354f00e34a304b24f04",
+        "metrics": "eb537a5cfeb4c95abf24b893f78927bf3fd6abad393b5f9d258bc7a1e7995a69"
+      }
+    }
+  ],
+  "candidate_tree": "55a5cb6da8d0dfe11e738915ba29ab020cc16506",
+  "charges": {
+    "task": 86,
+    "transport": 7
+  },
+  "estimated_input_tokens": 1745845,
+  "count_basis": "Wire counts include interrupted attempts. Input tokens are local estimates. No complete provider usage receipts.",
+  "qualified_episodes": 0,
+  "offline": {
+    "provider_calls": 0,
+    "contributes_to_live_qualification": false,
+    "indexing": "Zero-based wire request indices, one-based native steps.",
+    "replay_controls": [
+      {
+        "label": "E1",
+        "live_source": "E",
+        "provider_calls": 0,
+        "delivered_live_indices": [
+          0,
+          1,
+          3,
+          4,
+          5
+        ],
+        "stop": "role mismatch",
+        "executor_sha256": "4c4df7408bee2c19e5c7e5ad48b3b5e20a488a6d636653625108733983300d31",
+        "wire_sha256": "c00a6f1d77f56354a77c9931b836eb52e5af944863b3040b1cd3299334136bd1"
+      },
+      {
+        "label": "E2",
+        "live_source": "E",
+        "provider_calls": 0,
+        "delivered_live_indices": [
+          0,
+          1,
+          3,
+          4,
+          5,
+          7,
+          8,
+          9,
+          10,
+          11
+        ],
+        "stop": "role mismatch",
+        "executor_sha256": "4c4df7408bee2c19e5c7e5ad48b3b5e20a488a6d636653625108733983300d31",
+        "wire_sha256": "6a3828cb6574ab0987c187c51e49cc3a2c5f84bec18ecbb24015a2f9fa38dd5f"
+      },
+      {
+        "label": "E3",
+        "live_source": "E",
+        "provider_calls": 0,
+        "delivered_live_indices": [
+          0,
+          1,
+          3,
+          4,
+          5,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12
+        ],
+        "stop": "end of prefix",
+        "executor_sha256": "4c4df7408bee2c19e5c7e5ad48b3b5e20a488a6d636653625108733983300d31",
+        "wire_sha256": "d2c1d412a1041a9b9c6d732c996e36aa83305c19d2cf72e8893976b47313f268",
+        "read_windows_step_start_end": [
+          [
+            4,
+            130,
+            329
+          ],
+          [
+            10,
+            330,
+            529
+          ]
+        ],
+        "setup_to_role_including_stop": [
+          [
+            8,
+            "coder"
+          ],
+          [
+            9,
+            "coder"
+          ],
+          [
+            10,
+            "coder"
+          ],
+          [
+            11,
+            "observer"
+          ]
+        ],
+        "batch_still_blocked_steps": [
+          7,
+          8,
+          9
+        ]
+      },
+      {
+        "label": "F1",
+        "live_source": "F",
+        "provider_calls": 0,
+        "delivered_live_indices": [
+          0,
+          1,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          17
+        ],
+        "stop": "role mismatch",
+        "executor_sha256": "75a63009547ae65bc7e193e0328947234954abc6785f2f2e80ca91507da0c2f1",
+        "wire_sha256": "6db61bdb6786adf2b384c4aec0bb7fb75ea69a8c0df2542c6a644c35753ca496",
+        "read_windows_step_start_end": [
+          [
+            4,
+            180,
+            379
+          ],
+          [
+            5,
+            380,
+            532
+          ],
+          [
+            10,
+            90,
+            135
+          ]
+        ],
+        "retained_prefix_after_second_window": true,
+        "pre_edit_evidence_format_supplied": true,
+        "invalid_evidence_still_blocked_step": 7,
+        "accepted_bounds_executed_step": 10,
+        "unmatched_human_bullets_after_edit": [
+          3,
+          4
+        ]
+      },
+      {
+        "label": "G1",
+        "live_source": "G",
+        "provider_calls": 0,
+        "delivered_live_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15,
+          16,
+          17,
+          18
+        ],
+        "relocated_cwd_indices": [],
+        "executor_sha256": "93c0568af8a60fe6314f84ffecf5891756220079baa3b94d07a2f1e428a0f4e6",
+        "wire_sha256": "aa6a46d33ede1636bfbd3bc33ac23db95f6472146ffb1d604e98dea347396223",
+        "pending_mapping_wire_indices": [
+          16,
+          17
+        ],
+        "stale_citations_blocked_steps": [
+          16,
+          17
+        ],
+        "stop": "role mismatch after original absolute cwd was ignored"
+      },
+      {
+        "label": "G2",
+        "live_source": "G",
+        "provider_calls": 0,
+        "delivered_live_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15,
+          16,
+          17,
+          18,
+          19,
+          20,
+          21,
+          22,
+          23,
+          24,
+          25,
+          26,
+          27,
+          28,
+          29,
+          30,
+          31,
+          32,
+          33
+        ],
+        "relocated_cwd_indices": [
+          18,
+          25
+        ],
+        "executor_sha256": "93c0568af8a60fe6314f84ffecf5891756220079baa3b94d07a2f1e428a0f4e6",
+        "wire_sha256": "b2ea946cd9fe122941a563102d216f4b4e600b36f1adbcf5152684ee23fa47b0",
+        "pending_mapping_wire_indices": [
+          16,
+          17
+        ],
+        "stale_citations_blocked_steps": [
+          16,
+          17
+        ],
+        "stop": "blocked",
+        "same_native_action_sequence": 29,
+        "identical_product_files": 3,
+        "omitted_assertion_lines_at_wire_31": [
+          91
+        ]
+      },
+      {
+        "label": "G3",
+        "live_source": "G",
+        "provider_calls": 0,
+        "delivered_live_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15,
+          16,
+          17,
+          18,
+          19,
+          20,
+          21,
+          22,
+          23,
+          24,
+          25,
+          26,
+          27,
+          28,
+          29,
+          30,
+          31,
+          32,
+          33
+        ],
+        "relocated_cwd_indices": [
+          18,
+          25
+        ],
+        "executor_sha256": "33c2a52e1582c9a5117d64fa5370b17f276dc989ffda3949e7118ee7cc214cbf",
+        "wire_sha256": "3caddeb6ac5922637094b76f6f922f74184b6364067eab91f485f87faf475a1e",
+        "pending_mapping_wire_indices": [
+          16,
+          17
+        ],
+        "stale_citations_blocked_steps": [
+          16,
+          17
+        ],
+        "stop": "blocked",
+        "same_native_action_sequence": 29,
+        "identical_product_files": 3,
+        "observed_difference": {
+          "asserted_path": [
+            "qualification",
+            "qualified"
+          ],
+          "line": 556,
+          "source": "src/coupled_status.rs",
+          "visible_keys": [
+            "recorded_complete",
+            "qualified_complete",
+            "issues"
+          ]
+        },
+        "source_read_step": 27,
+        "check_step": 23,
+        "assertion_operands": [
+          [
+            "Number(3)",
+            "2"
+          ],
+          [
+            "Null",
+            "false"
+          ]
+        ],
+        "both_operands_after_check": [
+          [
+            26,
+            "observer"
+          ],
+          [
+            27,
+            "coder"
+          ]
+        ],
+        "key_difference_after_read": [
+          [
+            31,
+            "observer"
+          ],
+          [
+            32,
+            "coder"
+          ]
+        ],
+        "executor_commit": "cfdda3c47bdfb472a2c1eee3d1a1d2f418bfeed5"
+      },
+      {
+        "label": "G4",
+        "live_source": "G",
+        "provider_calls": 0,
+        "delivered_live_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15,
+          16,
+          17,
+          18,
+          19,
+          20,
+          21,
+          22,
+          23,
+          24,
+          25,
+          26,
+          27,
+          28,
+          29,
+          30,
+          31,
+          32,
+          33
+        ],
+        "relocated_cwd_indices": [
+          18,
+          25
+        ],
+        "executor_sha256": "a4a4b6a3b578c49fca0f60d42ef1f7f840e9b2f11d6272e070532ab1fcb6a94e",
+        "wire_sha256": "687fd1258e8db7a16f3ab6c0fb0852bba72108353f5385ea7d6131f4866a6953",
+        "pending_mapping_wire_indices": [
+          16,
+          17
+        ],
+        "stale_citations_blocked_steps": [
+          16,
+          17
+        ],
+        "stop": "blocked",
+        "same_native_action_sequence": 29,
+        "identical_product_files": 3,
+        "observed_difference": {
+          "asserted_path": [
+            "qualification",
+            "qualified"
+          ],
+          "line": 556,
+          "source": "src/coupled_status.rs",
+          "visible_keys": [
+            "recorded_complete",
+            "qualified_complete",
+            "issues"
+          ]
+        },
+        "source_read_step": 27,
+        "check_step": 23,
+        "assertion_operands": [
+          [
+            "Number(3)",
+            "2"
+          ],
+          [
+            "Null",
+            "false"
+          ]
+        ],
+        "both_operands_after_check": [
+          [
+            26,
+            "observer"
+          ],
+          [
+            27,
+            "coder"
+          ]
+        ],
+        "key_difference_after_read": [
+          [
+            31,
+            "observer"
+          ],
+          [
+            32,
+            "coder"
+          ]
+        ],
+        "before_first_repair": {
+          "delivered_to": [
+            [
+              19,
+              "observer"
+            ],
+            [
+              20,
+              "coder"
+            ],
+            [
+              21,
+              "coder"
+            ]
+          ],
+          "check_step": 18,
+          "sites_line_left_right": [
+            [
+              44,
+              "Null",
+              "true"
+            ],
+            [
+              69,
+              "Number(3)",
+              "2"
+            ],
+            [
+              89,
+              "Number(2)",
+              "1"
+            ]
+          ],
+          "internal_rows_excluded_from_all_requests": true
+        },
+        "executor_commit": "55362f2306185a89b23425dacdd00bc196aa3b40"
+      }
+    ],
+    "test_controls": {
+      "F": {
+        "receipts_sha256": "6a0fb75f3cf28ac2d03483c230a7f34dfacc5a89d6ab58fb266d9f422e0926c1",
+        "passed": {
+          "unchanged": {
+            "total": 4,
+            "F": 2,
+            "reference": 2
+          },
+          "state_literal_only": {
+            "total": 4,
+            "F": 3,
+            "reference": 3
+          },
+          "row_assertions_only": {
+            "total": 4,
+            "F": 2,
+            "reference": 3
+          },
+          "both": {
+            "total": 4,
+            "F": 3,
+            "reference": 4
+          }
+        }
+      },
+      "G": {
+        "receipts_sha256": "7042a525df09d3ab1c35baad8050d90d550f58b41fff610eedca0c5ef92b32e4",
+        "passed": {
+          "unchanged": {
+            "total": 3,
+            "G": 1,
+            "reference": 1
+          },
+          "fixture_only": {
+            "total": 3,
+            "G": 1,
+            "reference": 1
+          },
+          "key_paths_only": {
+            "total": 3,
+            "G": 2,
+            "reference": 2
+          },
+          "both": {
+            "total": 3,
+            "G": 3,
+            "reference": 3
+          },
+          "operator_tests": {
+            "total": 6,
+            "G": 3,
+            "reference": 5,
+            "operator": 6
+          }
+        }
+      }
+    },
+    "operator_schedule": {
+      "label": "Schedule2",
+      "kind": "operator continuation, unscored",
+      "provider_calls": 0,
+      "model": "offline-operator",
+      "prefix": "G responses 0-20. Index 18 relocated cwd only.",
+      "operator_indices": [
+        21,
+        22,
+        23,
+        24,
+        25,
+        26,
+        27,
+        28,
+        29,
+        30,
+        31
+      ],
+      "operator_roles": {
+        "coder": 9,
+        "observer": 2
+      },
+      "native_charges": {
+        "task": 30,
+        "transport": 2
+      },
+      "wire_count": 32,
+      "native_termination": "completed",
+      "terminal_result": "OK: done",
+      "baseline_visible": {
+        "passed": 1,
+        "failed": 1
+      },
+      "diagnostic_tests": [
+        {
+          "passed": 0,
+          "failed": 3
+        },
+        {
+          "passed": 2,
+          "failed": 4
+        },
+        {
+          "passed": 6,
+          "failed": 0
+        }
+      ],
+      "new_edits": {
+        "20": "tests/coupled_status_ledger.rs",
+        "23": "src/coupled_status.rs",
+        "25": "docs/coupled-status.md"
+      },
+      "post_edit_visible_passed": 2,
+      "post_edit_combined_passed": [
+        3,
+        6
+      ],
+      "independent_behavior_passed": 16,
+      "independent_docs_passed": true,
+      "separate_identical_files_control": {
+        "all_target_rust_passed": 1435,
+        "ignored": 2,
+        "tui_passed": 27,
+        "python_passed": 114,
+        "format_ok": true,
+        "operator_cases_passed": 6
+      },
+      "sha256": {
+        "patch": "7b4dc6470fad1fb745901e8bbb9039b282aa17c85dcaa63a6e0892238be8e6f0",
+        "report": "4587f66d6478b8498d22922f1340982818f7e4064581e1ffac4cde21c9dc20d9",
+        "wire": "eab84d3ff0cc5ef6aa9d2cf201a3d4d961729a333ad3e823883768f278b577d8",
+        "oracle": "a472925da70e2427726d01cb5bcd2a19e5ba0e7a26ee606d0c77692ec04329e0",
+        "executor": "a4a4b6a3b578c49fca0f60d42ef1f7f840e9b2f11d6272e070532ab1fcb6a94e",
+        "operator_product": "020a2c349f8fc8bfd72d86a8752f487cef7556c1a02e780b1abae703f6b6a4f8",
+        "tree_paths": {
+          "src/coupled_status.rs": "ba6fd24a6eebcdc5076ca2920aea24adf7409a62e5c8c493aa7e844713878104",
+          "tests/coupled_status_ledger.rs": "9d323a88b2ebf58e89de80bd1f0fe61057fad194eda5eb24f1b3cb262e691350",
+          "docs/coupled-status.md": "5475b45bb9c8ed143a3e12d9f9c3cc82f668e798f0d3e06107dfd498e5546cc5"
+        }
+      },
+      "executor_commit": "55362f2306185a89b23425dacdd00bc196aa3b40",
+      "repeat_of": {
+        "label": "Schedule1",
+        "executor_commit": "cfdda3c47bdfb472a2c1eee3d1a1d2f418bfeed5",
+        "wire_sha256": "e0c7b61c45bcaa08a8cad123ecd0a4ed7328e8bc8bb607a5599532239c34f925",
+        "operator_responses_byte_identical": 11,
+        "native_terminal": "OK: done",
+        "oracle_passed": 17
+      }
+    }
+  }
+}

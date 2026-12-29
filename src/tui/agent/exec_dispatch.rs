@@ -385,6 +385,13 @@ This is blocked to prevent nested-repo / accidental repo-root modifications.\n\n
         && !escaped_tool_root
         && ctx.tool_root_abs.as_deref() == Some(cwd_used_label.as_str())
     {
+        ctx.recovery.focus.retain_assertion_rows(
+            ctx.messages,
+            &mut message,
+            &cwd_used_label,
+            &stdout,
+            &stderr,
+        );
         match super::fixture_observation::capture(ctx.messages, &command, &stdout) {
             Some(frame) => frame.attach(message),
             None => message,

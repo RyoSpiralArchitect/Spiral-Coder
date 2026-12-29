@@ -48,6 +48,74 @@ def measure(requests):
     }
 
 
+def observer_signals(requests):
+    """Report observable communication separately from uptake and completion."""
+    offered = ("omitted_count", "omission_control", "repeated_flag", "output_pair")
+    placements = ("primary", "summary_only", "missing")
+    previews = ("changes", "unchanged", "mismatch")
+    cues = ("normal", "remind", "refocus")
+
+    def anchors(s):
+        return (s.get("omission_control", s.get("omitted_count")), s.get("repeated_flag"))
+
+    samples, indices = [], []
+    for index, r in enumerate(requests):
+        s = r.get("observer_signal")
+        if s is None:
+            continue
+        if (r["role"] != "observer" or r.get("status") != "completed"
+                or r["charge"] != "task" or r.get("transport_rejection") is not None
+                or r.get("stream_interruption") is not None
+                or not isinstance(s, dict) or s.get("cue") not in cues
+                or type(s.get("supplemented")) is not bool
+                or any(k in s and s[k] not in placements for k in (*offered, "count_operands"))
+                or ("patch_preview" in s and s["patch_preview"] not in previews)
+                or not any(k in s for k in (*offered, "patch_preview"))
+                or ("count_operands" in s) != ("omitted_count" in s)
+                or ("omission_control" in s and "omitted_count" not in s)
+                or (s["supplemented"] and not any(v in ("summary_only", "missing") for v in anchors(s)))):
+            raise ValueError("Invalid Observer signal or request binding")
+        samples.append(s)
+        indices.append(index)
+    if not samples:
+        return None
+    contrasts = [s for s in samples if any(k in s for k in offered)]
+    # Older samples only offered the sum. A new sum alone is partial,
+    # even when it matches the literal equation in the prompt.
+    primary = sum("primary" in (*anchors(s), s.get("output_pair")) for s in contrasts)
+
+    def primary_fraction(key):
+        values = [s[key] for s in samples if key in s]
+        return values.count("primary") / len(values) if values else None
+
+    # Compare actually recorded cue strengths. Do not invent a following
+    # decision for a final sample or infer a result for a skipped wire.
+    sequence = [s["cue"] for s in samples]
+    levels = [cues.index(cue) for cue in sequence]
+    steps = [b - a for a, b in zip(levels, levels[1:])]
+
+    return {
+        "observer_requests": sum(r["role"] == "observer" for r in requests),
+        "sampled_requests": len(samples),
+        "contrast_requests": len(contrasts),
+        "primary_contrasts": primary,
+        "primary_fraction": primary / len(contrasts) if contrasts else None,
+        "operand_fraction": primary_fraction("count_operands"),
+        "sum_fraction": primary_fraction("omitted_count"),
+        "omission_control_fraction": primary_fraction("omission_control"),
+        "native_supplements": sum(s["supplemented"] for s in samples),
+        "sample_wire_indices": indices,
+        "cue_sequence": sequence,
+        "cue_changes": {
+            "stronger": sum(d > 0 for d in steps),
+            "steady": steps.count(0),
+            "weaker": sum(d < 0 for d in steps),
+        } if steps else None,
+        "by_signal": {k: dict(Counter(s[k] for s in samples if k in s))
+                      for k in ("count_operands", *offered, "patch_preview")},
+    }
+
+
 def counts(row):
     """Return the native manifest's (wire, task) counts, including unknown pairs."""
     wire, task = row["wire_requests"], row["task_requests"]
@@ -183,6 +251,7 @@ def report_metrics(directory):
             "completed": report.get("completed"),
             "wall_elapsed_ms": report.get("wall_elapsed_ms"),
             "usage": measure(requests) if requests is not None else None,
+            "observer_signals": observer_signals(requests) if requests is not None else None,
             "roles": {role: measure([r for r in requests if r["role"] == role])
                       for role in sorted({r["role"] for r in requests})} if requests is not None else None,
         })
@@ -190,6 +259,7 @@ def report_metrics(directory):
         "stop_reason": manifest.get("stop_reason") if manifest is not None else rows[0]["termination"],
         "sum_iteration_wall_ms": complete_sum(row["wall_elapsed_ms"] for row in rows),
         "usage": measure(all_requests) if complete_ledgers else None,
+        "observer_signals": observer_signals(all_requests) if complete_ledgers else None,
         "iterations": rows,
     }
 

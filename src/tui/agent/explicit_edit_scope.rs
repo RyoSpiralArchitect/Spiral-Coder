@@ -184,6 +184,40 @@ mod tests {
     const TASK: &str = "Fix the existing command in src/main.rs.\n\nAllowed paths only:\n- src/main.rs\n- src/tui_replay/catalog.rs\nKeep the protected tests unchanged.";
 
     #[test]
+    fn dogfood_prompts_enforce_their_declared_editable_paths() {
+        let root =
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("benchmarks/self-dogfood-v2");
+        let mut checked = 0;
+        // A candidate archive withholds its own benchmark, including its oracle.
+        for dir in std::fs::read_dir(root).unwrap() {
+            let path = dir.unwrap().path();
+            if !path.join("design.json").is_file() {
+                continue;
+            }
+            let design: Value =
+                serde_json::from_slice(&std::fs::read(path.join("design.json")).unwrap()).unwrap();
+            let task = std::fs::read_to_string(path.join("task.txt")).unwrap();
+            let scope = Scope::parse(&task)
+                .unwrap_or_else(|| panic!("missing scope in {}", path.display()));
+            assert_eq!(json!(scope), design["editable"], "{}", path.display());
+            for tool in ["write_file", "patch_file", "apply_diff"] {
+                for target in &scope.0 {
+                    assert!(scope.issue(tool, &json!({"path":target}), None).is_none());
+                }
+                assert!(scope
+                    .issue(
+                        tool,
+                        &json!({"path":"tests/coupled_status_visible.rs"}),
+                        None
+                    )
+                    .is_some());
+            }
+            checked += 1;
+        }
+        assert!(checked > 0);
+    }
+
+    #[test]
     fn a_mixed_text_only_file_batch_is_checked_before_writing() {
         let allowed = "File: src/tui_replay/catalog.rs\n```rust\nfn ok() {}\n```";
         let invalid = format!("{allowed}\nFile: scratch.rs\n```rust\nfn stray() {{}}\n```");

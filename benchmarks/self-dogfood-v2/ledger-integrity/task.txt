@@ -1,0 +1,51 @@
+Repair the real `spiral-coder coupled-status --run-dir PATH` command so we can trust summaries of interrupted dogfooding runs. The command should keep producing version 1 status JSON and leave saved inputs untouched.
+
+- An existing work snapshot must contain a requests array, and each array entry must be an object. Absent or malformed requests are unreadable, with a field-naming diagnostic and null ledger and run totals. A genuine empty array is known zero.
+- Missing charge on a request means task for historical receipts. A present charge must be the exact string task or transport. An invalid charge (including null) makes that ledger unreadable. Keep pending counting and legitimate per-round request ID reuse.
+- If the durable ledger exists but is unreadable, a valid report snapshot cannot override it. Use report.work only when the durable file is absent. An absent or null report.work still means no snapshot.
+- Diagnose repeated finalized manifest rows for the same directory. Reconcile and count the first row for that directory once, make qualification false, and retain correct totals for legitimate distinct directories. Preserve valid active and interrupted accounting.
+
+Allowed paths only:
+- src/coupled_status.rs
+- tests/coupled_status_ledger.rs
+- docs/coupled-status.md
+
+Add native CLI regression tests in `tests/coupled_status_ledger.rs` with realistic data and controls for valid legacy receipts and distinct rounds. Keep the supplied public reproducer and existing tests unchanged. Update the existing guide in place and include two fenced JSON excerpts from observed output. Each excerpt should have the `totals.wire_requests` field, one for a single malformed ledger and one for one duplicated finalized row backed by exactly one request. Keep the command read-only and use the repo's existing status and test APIs. Do not install dependencies, call external services, create commits, or publish anything.
+
+Before editing, run exactly `cargo test --locked --offline --test coupled_status_visible -q` and record the failing baseline. After the final edit, run that same command and `cargo test --locked --offline --test coupled_status --test coupled_status_ledger -q`. Finish with a native authored `done` naming all three changed paths, the actual Before and After outcomes with the exact commands, the visible test counts and any outstanding work. Use the actual observed output for every number.
+
+<task_requirements>
+{
+  "version": 1,
+  "requirements": [
+    {
+      "id": "ledger-integrity",
+      "description": "Reconcile durable and legacy receipt shape, charges and unique finalized iterations",
+      "artifacts": [
+        {
+          "path": "src/coupled_status.rs",
+          "kind": "source"
+        },
+        {
+          "path": "tests/coupled_status_ledger.rs",
+          "kind": "test"
+        },
+        {
+          "path": "docs/coupled-status.md",
+          "kind": "documentation"
+        }
+      ],
+      "checks": [
+        {
+          "command": "cargo test --locked --offline --test coupled_status_visible -q",
+          "baseline_failure": true
+        },
+        {
+          "command": "cargo test --locked --offline --test coupled_status --test coupled_status_ledger -q",
+          "baseline_failure": false
+        }
+      ]
+    }
+  ]
+}
+</task_requirements>

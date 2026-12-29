@@ -113,6 +113,11 @@ pub(super) fn validation_issue(suggestion: &ObserverSuggestion) -> Option<String
         }
     };
     if tool == "read_file" {
+        // ReadRequest ignores unknown fields. Use the same key set as
+        // dispatch so an unsupported range cannot become a whole-file read.
+        if !offered_args_match(&normalized, &schema["parameters"]) {
+            return Some("suggested_args for read_file require path and optional integer start_line and end_line, with no other keys".into());
+        }
         match serde_json::from_value::<crate::file_tools::read_range::ReadRequest>(
             suggestion.suggested_args.clone(),
         ) {

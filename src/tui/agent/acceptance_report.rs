@@ -217,8 +217,21 @@ fn current_commands_in_packet(
     commands
 }
 
+/// Keep the reporting vocabulary in sync with the current receipts. Even
+/// an example in a tool description can look like an available check ID.
+pub(super) fn guidance(checks: &[check_catalog::Check]) -> String {
+    let ids = if checks.is_empty() {
+        "No check ID is currently citable. An earlier pass can be described in the summary."
+    } else {
+        "Only IDs listed in citable_checks may abbreviate a successful command as @<id>."
+    };
+    format!("Assign each criterion exactly once across completed_acceptance and remaining_acceptance. Supply one acceptance_evidence row per completed criterion using a current command verbatim. {ids} Keep unverified criteria remaining. If all remain, return completed_acceptance=[] and acceptance_evidence=[].")
+}
+
 pub(super) fn hint(plan: Option<&PlanBlock>, evidence: &CurrentEvidence) -> String {
-    format!("\n[Authored acceptance mapping]\nKeep your own completed/remaining decisions and map evidence to the exact criterion reference below. Supply exactly one evidence row for each completed criterion, using a current command exactly as recorded or @<id> from citable_checks. For example, command=\"@required-1\" selects that check's current successful receipt. Do not invent a shorter shell command. If one criterion needs multiple checks, describe that in summary and cite the decisive recorded check; all required exact checks remain independently enforced. Repair this report using retained proof; do not rerun passed checks just to repair its format.\n{}\n", json!({"criteria":criteria(plan),"current_commands":evidence.commands,"citable_checks":evidence.citable_checks}))
+    format!("\n[Authored acceptance mapping]\n{} If one criterion needs multiple checks, describe them in summary and cite the decisive recorded check. All required exact checks remain independently enforced. Repair this report using retained proof. Do not rerun passed checks just to repair its format.\n{}\n",
+        guidance(&evidence.citable_checks),
+        json!({"criteria":criteria(plan),"current_commands":evidence.commands,"citable_checks":evidence.citable_checks}))
 }
 
 #[cfg(test)]

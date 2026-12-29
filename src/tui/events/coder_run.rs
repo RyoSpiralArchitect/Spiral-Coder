@@ -1,6 +1,28 @@
 //! Native Coder request construction and same-task continuation.
 use super::*;
 
+pub(crate) fn observer_prompt_rows(
+    hint: Option<String>,
+    contract: Option<&suggestion::ObserverSuggestionEnvelope>,
+    observation: Option<&agent::observer_continuation::Observation>,
+) -> (Option<String>, Option<String>) {
+    // Keep the factual advisory available after the first delivery. Only the
+    // managed decision row expires on a reconnect or the next model call.
+    let decision = match (contract, observation) {
+        (Some(env), action) => Some(build_observer_response_contract_message(
+            env,
+            hint.as_deref(),
+            action,
+        )),
+        (None, Some(action)) => Some(format!(
+            "<observer_response_contract required=\"false\">\n{}\n</observer_response_contract>",
+            action.guidance(),
+        )),
+        (None, None) => None,
+    };
+    (hint, decision)
+}
+
 pub(super) async fn send_coder_with_text(
     app: &mut App,
     tx: &mpsc::Sender<RequestEvent>,
@@ -141,10 +163,6 @@ pub(super) async fn send_coder_input_with_window(
             tool_root.as_deref()?,
         )
     });
-    let observer_soft_hint = observer_soft_hint.map(|hint| match &observation {
-        Some(action) => format!("{hint}\n\n{}", action.guidance()),
-        None => hint,
-    });
     let observer_contract = observer_advice
         .as_ref()
         .and_then(build_observer_response_contract);
@@ -213,9 +231,11 @@ pub(super) async fn send_coder_input_with_window(
         .map(|p| p.prompt)
         .unwrap_or("");
     let lang = language_instruction(Some(&app.lang), &cfg.mode);
-    let contract_message = observer_contract
-        .as_ref()
-        .map(|env| build_observer_response_contract_message(env, observer_soft_hint.as_deref()));
+    let (observer_soft_hint, contract_message) = observer_prompt_rows(
+        observer_soft_hint,
+        observer_contract.as_ref(),
+        observation.as_ref(),
+    );
     let messages = build_coder_request_messages(
         lang,
         realize_preset,

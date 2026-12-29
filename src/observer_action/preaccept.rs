@@ -11,6 +11,7 @@ use crate::tui::{
     },
     suggestion,
 };
+use crate::work_budget::PatchPreview;
 use serde_json::{json, Value};
 use std::collections::HashMap;
 
@@ -265,6 +266,11 @@ fn assess(
     }
 }
 
+pub(super) struct Preflight {
+    pub hint: String,
+    pub patch_preview: Option<PatchPreview>,
+}
+
 /// Attach only facts derived from the admitted offer. Later Coder drafts have no receipt yet.
 pub(super) fn coder_hint(
     env: &suggestion::ObserverSuggestionEnvelope,
@@ -272,7 +278,7 @@ pub(super) fn coder_hint(
     test: Option<&str>,
     root: Option<&str>,
     delivery: Option<(&TaskObligations, usize)>,
-) -> Option<String> {
+) -> Option<Preflight> {
     let primary = suggestion::primary_suggestion(env)?;
     let tool = primary.suggested_tool.as_deref()?;
     if !matches!(tool, "read_file" | "patch_file" | "apply_diff") {
@@ -297,14 +303,32 @@ pub(super) fn coder_hint(
         comparison["tui_replay_case_preflight"] = replay;
     }
     let guidance = match tool {
-        _ if invalid_replay => "The proposed replay case cannot run as supplied. Override with a case that fixes the reported detail. Use the target shape from a working case when fixing target selection.",
+        _ if invalid_replay => "The proposed replay case cannot run as supplied. Correct the reported detail. Use the target shape from a working case when fixing target selection.",
         "read_file" if comparison["requested_lines_without_complete_receipt_count"] == 0
             && comparison["required_diagnostic_read_pending"] != true =>
             "The requested interval is already covered by retained native reads. Reuse those bytes for the next decision. Read again only for a concrete need for fresh evidence.",
         "read_file" => "Honor required observations first. For an optional read, name the finding that would change your edit and where the proposed interval could reveal it. Reuse current bytes if they already explain the failure. If the decision needs only new lines, request just that window.",
         _ => "Check the actual replacement against the old text. For a diff include every context line.",
     };
-    Some(format!("\n[Before choosing the Observer action]\n{comparison} {guidance} Accept to select the offered action, or override to send your grounded alternative."))
+    // Reuse the existing native preview, without interpreting a fragment as
+    // the full file or rewarding a replacement picked by the runtime.
+    let patch_preview = match comparison["patch_fit"].as_str() {
+        _ if env.runtime_replaced_proposal.is_some() || invalid_replay => None,
+        Some("preview_changes_full_read" | "preview_changes_joined_reads") => {
+            Some(PatchPreview::Changes)
+        }
+        Some("unchanged_on_full_read") => Some(PatchPreview::Unchanged),
+        Some(
+            "full_read_does_not_confirm_complete_edit"
+            | "joined_reads_do_not_confirm_complete_edit",
+        ) => Some(PatchPreview::Mismatch),
+        _ => None,
+    };
+    let hint = format!("\n[Before choosing the Observer action]\n{comparison} {guidance}");
+    Some(Preflight {
+        hint,
+        patch_preview,
+    })
 }
 
 pub(crate) fn observer_packet(packet: &mut Value, messages: &[Value], evidence: &ExecutionPacket) {

@@ -1,5 +1,7 @@
 mod assist_receipt;
 mod coder_run;
+#[cfg(test)]
+pub(crate) use coder_run::observer_prompt_rows;
 mod coder_slice;
 use coder_run::{
     build_coder_request_messages, send_coder_input, send_coder_message, send_coder_with_text,
@@ -2339,6 +2341,7 @@ failure packet:\n\
 
 #[derive(Debug, Clone, Serialize)]
 pub(crate) struct TuiNextActionReplayOutcome {
+    pub observer_signal: Option<crate::work_budget::ObserverSignal>,
     pub selector: String,
     pub reason_hint: String,
     pub target_message_id: Option<String>,
@@ -2396,9 +2399,11 @@ pub(crate) fn replay_observer_next_action_round(
         .unwrap_or("unclear")
         .to_string();
 
-    let mut request =
-        ObserverAssistRequest::new(app, observer_prompt.clone()).for_reason(reason_hint);
-    request.output = output;
+    let request = ObserverAssistRequest::new(app, observer_prompt.clone()).for_packet(
+        &packet,
+        output,
+        reason_hint,
+    );
     app.observer_assist_request = Some(request);
     app.observer_meta_mode = false;
     app.observer_next_action_mode = true;
@@ -2423,6 +2428,7 @@ pub(crate) fn replay_observer_next_action_round(
     );
 
     Ok(TuiNextActionReplayOutcome {
+        observer_signal: app.observer_assist_request.as_ref().and_then(|r| r.signal),
         selector: selector.to_string(),
         reason_hint: reason_hint.to_string(),
         target_message_id,
@@ -2473,7 +2479,11 @@ fn preview_coder_continuation_messages(app: &App, text: &str) -> Vec<ChatMessage
             .and_then(build_observer_response_contract)
             .as_ref()
             .map(|env| {
-                build_observer_response_contract_message(env, app.pending_observer_hint.as_deref())
+                build_observer_response_contract_message(
+                    env,
+                    app.pending_observer_hint.as_deref(),
+                    None,
+                )
             }),
         &[],
         text,
@@ -2546,6 +2556,7 @@ fn paired_observer_hint(env: &suggestion::ObserverSuggestionEnvelope, hint: Opti
 pub(crate) fn build_observer_response_contract_message(
     env: &suggestion::ObserverSuggestionEnvelope,
     hint: Option<&str>,
+    observation: Option<&agent::observer_continuation::Observation>,
 ) -> String {
     let source = env.action_source();
     let paired = paired_observer_hint(env, hint);
@@ -2560,10 +2571,14 @@ pub(crate) fn build_observer_response_contract_message(
     {
         None => format!("Accept follows {action} in your own words."),
         Some("done") => format!("Accept by authoring your own final report for {action}."),
-        Some(_) if paired => format!("Accept selects {action} through the normal gates."),
+        Some(tool) if paired => format!("Accept selects {action} with its exact arguments through the normal gates. On accept, use `tool: {tool}` in <think> and make that same call."),
         Some(_) => format!("If you accept, make {action} your first call."),
     };
     let mut details = String::new();
+    if let Some(action) = observation {
+        details.push_str(&action.guidance());
+        details.push('\n');
+    }
     if !env.response_contract.focus_axes.is_empty() {
         details.push_str(&format!(
             "Focus axes: {}\n",
@@ -2576,7 +2591,7 @@ pub(crate) fn build_observer_response_contract_message(
     format!(
         "<observer_response_contract required=\"true\" source=\"{source}\">\n\
 [Observer response contract]\n\
-Start your reply at [Observer response] below, then give the next <plan> or visible planning text. Choose accept | override | defer. {accept} Override for another action or defer for a missing prerequisite.\n\
+Start your reply at [Observer response] below. Give the next <plan> only if needed. Choose accept | override | defer. {accept} Override for another action or different arguments. Defer for a missing prerequisite.\n\
 {details}[Observer response]\n\
 decision: accept|override|defer\n\
 reason: short justification\n\
@@ -3187,11 +3202,12 @@ mod tests {
         assert!(hint.contains("[Observer advisory"));
         assert!(hint.contains("read_file(path=src/tui/prefs.rs)"));
         let contract = build_observer_response_contract(&high).expect("contract");
-        let contract_msg = build_observer_response_contract_message(&contract, Some(&hint));
+        let contract_msg = build_observer_response_contract_message(&contract, Some(&hint), None);
         assert!(contract_msg.contains("<observer_response_contract"));
         assert!(contract_msg.contains("[Observer response contract]"));
         assert!(contract_msg.contains("accept | override | defer"));
         assert!(contract_msg.contains("next <plan>"));
+        assert!(contract_msg.contains("tool: read_file"));
         assert!(!contract_msg.contains("read_file(path=src/tui/prefs.rs)"));
         assert!(contract_msg.contains("security"));
         assert!(contract_msg.contains("Explicitly accept, override, or defer."));
@@ -3204,14 +3220,15 @@ mod tests {
             json!({"path":"src/a.rs","search":"before","replace":literal});
         let edit_hint = build_observer_suggestion_soft_hint(&edit).unwrap();
         let with_window = format!("{edit_hint}\n[Native verification handoff]");
-        let paired = build_observer_response_contract_message(&edit, Some(&with_window));
+        let paired = build_observer_response_contract_message(&edit, Some(&with_window), None);
+        assert!(paired.contains("tool: patch_file") && paired.contains("exact arguments"));
         assert_eq!(
             format!("{with_window}\n{paired}").matches(&literal).count(),
             1
         );
         assert!(edit_hint.contains("target_files"));
         for stale in [None, Some(hint.as_str()), Some("unrelated system message")] {
-            assert!(build_observer_response_contract_message(&edit, stale).contains(&literal));
+            assert!(build_observer_response_contract_message(&edit, stale, None).contains(&literal));
         }
     }
 

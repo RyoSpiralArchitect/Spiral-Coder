@@ -11,6 +11,8 @@ pub(crate) enum Recovery {
     OpeningBraceAndQuote,
     RepeatedIdenticalSummary,
     RepeatedIdenticalPrimaryBlocker,
+    RepeatedReadClosers,
+    ReadBoundsAliases,
     SingleHandoffReference,
     SingleHandoffSuggestion,
     ReplayAppendValueClosingBrace,
@@ -24,7 +26,9 @@ pub(super) fn object(raw: &str) -> Result<(Value, Option<Recovery>), String> {
         Ok(parsed) => {
             let mut value = parsed.value;
             let recovery = if parsed.prefix.trim().is_empty() && parsed.suffix.trim().is_empty() {
-                repair_handoff_array(&mut value).or_else(|| repair_replay_append_value(&mut value))
+                repair_handoff_array(&mut value)
+                    .or_else(|| repair_replay_append_value(&mut value))
+                    .or_else(|| repair_read_bounds(&mut value))
             } else {
                 None
             };
@@ -32,12 +36,13 @@ pub(super) fn object(raw: &str) -> Result<(Value, Option<Recovery>), String> {
         }
         Err(error) => error,
     };
-    // The first field must be an exact known envelope key, at the start of the
-    // response. No prose, fences, arrays, inner-object extraction or suffix repair.
     let text = raw.trim();
-    // A complete object may repeat one display field exactly once. Do not
-    // combine this exception with a missing opener, a fence or surrounding prose.
     if text.starts_with('{') {
+        if let Some(value) = repeated_read_closers(text) {
+            return Ok((value, Some(Recovery::RepeatedReadClosers)));
+        }
+        // A complete object may repeat one display field exactly once. Never
+        // compose repairs, or extract an inner object from a broken envelope.
         for (field, recovery) in [
             ("summary", Recovery::RepeatedIdenticalSummary),
             ("primary_blocker", Recovery::RepeatedIdenticalPrimaryBlocker),
@@ -48,6 +53,7 @@ pub(super) fn object(raw: &str) -> Result<(Value, Option<Recovery>), String> {
         }
         return Err(original_error);
     }
+    // An opening delimiter can only precede an exact known envelope key.
     for key in [
         "summary",
         "primary_blocker",
@@ -78,6 +84,56 @@ pub(super) fn object(raw: &str) -> Result<(Value, Option<Recovery>), String> {
         }
     }
     Err(original_error)
+}
+
+// A single read can end with the array/object closing pair twice.
+// Parse the entire remainder strictly. Do not strip arbitrary punctuation,
+// choose between objects, or rewrite tool arguments.
+fn repeated_read_closers(text: &str) -> Option<Value> {
+    let body = text.strip_suffix("]}")?;
+    if !body.ends_with("]}") {
+        return None;
+    }
+    let parsed = crate::structured_output::object(body).ok()?;
+    if !parsed.prefix.is_empty() || !parsed.suffix.is_empty() {
+        return None;
+    }
+    let value = parsed.value;
+    let [entry] = value["suggestions"].as_array()?.as_slice() else {
+        return None;
+    };
+    (value["response_contract"]["required"].is_boolean()
+        && entry["kind"] == "read"
+        && entry["suggested_tool"] == "read_file"
+        && entry["suggested_args"].is_object())
+    .then_some(value)
+}
+
+// A diagnostic read may transpose both boundary keys. Only recover the
+// complete, unambiguous pair on a single read. Never drop an unknown key
+// or turn an invalid range into an unbounded read.
+fn repair_read_bounds(value: &mut Value) -> Option<Recovery> {
+    if !value["response_contract"]["required"].is_boolean() {
+        return None;
+    }
+    let [entry] = value.get_mut("suggestions")?.as_array_mut()?.as_mut_slice() else {
+        return None;
+    };
+    if entry["kind"] != "read" || entry["suggested_tool"] != "read_file" {
+        return None;
+    }
+    let args = entry.get_mut("suggested_args")?;
+    if args.as_object()?.len() != 3 || args["path"].as_str()?.trim().is_empty() {
+        return None;
+    }
+    let request = crate::file_tools::read_range::ReadRequest {
+        path: args["path"].as_str()?.to_owned(),
+        start_line: Some(args["line_start"].as_u64()?.try_into().ok()?),
+        end_line: Some(args["line_end"].as_u64()?.try_into().ok()?),
+    };
+    request.bounds().ok()?;
+    *args = serde_json::to_value(request).ok()?;
+    Some(Recovery::ReadBoundsAliases)
 }
 
 // Recover one array boundary in an explicitly advisory, no-tool handoff.
@@ -159,6 +215,113 @@ fn advisory_clarification(entry: &Value) -> bool {
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn one_repeated_envelope_end_preserves_the_single_read() {
+        let advice = json!({"summary":"Inspect ]} 🐈", "response_contract":{"required":false},
+            "suggestions":[{"kind":"read","confidence":0.92,"reason":"inspect input",
+            "based_on":["task_obligations"],"suggested_tool":"read_file","suggested_args":{"path":"tests/a.rs"}}]});
+        // Emit suggestions last, regardless of the JSON map's sort order.
+        let body = format!(
+            "{{\"summary\":{},\"response_contract\":{},\"suggestions\":{}}}",
+            advice["summary"], advice["response_contract"], advice["suggestions"]
+        );
+        let raw = format!("{body}]}}");
+        let (parsed, recovery) = object(&raw).expect("one duplicated array/object close");
+        assert_eq!(parsed, advice);
+        assert_eq!(
+            serde_json::to_value(recovery).unwrap(),
+            "repeated_read_closers"
+        );
+        assert!(super::super::transport_issue_for_raw(&raw).is_none());
+        assert!(super::super::validation_issue_for_raw(&raw).is_none());
+        let required = raw.replace("\"required\":false", "\"required\":true");
+        let mut expected = advice.clone();
+        expected["response_contract"]["required"] = json!(true);
+        assert_eq!(object(&required).unwrap().0, expected);
+        assert!(
+            super::super::parse_observer_suggestion_envelope(&required)
+                .unwrap()
+                .response_contract
+                .required
+        );
+        // A recoverable delimiter does not make an invalid read admissible.
+        let oversized = required.replace("\"path\":", "\"end_line\":201,\"path\":");
+        assert!(super::super::validation_issue_for_raw(&oversized).is_some());
+        for invalid in [
+            format!("[{raw}"),
+            format!("note {raw}"),
+            format!("{raw} text"),
+            format!("{raw}]}}"),
+            format!("{advice}}}"),
+            format!("{advice}]"),
+            format!("{advice} {raw}"),
+            raw[1..].to_string(),
+            raw.replace("\"path\":", "\"path\":\"other\",\"path\":"),
+            raw.replace("\"read_file\"", "\"write_file\""),
+            raw.replace("\"read\"", "\"edit\""),
+            raw.replace("\"required\":false", "\"required\":\"true\""),
+            raw.replace("\"required\":false", "\"note\":\"read\""),
+            raw.replace("\"suggestions\":[", "\"suggestions\":[{},"),
+        ] {
+            assert!(object(&invalid).is_err(), "{invalid}");
+        }
+    }
+
+    #[test]
+    fn repairs_a_complete_read_pair_before_contract_selection() {
+        let advice = |required: bool, args: Value| {
+            json!({"summary":"Inspect the error",
+            "response_contract":{"required":required},
+            "suggestions":[{"kind":"read","confidence":0.97,"reason":"inspect input",
+            "based_on":["task_obligations"],"suggested_tool":"read_file","suggested_args":args}]})
+        };
+        for required in [true, false] {
+            let raw = advice(
+                required,
+                json!({"path":"src/a.rs","line_start":90,"line_end":135}),
+            )
+            .to_string();
+            let canonical = advice(
+                required,
+                json!({"path":"src/a.rs","start_line":90,"end_line":135}),
+            );
+            let (parsed, recovery) = object(&raw).unwrap();
+            assert_eq!(parsed, canonical);
+            assert_eq!(recovery, Some(Recovery::ReadBoundsAliases));
+            assert_eq!(object(&canonical.to_string()).unwrap().1, None);
+            let envelope = super::super::parse_observer_suggestion_envelope(&raw).unwrap();
+            assert_eq!(envelope.response_contract.required, required);
+            assert_eq!(
+                envelope.suggestions[0].suggested_args,
+                canonical["suggestions"][0]["suggested_args"]
+            );
+            assert!(super::super::validation_issue_for_raw(&raw).is_none());
+            assert!(
+                object(&raw.replace("\"line_start\":", "\"line_start\":4,\"line_start\":"))
+                    .is_err()
+            );
+            assert!(super::super::validation_issue_for_raw(&format!("{raw}]}}")).is_some());
+        }
+        for args in [
+            json!({"path":"a","line_start":2}),
+            json!({"path":"a","end_line":9,"line_start":2}),
+            json!({"path":"a","line_end":9,"line_start":2,"start_line":3}),
+            json!({"path":"a","line_end":9,"line_start":2,"extra":false}),
+            json!({"path":"a","line_start":2,"line_end":"9"}),
+            json!({"path":"a","line_start":0,"line_end":9}),
+            json!({"path":"a","line_start":2,"line_end":1}),
+            json!({"path":"a","line_start":2,"line_end":202}),
+            json!({"path":"a","offset":3}),
+        ] {
+            let raw = advice(true, args).to_string();
+            assert_eq!(object(&raw).unwrap().1, None);
+            assert!(
+                super::super::validation_issue_for_raw(&raw).is_some(),
+                "{raw}"
+            );
+        }
+    }
 
     #[test]
     fn repairs_only_one_closing_brace_after_a_valid_replay_append_value() {

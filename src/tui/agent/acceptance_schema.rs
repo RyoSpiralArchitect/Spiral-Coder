@@ -104,9 +104,7 @@ fn bind_parameters(
             set_enum(items, &rows);
         }
     }
-    properties["acceptance_evidence"]["description"] = json!(
-        "Choose exactly one evidence row per completed criterion. command may be a current command or @<id> from citable_checks, for example @required-1. The ID selects the exact original successful command. Decide which receipt supports each criterion. Keep unverified criteria in remaining_acceptance; never rerun checks just to reformat this report."
-    );
+    properties["acceptance_evidence"]["description"] = json!(acceptance_report::guidance(checks));
 }
 
 fn set_enum(schema: &mut Value, choices: &[String]) {

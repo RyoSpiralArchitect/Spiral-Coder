@@ -38,6 +38,14 @@ pub(super) fn survives(
                 .lines()
                 .next()
                 .is_some_and(|line| line.starts_with("ERROR"));
+        // Live dispatch records this read as an unfinished artifact. Preserve
+        // the earlier diagnosis across a handoff without crediting a new read.
+        if file_failed
+            && tc.name == "read_file"
+            && recovery_integration::marked_absent_declared_artifact(message)
+        {
+            continue;
+        }
         if exec_failed || auto_failed || file_failed {
             if exec_failed
                 && progress_after_failure

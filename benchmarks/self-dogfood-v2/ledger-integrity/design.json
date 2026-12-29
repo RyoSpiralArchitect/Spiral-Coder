@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "id": "coupled-status-ledger-integrity",
+  "baseline_commit": "89f86a896252f318944accfdcf94fdce17fc7b31",
+  "roles": {
+    "coder": "gpt-5.6-luna",
+    "observer": "gpt-5.6-luna"
+  },
+  "iterations": 2,
+  "task_requests_per_iteration": 16,
+  "observer_reserved_per_iteration": 4,
+  "transport_repair_per_iteration": 2,
+  "coder_chunk_requests": 4,
+  "total_wire_limit": 36,
+  "wall_seconds": 1000,
+  "editable": [
+    "src/coupled_status.rs",
+    "tests/coupled_status_ledger.rs",
+    "docs/coupled-status.md"
+  ],
+  "checks": {
+    "baseline": "cargo test --locked --offline --test coupled_status_visible -q",
+    "final": "cargo test --locked --offline --test coupled_status --test coupled_status_ledger -q"
+  },
+  "qualification": [
+    "original visible 1 pass and 1 behavior failure",
+    "candidate-authored tests and unchanged existing tests pass",
+    "independent ledger matrix passes",
+    "edits confined to three required paths",
+    "both exact checks after last edit",
+    "authored done with correct reported outcomes",
+    "verified read-only output and docs",
+    "stock Rust, TUI and Python regression checks"
+  ]
+}

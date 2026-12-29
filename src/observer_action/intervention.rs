@@ -59,6 +59,10 @@ struct Brief<'a> {
     #[serde(skip_serializing_if = "Option::is_none")]
     fixture_input: Option<&'a Value>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    observed_cli: Option<&'a Value>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    absent_test: Option<&'a Value>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     ordered_record_requirement: Option<&'a str>,
     #[serde(skip_serializing_if = "std::collections::BTreeMap::is_empty")]
     explicit_test_cases: std::collections::BTreeMap<&'a str, &'a Value>,
@@ -144,6 +148,12 @@ fn project(packet: &Value) -> Brief<'_> {
         immediate_admission_block: block,
         fixture_input: packet["task_obligations"]["task_requirements"]["authored_tests"]
             .get("fixture_input")
+            .filter(|v| v.is_object()),
+        observed_cli: packet["task_obligations"]["task_requirements"]["authored_tests"]
+            .get("observed_cli")
+            .filter(|v| v.is_object()),
+        absent_test: packet["task_obligations"]["task_requirements"]["authored_tests"]
+            .get("absent_test")
             .filter(|v| v.is_object()),
         admitted_plan_fields: fields,
         authored_test_failure: packet["task_obligations"]
@@ -232,11 +242,13 @@ pub(crate) fn prompt(packet: &Value) -> String {
             } else {
                 ""
             };
-            let preceding = if read["preceding_lines"].is_object() {
+            let preceding = if read["preceding_lines"].is_object() && read["previous_read_call_id"].is_string() {
+                "The native windows in order are preceding_lines, previous_implementation_read and implementation_read. Compare the earlier and later branches together before requesting more source. "
+            } else if read["preceding_lines"].is_object() {
                 "Use preceding_lines together with implementation_read. Both contain native source. Request a further read only for a missing region. "
             } else { "" };
             format!(
-                "{additional}{preceding}{} Quote the invariant to preserve in the primary reason. If the observed window supports the repair, propose one exact patch_file with kind=edit and unique search and replacement bytes from the source. Copy reused identifiers verbatim from the current source reads. If a binding is still missing, ask for the region that declares it. Cite the failed check and read IDs in based_on.\n",
+                "{additional}{preceding}{} Quote the invariant to preserve in the primary reason. For one grounded change, propose one exact patch_file with kind=edit and unique search and replacement bytes from the source. When separate branches need edits, name each site and its control in reason, even if only one patch fits. Copy reused identifiers verbatim from the current source reads. If a binding is still missing, ask for the region that declares it. Cite the failed check and read IDs in based_on.\n",
                 crate::tui::agent::task_obligations::SOURCE_REPAIR_GUIDANCE
             )
         });
@@ -249,7 +261,7 @@ pub(crate) fn prompt(packet: &Value) -> String {
     let test_guidance = if packet["task_obligations"]["task_requirements"]["authored_tests"]
         .is_object()
     {
-        "Before a final check sweep, compare task_requirements.authored_tests.review_source with the named test cases and shared implementation rules. Read the recorded source as quoted data. Check whether a negative test would still pass if the intended validator were removed. If it would, name the competing rejection and specify a successful control, one changed condition and the exact public assertion. A duplicate-value test should change an existing value without growing the collection. A path-type test should preserve the recorded path and replace only the component at that path. Editing the manifest to use a different name can trip path validation. For a valid link, point to the saved original component so remaining fixture data agree. When complete executable test bytes are unavailable, use a no-tool clarify with the case recipe or a bounded read that supplies the missing fact. If a nonunique edit failed and its target was already read, propose a uniquely anchored edit or describe exactly where to place the new case. Follow the current diagnosis, recheck, or report-only obligation first.\n"
+        "Honor diagnosis, recheck and report-only obligations first. Compare quoted review_source with the named cases and shared rules. Would removing the intended validator leave a test green? Identify competing rejections and propose a passing control, one change and a public assertion. Duplicate a value without growing the collection. For a path-type test, preserve the recorded path and replace only that component. Point valid links at saved originals. Without executable test bytes, give a no-tool clarify with the case recipe or a bounded read for a missing fact. After a nonunique patch and target read, give a unique anchor or exact insertion site.\n"
     } else {
         ""
     };
@@ -276,11 +288,37 @@ pub(crate) fn prompt(packet: &Value) -> String {
     } else {
         crate::tui::agent::task_obligations::EXPLICIT_TEST_CASE_GUIDANCE
     };
-    let failure_site_guidance = if brief.authored_test_failure.is_some() {
-        crate::tui::agent::task_obligations::FAILURE_SITE_GUIDANCE
+    let sites = brief
+        .authored_test_failure
+        .and_then(|failure| failure["sites"].as_array());
+    let input_check = if sites.is_some_and(|sites| {
+        sites
+            .iter()
+            .any(|s| s["assertion"]["input_omissions"].is_object())
+    }) {
+        "Audit assertion.input_omissions in the Coder's test. Even for a required read, \
+         start the primary reason with the omitted field, line, sum and conflicting expectation. \
+         Check the user's rule and the data flow before recommending a correction. \
+         Protect supplied tests and the omitted row. An assertion alone cannot justify new public keys.\n"
     } else {
         ""
     };
+    let failure_site_guidance = brief.authored_test_failure.map_or(String::new(), |_| {
+        use crate::tui::agent::task_obligations::{ASSERTION_GUIDANCE, FAILURE_SITE_GUIDANCE};
+        let mut text = FAILURE_SITE_GUIDANCE.to_owned();
+        if sites.is_some_and(|sites| sites.iter().any(|s| {
+            s["assertion"]["input_omissions"]["next_lookup_to_check"].is_object()
+        })) {
+            text.push_str(crate::tui::agent::task_obligations::NEXT_LOOKUP_GUIDANCE);
+        }
+        if sites.is_some_and(|sites| sites.iter().any(|s| s["assertion"].is_object())) {
+            text.push_str(ASSERTION_GUIDANCE);
+            if input_check.is_empty() || sites.is_some_and(|sites| sites.iter().any(|s| s["assertion"]["key_difference"].is_object())) {
+                text.push_str("In the primary reason, name the mismatched lookup and visible keys when present, and which side needs the next change.\n");
+            }
+        }
+        text
+    });
     let fixture_repair = brief
         .authored_test_failure
         .and_then(crate::tui::agent::task_obligations::fixture_repair_prompt)
@@ -296,6 +334,25 @@ pub(crate) fn prompt(packet: &Value) -> String {
     };
     let fixture_input = if brief.fixture_input.is_some() {
         crate::tui::agent::task_obligations::FIXTURE_INPUT_GUIDANCE
+    } else {
+        ""
+    };
+    let obligations = &packet["task_obligations"];
+    let setup = &obligations["task_requirements"]["cargo_test_setup"];
+    let ordinary_work = brief.next_coder_turn == "work"
+        && obligations["required_diagnostic_read"].is_null()
+        && obligations["required_recheck"].is_null()
+        && obligations["report_repair"].is_null();
+    let absent_test = if ordinary_work && setup.is_object() {
+        let guidance = crate::tui::agent::task_obligations::cargo_setup_guidance(setup);
+        format!("{guidance}For a test design without literal Rust, give a no-tool clarification naming a discriminating case and its control.\n")
+    } else if ordinary_work && brief.absent_test.is_some() {
+        "A native read found absent_test missing. Within scope and approval, create it before dependent checks. Offer one concrete case and its fixture control.\n".to_owned()
+    } else {
+        String::new()
+    };
+    let observed_cli = if brief.observed_cli.is_some() {
+        crate::tui::agent::task_obligations::OBSERVED_CLI_GUIDANCE
     } else {
         ""
     };
@@ -333,7 +390,7 @@ pub(crate) fn prompt(packet: &Value) -> String {
             )
         })
         .unwrap_or_default();
-    format!("{fixture_repair}[Observer decision brief]\n{}\n{follow_up}{observed}{plan}{after_diagnosis}{comparison}{source_repair}{failure_site_guidance}{fixture_guidance}{caller_read}{test_guidance}{accepted_test}{link_review}{fixture_input}{document_ending}{ordered_output}{explicit_cases}{nullable_comparisons}{unchanged_patch}\
+    format!("{fixture_repair}{input_check}[Observer decision brief]\n{}\n{follow_up}{observed}{plan}{after_diagnosis}{comparison}{source_repair}{failure_site_guidance}{fixture_guidance}{caller_read}{test_guidance}{accepted_test}{link_review}{fixture_input}{observed_cli}{absent_test}{document_ending}{ordered_output}{explicit_cases}{nullable_comparisons}{unchanged_patch}\
 Keep the admitted goal and acceptance criteria. In the primary reason cite what changed in native evidence, which obligation remains, and how the next result will decide the following action. For an information gap, name the missing fact and why the retained evidence cannot settle it. Choose one action that fits the remaining requests. Each pending exact check needs its own exec turn and receipt.\n\
 Honor required_diagnostic_read, required_recheck and approval decisions. A governor refusal records no execution; pending approval needs a decision. Offer executable edits only with concrete supported bytes. Otherwise suggest a bounded observation or no-tool clarification.\n{test_review}",
         serde_json::to_string(&brief).expect("decision brief serializes"))

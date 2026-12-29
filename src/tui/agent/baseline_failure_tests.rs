@@ -42,11 +42,10 @@ fn check(root: &Path) -> (String, bool) {
 #[test]
 fn real_baseline_failure_survives_pruning_and_handoff_until_the_original_check_passes() {
     let root = tempfile::tempdir().unwrap();
-    let source = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("tests/fixtures/runtime-resume-damaged-exchange");
+    let source = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/packaged");
     std::fs::create_dir(root.path().join("src")).unwrap();
-    for file in ["Cargo.toml", "src/lib.rs"] {
-        std::fs::copy(source.join(file), root.path().join(file)).unwrap();
+    for (input, file) in [("greet.toml", "Cargo.toml"), ("greet.rs", "src/lib.rs")] {
+        std::fs::copy(source.join(input), root.path().join(file)).unwrap();
     }
     let configured = Some("cargo test 2>&1");
     let context = ExecVerificationContext::from_root(configured, "Fix the failing greet test");

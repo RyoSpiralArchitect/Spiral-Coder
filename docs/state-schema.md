@@ -596,7 +596,8 @@ Localized verification failures:
   pending declared command, the governor directs the Coder to that rerun first.
   A failed read of a still-absent declared artifact carries
   `recovery_focus.absent_declared_artifact` so resuming the task preserves the
-  Coder's ability to create it.
+  Coder's ability to create it. A marked read also preserves an already
+  completed diagnosis across a Coder slice and adds no source or check evidence.
   On resume, `recovery_progress.rs` excludes an older managed failure from the
   active diagnosis only when a later matching native success resolves it. For
   automatic tests, version 2 snapshot transitions bind the removed check instead
@@ -1233,9 +1234,16 @@ exposes it as `format_recovery` for the shared Web evaluator; TUI records a
 diagnostic even if the action is subsequently rejected. Accepted envelopes keep
 the unmodified original in `Message.raw_content`; rejected ones retain their
 original display text. The
-classification only describes JSON framing. Existing suggestion and evidence
-validation still decide whether advice can be forwarded; no new tool authority,
-confidence or native proof is stored.
+classification describes the presentation repair. For a single read proposal,
+`repeated_read_closers` records removal of one extra trailing `]}` pair after a
+strictly parsed object ending in the same pair. It preserves the explicit boolean
+`response_contract.required` and the original read arguments. No other recovery
+is applied to that response. Separately, `read_bounds_aliases` renames the
+complete `line_start` and `line_end` pair to `start_line` and `end_line` only on
+one read with an explicit boolean contract and a nonempty path. It requires
+valid inclusive bounds and no other argument keys. Mixed, incomplete and
+unknown keys fail validation before selection. The original reply remains
+available. Neither recovery grants permission or supplies native proof.
 `TuiReplayCheck` also supports `suggestion_not_parsed` and `hint_not_queued`
 assertions so malformed-response fixtures verify refusal, rather than merely
 matching text. Existing positive checks retain their meaning.
@@ -1420,8 +1428,12 @@ directory names. Web working-directory markers preserve the command's exit
 status. When either receipt lacks a directory, a later execution of the same
 command supersedes the earlier receipt. Check IDs require a new root-scoped
 success after a rerun in a different or unknown directory.
-An evidence row can use `command: "@required-1"` to select that original command. Coder,
-Observer and blocked-report validation resolve the same table while retaining
+An evidence row may use an ID prefixed by `@` to select its command only while
+the ID is citable. Report guidance and repair hints use the same live list.
+When it is empty, both explicitly state that no ID can be cited. Each
+criterion belongs to exactly one of the two acceptance lists. If every
+criterion remains, the completed and evidence arrays must both be empty.
+Coder, Observer and blocked-report validation resolve the same table while retaining
 the authored arguments and criterion mapping. A failed rerun, later mutation
 or new human task changes which checks are citable. A literal successful
 command beginning with `@` keeps its literal meaning. Requested command names
@@ -1602,10 +1614,56 @@ intervening free function that propagates the edited function's result with
 consumer. They establish neither name resolution nor runtime reachability.
 Test design guidance asks both roles to preserve declared path names when
 exercising filesystem type validation, so a naming rule cannot mask the fault.
+While a declared Rust integration test is unwritten and the baseline is
+ready, `authored_tests.observed_cli` can carry the Cargo environment key from
+a sibling integration test. The projection uses a complete native read of
+up to 16 KiB, records the path, call ID and line of `Command::new(env!(...))`,
+and omits the hint when different launch keys are observed. A later attempted
+read or successful edit of the same file supersedes the example.
+
+After the baseline, `authored_tests.absent_test` can carry the path and read
+call ID of a pending test. It requires a correlated native read error with
+the runtime's `absent_declared_artifact` marker. The runtime checks for
+`NotFound` using symlink metadata, so a dangling link or a non-directory
+parent still requires diagnosis. A later attempted read or successful edit
+of that path replaces the observation. An approval barrier or an explicit
+edit scope excluding the path suppresses this creation hint for both roles.
+During ordinary work, both roles can use it to plan creation before a check
+that depends on the file. The Observer receives it in the decision brief.
+The Coder's shared task JSON occupies a separate line from follow-up guidance.
+
+An action command clears both observations. Refused tool calls and pending
+approvals provide no new observation. These hints grant no approval, edit or
+verification credit. Required diagnosis, rechecks and reporting retain priority.
+
+During ordinary work, the native prompt builder can derive
+`task_requirements.cargo_test_setup` for a single declared integration test
+selected by name in a non-baseline Cargo check. It checks metadata for a
+plain `tests/<name>.rs` path under a real tests directory in the runtime workspace.
+The advisory evaluator never opens a workspace supplied by an Observer packet.
+The hint identifies a missing test before the dependent check. For a requested
+guide with observed examples, it also suggests capturing actual command output
+from the authored test before the final edit. Once that test has a native edit
+and exists as a regular file, `output_probe` can name a single-target offline
+Cargo command with `-- --nocapture`. Its `current_success` comes from the same
+current command receipts as the acceptance report. A successful process may
+have printed no examples. The probe never substitutes for the exact commands.
+The hint retires once the relevant
+artifacts have native edits. No read, write, verification or approval is granted.
+
+For oversized single Coder reads, `read_window_selected` records the call ID,
+start, requested end and selected end before admission. The selected interval
+is the one retained in native call arguments. Only a correlated successful
+result supplies observation evidence. See [paging rules](file-tools.md).
+
 An Observer reply with a path-only edit for a declared test can be projected
-to `clarify` when the Coder has an eligible work turn. The response marks
-`test_recipe_retained` and the TUI keeps the raw envelope. The delivered
-advice carries the original reason and confidence with empty tool arguments.
+to `clarify` when the Coder has an eligible work turn. The same applies to
+a whole-file Rust test proposal whose literal content fails to parse as a
+Rust file with at least one item. The response marks `test_recipe_retained`
+and the TUI keeps the raw envelope. The delivered advice carries the original
+reason and confidence with empty tool arguments, no response contract and
+no dispatchable edit. A subsequent Coder edit passes the usual native gates.
+Parsing an item establishes neither test registration nor test success.
 
 A native Observer observation is scoped to the first Coder response after
 delivery. It binds the accepted tool and exact arguments in memory. A plan
@@ -1695,6 +1753,13 @@ tool result is **`OK: blocked`**, with local `blocked_report` metadata; it is ne
 `acceptance_report::current_commands` excludes every native `done` call, including
 historical `OK: done` and `OK: blocked` results after resume. Terminal narration
 cannot become evidence for a later completed acceptance item.
+
+On a native report turn, if a declared task has exact checks, all of them
+are pending and there is no citable check, the prompt can display the
+accepted plan's references under `remaining_acceptance`. The example leaves
+`completed_acceptance` and `acceptance_evidence` empty. The Coder still writes
+the report. The runtime validates the returned fields as supplied, including
+when a pre-edit success is cited by command or by ID.
 
 The coupled driver requests one terminal Observer diagnosis (plus the existing
 single schema-repair attempt if needed and budgeted), then stops. No automatic
@@ -1868,6 +1933,25 @@ keep bounded retry behavior. A retry denied by the request allocator retains
 the previous provider error as context while preserving the underlying typed
 budget error. This transient error context is owned by the streaming call; it
 adds no persisted authority or completion evidence.
+
+### Reviewing a rejected edit
+
+The TUI and coupled runner choose the Observer's perspective when they
+assemble a next-action request. A general review with a current, executed,
+failed edit receipt tells the Observer to look at the Coder's attempt from
+outside, including when that attempt followed the Observer's own advice.
+Diagnostic reads, test reviews, terminal diagnoses and budget handoffs
+keep their existing system message. The selection stays with the request
+through repair and reconnection. It grants no tool access or proof.
+
+The Observer's prompt copy of a failed `apply_diff` keeps the target,
+call ID and failure but omits the proposed diff. On older receipts the
+prompt can also omit numbered excerpts from a temporary buffer after
+the tool reported that no hunks applied. The original packet and stored
+tool result remain available for audit. When a trailing patch marker
+requires an all-or-nothing repair, new failure diagnostics use the
+original file for context. A partial write from an ordinary diff still
+shows the skipped hunk's input, including previously accepted changes.
 
 ### Bounded Observer stream reconnection
 
@@ -2141,6 +2225,97 @@ for tool admission and retain its acceptance references for both roles. This
 plan stays tied to the original closeout even after a successful resumed read.
 No new persisted state, budget, progress credit or completion exception is added.
 
+## Observer contrast and cue strength
+
+`src/observer_action/contrast.rs` projects a testable alternative on
+eligible next-action work turns. The existing diagnostic read remains first.
+Terminal diagnosis, handoff, report repair, required recheck, verification
+handoff and dedicated test review retain their own instructions.
+
+The projection uses a current failed check with a unique matching call ID,
+command and an authored assertion, or a current source-bound output comparison
+in role history. The assertion can carry `repeated_input` with
+`row_lines`, `field`, `value` and `held_fields`. The source must still
+match the Coder's observed test. The Rust extractor recognizes two identical
+literal calls to one local JSON helper, a single boolean argument copied
+directly to one key, and fixed remaining fields. The line numbers describe
+the fixture. They cannot establish that the consumer used either row or
+that the alternative is a legal producer state. The omission check keeps
+the original input intact. It asks for two predictions if only the omitted
+values were filled in on a copy. For example, with two explicit and one
+omitted tier, setting `tier=free` predicts `3->3` under that default or
+`2->3` for an explicit-only count. Both are hypotheses.
+
+An `input_omissions.next_lookup_to_check` can describe the next direct count
+assertion on the same JSON object in that test. A current post-failure read
+must show the original field and omit the next key in one unambiguous object.
+The projection includes `test_line`, `asserted_path`, `visible_keys` and the
+source read location and ID. This is an unmeasured follow-up. It provides
+no assertion operands, new obligation, product requirement or check credit.
+
+`src/work_budget/observer_signal.rs` owns optional
+`requests[].observer_signal` in the native work ledger. Only a single,
+completed task-charged Observer request for the captured task and cursor can
+receive a sample. Interrupted, malformed, rejected and explicit repair turns,
+no-tool replies and unavailable comparisons carry no score. A successful
+reconnect uses its own receipt. A skipped sample leaves the cue unchanged.
+The signal stores small enums and a boolean. It contains no source, generated
+prose or model score.
+
+The signal measures the Observer's reply. An otherwise eligible answer below
+the 0.75 delivery threshold can affect the next cue even when the Coder gets
+no advice. Count delivery from the Coder request, acceptance from the
+decision receipt and execution from the matching tool result separately.
+
+| Field | Observation |
+| --- | --- |
+| `cue` | Strength used for this request, one of `normal`, `remind`, `refocus` |
+| `count_operands` | Both counts near the field or a label, irrespective of order |
+| `omitted_count` | Named field and the explicit plus omitted sum |
+| `omission_control` | Assignment of the named field and both conditional count transitions nearby |
+| `repeated_flag` | Both true and false bound to the same repeated field |
+| `output_pair` | A current named output leaf with observed and target values in order |
+| `patch_preview` | `changes`, `unchanged` or `mismatch` from a complete retained source preview |
+| `supplemented` | A separate untested native question accompanied an already eligible hint |
+
+The five text fields use `primary`, `summary_only` or `missing` for
+literal matches in the original primary reason and summary. An absent field
+means there was no corresponding measurement. One primary control, flag
+comparison or output pair lowers the next cue by one step. Missing all
+of these and the quantities raises it by one. A primary sum or both counts
+alone set the next level to `remind`, even if the answer used prose.
+Receipts predating `omission_control` retain the original sum-based rule.
+A complete preview that fails or changes nothing raises the cue even if
+the text matched. When no contrast was offered, a changing preview lowers
+it. Partial, whitespace-only and runtime-substituted previews are unscored.
+The range saturates in both directions. The original role cue on a rejected
+edit remains a floor. A new task starts at normal. A verified coupled
+continuation can inherit only the prior level as `initial_observer_cue`,
+omitted at normal. Old receipts remain neutral on reload.
+
+Native TUI and coupled requests apply the cue to the Observer system message
+and retain it on reconnect. A Coder hint can include a separate native
+contrast after the paired advisory. Model-authored arguments, acceptance,
+checks, request charges and completion criteria are unchanged. Browser
+projection can reuse the prompt guidance with native evidence. Browser
+display state does not set native cue history.
+
+TUI replay reports a standalone sample as `metrics.observer_signal` without
+creating wire receipts. `python3 scripts/measure_coupled_run.py RUN_DIR`
+reports `observer_signals` per round and overall. `primary_fraction` counts
+one success per reply containing at least one primary contrast, divided by
+replies with a contrast opportunity. `operand_fraction`, `sum_fraction`
+and `omission_control_fraction` each count primary mentions among replies
+where that particular field was measured. Patch-only turns have their own counts.
+`sample_wire_indices` locates each entry of `cue_sequence` in the same scope's
+zero-based request order, including transport wires. `cue_changes` counts
+stronger, steady and weaker transitions between consecutive samples. Fewer
+than two observations give a null change count.
+Missing measurements or incomplete ledgers leave the corresponding aggregate
+null. Free paraphrases can miss and exact quotes can still be wrong. These
+are communication and source-fit measurements, never an estimate of a
+model's mental state or of the correctness of a proposed fix.
+
 ## Observer intervention decision brief
 
 `observer_action/work_route.rs` derives the version-1 whole-task route from
@@ -2259,6 +2434,57 @@ that line to identify what the test reached and which fixture precondition or
 public behavior still needs checking. A repair attempt or a historical location
 suppresses the view. This projection creates no persistent state or proof.
 
+A native site can also carry `assertion` with `check_call_id`, `left` and
+`right` in the order printed by Rust. The latest correlated failed check
+must contain one complete equality panic for that test name, path and line.
+The comparison only quotes null, boolean and short integer representations.
+For a printed `Null` on the left of a two-key lookup, `assertion.key_difference`
+can name the `asserted_path`, `visible_keys`, `source`, `line` and `read_call_id`.
+It requires a later read of a declared Rust source file and a complete
+`json!` object in the observed lines. Native assembly checks the read body,
+line count and byte count against the workspace and parses at most 64 KiB of
+source. It omits ambiguous matches and never supplies a replacement key.
+
+For differing unsigned integer operands, `assertion.input_omissions` can
+name one `field`, its `absent_at` line numbers and an `explicit_at` map
+from string labels to line numbers. Native projection requires a successful
+test edit, an exact workspace match to the bounded review source (8 KiB),
+and a matching `assert_eq!` with an integer literal on the printed side
+in the named top-level Rust test. It compares two to eight distinct object
+lines from preceding `json!` array literals in direct setup expressions.
+Objects must share keys with just one variation in field presence. The key
+and explicit string labels must be short identifiers in the human task.
+A present null, dynamic value or unrecognized label suppresses the hint.
+The optional `if_default` comparison requires exactly one explicit value
+as a whole underscore-delimited word in the counted lookup. The smaller
+operand must equal its explicit row count and the larger must also include
+all absent rows. The comparison records that `value`, the addition in
+`explicit_plus_absent` and which printed side it fits in `matches_operand`.
+It does not infer a default from the task or decide which side is correct.
+These lines describe source inputs. They confer no knowledge of runtime
+data flow, expected count, edit authority or check credit.
+
+For a required diagnostic read with an `if_default` comparison, the
+Observer can receive an additional `human_task_line` inside the quoted
+obligation. It comes from the untruncated original human task before
+`<task_requirements>`. The field must be unambiguous and occur as a whole
+identifier on exactly one line of at most 384 characters. The prompt
+skips a line already present in the objective excerpt. Selection ignores
+the proposed default value, so a contrary rule can surface too. The
+Observer is asked to put the conditional calculation in the primary
+reason that accompanies the action. The summary remains separate.
+
+For multiple panics in a declared Rust test, the failed native tool message
+can include local `rust_assertion_rows`. At the workspace root, the executor
+matches at most four digest sites in source line order against separate
+stdout and stderr streams before display clipping, with a combined input
+limit of 128 KiB. A row holds the test name, line and two scalar strings.
+The projection matches each row back to the same current check, digest
+location and name. Older sessions can supply intact displayed comparisons.
+The provider message adapter removes the local rows. Only the derived
+advisory comparison reaches the prompt. Recovery, edit and completion
+authority are unchanged.
+
 For a localized panic in a declared Rust test, native prompt assembly can attach
 `authored_test_failure.fixture_context`. It quotes the setup through the panic
 line, the local fixture helper and the matching branch of the Python generator
@@ -2323,8 +2549,11 @@ a fresh native failure locates it again.
 A budgeted Coder turn can retry one interrupted stream when its own slice has
 another request. The failed delivery stays in the ledger. The retry's wire
 receipt carries `purpose: "coder_reconnect"` and `retry_of` points to the
-interrupted request. The retry receives the original messages and a recovery
-instruction. Only a complete response can issue tool calls. An exhausted slice,
+interrupted request. The retry keeps the advisory evidence and adds a recovery
+instruction. The first delivery owns the decision request and its exact-call
+instructions, including optional read and verification offers. Both expire
+on reconnect or the next Coder call. Saved history and quoted text remain
+intact. Only a complete response can issue tool calls. An exhausted slice,
 a final-report turn, an HTTP or protocol error, and a second failed delivery
 keep their terminal outcomes. Canceling the Coder task cancels its provider call.
 

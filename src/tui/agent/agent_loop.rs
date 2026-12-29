@@ -179,13 +179,9 @@ Fix: use --provider openai-compatible (or --provider mistral).",
     // Contract-only advice also needs the first raw provider reply for its
     // receipt. This flag grants no action; only a native Dispatch can select one.
     let record_first_decision = first_dispatch.is_some()
-        || messages.iter().any(|m| {
-            m["role"] == "system"
-                && m["ui_context"] == true
-                && m["content"]
-                    .as_str()
-                    .is_some_and(|s| s.starts_with("<observer_response_contract "))
-        });
+        || messages
+            .iter()
+            .any(observer_continuation::is_decision_request);
     let mut dispatch_refused = false;
     for iter in 0..max_iters
         .saturating_add(repair_iterations)
@@ -760,6 +756,17 @@ This is the LAST model call for this run.\n\
         }
 
         if let [call] = tool_calls.as_mut_slice() {
+            // An accepted Observer action must retain its exact arguments.
+            if !selected && matches!(turn.delivery.finish_reason.as_str(), "stop" | "tool_calls") {
+                if let Some(window) = native_arguments::page_read(call, &cfg.base_url) {
+                    let note = format!(
+                        "\n[read_file] Requested lines {}–{}. Using the first page {}–{} for admission.\n",
+                        window["start_line"], window["requested_end_line"], window["start_line"], window["end_line"]
+                    );
+                    emit_telemetry_event(&tx, "read_window_selected", window).await;
+                    let _ = tx.send(StreamToken::Delta(note)).await;
+                }
+            }
             match check_catalog.resolve(call, tool_root_abs.as_deref()) {
                 Ok(Some(receipt)) => emit_telemetry_event(&tx, "check_selected", receipt).await,
                 Ok(None) => {}

@@ -272,9 +272,13 @@ pub(crate) fn next_action_request(
         }
     }
     let output = Output::for_packet(packet, reason_hint);
+    let contrast =
+        crate::observer_action::contrast::Review::for_packet(packet, output, reason_hint)
+            .map(|review| review.prompt())
+            .unwrap_or_default();
     let outlook = crate::observer_action::intervention::task_outlook(packet);
     let prompt = format!(
-        "{role_history}{}\n{outlook}{}\n{}",
+        "{role_history}{}\n{contrast}{outlook}{}\n{}",
         crate::observer_action::intervention::prompt(packet),
         crate::observer_action::work_route::prompt(packet),
         build_next_action_body(packet, language, reason_hint, output)
@@ -374,20 +378,26 @@ fn build_next_action_body(
             failure.remove("fixture_context");
             failure.remove("fixture_observation");
         }
-        if let Some(source) = obligations
+        if let Some(tests) = obligations
             .get_mut("task_requirements")
             .and_then(|requirements| requirements.get_mut("authored_tests"))
-            .and_then(|tests| tests.get_mut("review_source"))
             .and_then(serde_json::Value::as_object_mut)
         {
-            // Keep the receipt identity while the decision brief carries its bytes.
-            source.remove("source");
+            // The decision brief already quotes the launcher and the test source.
+            tests.remove("observed_cli");
+            tests.remove("absent_test");
+            if let Some(source) = tests
+                .get_mut("review_source")
+                .and_then(serde_json::Value::as_object_mut)
+            {
+                source.remove("source");
+            }
         }
     }
     view["task_horizon"] = crate::observer_action::strategy::general_horizon(packet);
     format!(
         "This is intervention mode, not critique.\n\
-Tool calls, code changes, and diff application are forbidden.\n\
+Propose actions in JSON only. You cannot execute them. On accept the runtime can dispatch your exact arguments. For write_file supply the entire literal file. If you have only a test design or instructions, use kind=clarify with no tool and empty suggested_args, and put the scenario in reason.\n\
 {verification_hint}Connect the primary action to the human goal.\n\
 Write explanations in {lang_name}. Preserve enum values, tool names and paths. Return JSON only.\n\n\
 Output JSON Schema (return an instance, not this schema):\n\
@@ -411,12 +421,12 @@ Rules:\n\
 - Read retained diagnostics as well as short digests. A source path mentioned as data does not establish that the file exists.\n\
 - If evidence is weak, make quickest_check purely diagnostic.\n\
 - scores must be normalized 0..1 floats for: correctness, security, efficiency, readability\n\
-- response_contract.required should be true when the next coder turn must explicitly accept, override, or defer your primary suggestion\n\
+- response_contract.required is a JSON boolean: use true when the next Coder turn must explicitly accept, override, or defer your primary suggestion, otherwise false. Put explanations in response_contract.note.\n\
 - response_contract.focus_axes should name the dimensions that most need attention (correctness|security|efficiency|readability)\n\
 - response_contract.note should briefly explain when override/defer is acceptable\n\
 - Match kind to tool: search=search_files/glob/list_dir; read=read_file; edit=patch_file/apply_diff/write_file; verify=exec; done=done. clarify/abandon_path have no tool.\n\
 - quickest_check is an optional display string, not an object. Put tool arguments only in suggestions.suggested_args.\n\
-- suggestions.based_on should cite coarse facts only: task_obligations, execution_evidence, intent_anchor, recent_tool_results, recovery_stage, failure_kind\n\
+- Each suggestion's based_on is a JSON array of strings, for example [\"task_obligations\", \"execution_evidence\"]. Cite only coarse facts: task_obligations, execution_evidence, intent_anchor, recent_tool_results, recovery_stage, failure_kind.\n\
 - Keep suggestions advisory-only; do not claim you already executed anything.\n\n\
 reason_hint: {reason}\n\
 stuck packet:\n\

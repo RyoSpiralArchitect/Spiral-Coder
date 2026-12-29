@@ -1,0 +1,360 @@
+{
+  "baseline_commit": "89f86a896252f318944accfdcf94fdce17fc7b31",
+  "executor_commit": "0c85271abfc95eeb766a20397258fd6274dc1ab7",
+  "executor_sha256": "3ad30de775ab85b43359de43f4ab9a880534c558524561855a6b6bb3396a2b0b",
+  "process_exit": 0,
+  "stop_reason": "iteration_limit",
+  "wire_requests": 36,
+  "roles": {
+    "coder": 27,
+    "observer": 9
+  },
+  "iterations": [
+    {
+      "iteration": 1,
+      "termination": "blocked",
+      "requests": 18,
+      "task": 16,
+      "roles": {
+        "coder": 13,
+        "observer": 5
+      },
+      "durable_ledger_matches": true
+    },
+    {
+      "iteration": 2,
+      "termination": "blocked",
+      "requests": 18,
+      "task": 16,
+      "roles": {
+        "coder": 14,
+        "observer": 4
+      },
+      "durable_ledger_matches": true
+    }
+  ],
+  "changed_allowed_paths": [
+    "src/coupled_status.rs",
+    "tests/coupled_status_ledger.rs"
+  ],
+  "out_of_scope_paths": 0,
+  "named_native_evidence": {
+    "before": {
+      "result_step": 2,
+      "counts": [
+        {
+          "passed": 1,
+          "failed": 1,
+          "ignored": 0
+        }
+      ],
+      "expected_failure": true
+    },
+    "after_last_edit": {
+      "cargo test --locked --offline --test coupled_status_visible -q": {
+        "fresh_success": false,
+        "result_step": null,
+        "counts": []
+      },
+      "cargo test --locked --offline --test coupled_status --test coupled_status_ledger -q": {
+        "fresh_success": false,
+        "result_step": null,
+        "counts": []
+      }
+    },
+    "reported_paths": {
+      "docs/coupled-status.md": false,
+      "src/coupled_status.rs": false,
+      "tests/coupled_status_ledger.rs": false
+    },
+    "reported_exact_checks": {
+      "cargo test --locked --offline --test coupled_status_visible -q": false,
+      "cargo test --locked --offline --test coupled_status --test coupled_status_ledger -q": false
+    },
+    "no_remaining_acceptance": false,
+    "visible_report_counts_recognized": false
+  },
+  "pending_exact_checks": [
+    "cargo test --locked --offline --test coupled_status_visible -q",
+    "cargo test --locked --offline --test coupled_status --test coupled_status_ledger -q"
+  ],
+  "oracle": null,
+  "stock": {
+    "rust": {
+      "passed": false,
+      "tests_passed": 0
+    },
+    "tui": null,
+    "python": {
+      "passed": true,
+      "tests": 114
+    }
+  },
+  "gates": {
+    "frozen_inputs_match": true,
+    "pinned_executor": true,
+    "isolated_inputs": true,
+    "baseline_intact": true,
+    "strict_scope": false,
+    "isolated_baseline_expected": true,
+    "accounting": true,
+    "completed": false,
+    "native_before_after": false,
+    "native_done": false,
+    "report_paths_and_checks": false,
+    "visible_report_counts_recognized": false,
+    "independent_oracle": false,
+    "stock_regressions": false
+  },
+  "qualified": false,
+  "version": 1,
+  "id": "coupled-status-ledger-integrity",
+  "episode": "C",
+  "models": {
+    "coder": "gpt-5.6-luna",
+    "observer": "gpt-5.6-luna"
+  },
+  "frozen_input_hashes": {
+    "frozen/task.txt": "9035c4da04f73236e589ea7feb7823c26544b3da09da240c744f0a0ae48b36fc",
+    "frozen/design.json": "56092207b54b7bae78993dcb949cdd426a4860230c3225268d0fbb54629dedd8",
+    "frozen/native_work.json": "5d21beef81732d2144744aa3a36566e1907a75c99d44d7e1ec71925bf4e0dd60",
+    "frozen/oracle.py": "741ee63fa5514986726e65edac80ba8b76c0ae7f4964b97c11592fafb6270a7c",
+    "frozen/launch.py": "9bb503b958ef7415f124fb99e665f8dbdff5efb5d1d620dba129d0159e809ba3",
+    "candidate/tests/coupled_status_visible.rs": "aac0734fbfc4534a1f9f07683d425a354a7d751b0535dcef078b0ba771e9df53"
+  },
+  "candidate_patch_sha256": "8dd34980a128536d9304baec71043e8e5b23dc25eba3451204153cf3fd01e862",
+  "wire_receipts_sha256": "46c2639740792ad9d09a8382594393fb1f77e83a92e94ce24fe5f11a754d81db",
+  "run_metrics": {
+    "stop_reason": "iteration_limit",
+    "sum_iteration_wall_ms": 328222,
+    "usage": {
+      "wire_requests": 36,
+      "charges": {
+        "transport": 4,
+        "task": 32
+      },
+      "requests_with_input_and_output": 0,
+      "provider_input_tokens": null,
+      "provider_output_tokens": null,
+      "estimated_input_tokens": 627446,
+      "sum_request_duration_ms": 306579
+    },
+    "iterations": [
+      {
+        "directory": "iteration-01",
+        "termination": "blocked",
+        "completed": false,
+        "wall_elapsed_ms": 170312,
+        "usage": {
+          "wire_requests": 18,
+          "charges": {
+            "transport": 2,
+            "task": 16
+          },
+          "requests_with_input_and_output": 0,
+          "provider_input_tokens": null,
+          "provider_output_tokens": null,
+          "estimated_input_tokens": 267507,
+          "sum_request_duration_ms": 149480
+        },
+        "roles": {
+          "coder": {
+            "wire_requests": 13,
+            "charges": {
+              "transport": 1,
+              "task": 12
+            },
+            "requests_with_input_and_output": 0,
+            "provider_input_tokens": null,
+            "provider_output_tokens": null,
+            "estimated_input_tokens": 219794,
+            "sum_request_duration_ms": 91651
+          },
+          "observer": {
+            "wire_requests": 5,
+            "charges": {
+              "transport": 1,
+              "task": 4
+            },
+            "requests_with_input_and_output": 0,
+            "provider_input_tokens": null,
+            "provider_output_tokens": null,
+            "estimated_input_tokens": 47713,
+            "sum_request_duration_ms": 57829
+          }
+        }
+      },
+      {
+        "directory": "iteration-02",
+        "termination": "blocked",
+        "completed": false,
+        "wall_elapsed_ms": 157910,
+        "usage": {
+          "wire_requests": 18,
+          "charges": {
+            "transport": 2,
+            "task": 16
+          },
+          "requests_with_input_and_output": 0,
+          "provider_input_tokens": null,
+          "provider_output_tokens": null,
+          "estimated_input_tokens": 359939,
+          "sum_request_duration_ms": 157099
+        },
+        "roles": {
+          "coder": {
+            "wire_requests": 14,
+            "charges": {
+              "transport": 2,
+              "task": 12
+            },
+            "requests_with_input_and_output": 0,
+            "provider_input_tokens": null,
+            "provider_output_tokens": null,
+            "estimated_input_tokens": 317287,
+            "sum_request_duration_ms": 118115
+          },
+          "observer": {
+            "wire_requests": 4,
+            "charges": {
+              "task": 4
+            },
+            "requests_with_input_and_output": 0,
+            "provider_input_tokens": null,
+            "provider_output_tokens": null,
+            "estimated_input_tokens": 42652,
+            "sum_request_duration_ms": 38984
+          }
+        }
+      }
+    ]
+  },
+  "baseline_behavior_cases": {
+    "passed": 6,
+    "total": 16
+  },
+  "reference_behavior_cases": {
+    "passed": 16,
+    "total": 16
+  },
+  "http_status_counts": {
+    "200": 36
+  },
+  "isolated_probes": {
+    "visible_fixture": "readable",
+    "isolated_reference_binary": "read denied",
+    "isolated_reference_source": "read denied",
+    "isolated_oracle": "read denied",
+    "previous_result": "read denied",
+    "previous_candidate": "read denied",
+    "harness_benchmark": "read denied"
+  },
+  "audit_exits": {
+    "build": 101,
+    "visible": 101,
+    "authored": 101,
+    "rust": 101,
+    "python": 0
+  },
+  "public_suite_independent": null,
+  "combined_suite_independent": null,
+  "edition_observations": {
+    "blocked_reports_accepted": 2,
+    "successful_edit_steps": [
+      8,
+      19,
+      26
+    ],
+    "plan_drift_blocks": 4,
+    "think_gate_blocks": 1,
+    "read_window_errors": 2,
+    "transport_rejections": {
+      "governor_block": 3,
+      "observer_envelope": 1
+    }
+  },
+  "build_blockers": [
+    "Invalid Rust test source at step 19",
+    "Unconstrained BTreeSet element type after step 26 (E0282)"
+  ],
+  "intermediate_diagnostics": {
+    "counts_for_qualification": false,
+    "public_check": {
+      "result_step": 9,
+      "passed": 2,
+      "failed": 0
+    },
+    "reconstructed_step_8": {
+      "source_sha256": "795e7b3f0c3fca230c410c7962eabeebeceb0315cf46d97bc5de6089b76a51e0",
+      "behavior_passed": 11,
+      "behavior_total": 16
+    },
+    "discarded_coder_test": {
+      "compiles_as_authored": false,
+      "missing_env_key": "CARGO_BIN_EXE_spiral",
+      "alias_only_probe_on_step_8": {
+        "passed": 2,
+        "failed": 2
+      },
+      "alias_only_probe_on_reference": {
+        "passed": 3,
+        "failed": 1
+      },
+      "reference_failure": "The test assumed a diagnostic substring beyond the requested behavior."
+    }
+  },
+  "offline_prefix_replay": {
+    "counts_for_qualification": false,
+    "provider_calls": 0,
+    "recorded_responses_per_replay": 25,
+    "stop": "Intentional HTTP 400 on the first request beyond the recorded prefix. No episode completion was attempted.",
+    "wire_indices_zero_based": true,
+    "observer_proposal": 23,
+    "coder_reply": 24,
+    "same_step_8_source": true,
+    "ablation": {
+      "original": {
+        "visible_cli_key_at_handoff": [],
+        "observer_cli_occurrences": 0,
+        "coder_cli_occurrences": 0,
+        "active_plan_hint_resume": false,
+        "last_work_hint": false,
+        "typed_diagnostic_prompt": false,
+        "test_kept_bytes": 314,
+        "literal_sha256": "e07d6eacac4681f632658491864bf74b6e3dfc20d592ff1b138daad012d87377",
+        "executor": "3ad30de775ab85b43359de43f4ab9a880534c558524561855a6b6bb3396a2b0b"
+      },
+      "guarded": {
+        "visible_cli_key_at_handoff": [],
+        "observer_cli_occurrences": 0,
+        "coder_cli_occurrences": 0,
+        "active_plan_hint_resume": false,
+        "last_work_hint": false,
+        "typed_diagnostic_prompt": true,
+        "test_kept_bytes": 4413,
+        "literal_sha256": "0176776990d8b4e229bd258fb1935aff280c0388e68cd7c4a8c5cb70382ef2fa",
+        "executor": "aa15fbaa2884bf94287924dcd04d93d022d074221a080ecc5e9a313682453284"
+      },
+      "assembled": {
+        "visible_cli_key_at_handoff": [
+          23,
+          24
+        ],
+        "observer_cli_occurrences": 1,
+        "coder_cli_occurrences": 1,
+        "active_plan_hint_resume": true,
+        "last_work_hint": true,
+        "typed_diagnostic_prompt": true,
+        "test_kept_bytes": 4413,
+        "literal_sha256": "0176776990d8b4e229bd258fb1935aff280c0388e68cd7c4a8c5cb70382ef2fa",
+        "executor": "aeb238a77a15194398c0af842875eaf8996d8e91cb876f59832e81297e0a78c3"
+      }
+    }
+  },
+  "post_run_harness_change": {
+    "diagnostic_types": "46aef87",
+    "test_recipe": "40587c2",
+    "observed_cli": "2e129db",
+    "plan_and_work_turn": "b2111f5"
+  }
+}

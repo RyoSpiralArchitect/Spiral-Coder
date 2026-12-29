@@ -4,6 +4,8 @@ use crate::streaming::ToolCallData;
 use serde::Serialize;
 use serde_json::{json, Value};
 
+mod delivery_prompt;
+
 #[derive(Debug, PartialEq, Serialize)]
 #[serde(rename_all = "snake_case")]
 enum Phase {
@@ -134,7 +136,42 @@ impl Contract {
         tools
     }
 
-    pub(super) fn prompt(&self) -> String {
+    pub(super) fn turn_prompt(&self, plan: &super::ActivePlan, requirements: &Status) -> String {
+        let mut prompt = self.prompt();
+        if !requirements.declared || self.phase != Phase::Work || self.required_recheck.is_some() {
+            return prompt;
+        }
+        match plan {
+            super::ActivePlan::Work(_) => prompt.push_str(
+                "\nA work plan is active. For a covered step omit <plan> and match the <think> step and tool to the call. If revising steps, keep the exact goal and each ordered acceptance item on its own line.",
+            ),
+            super::ActivePlan::Missing => prompt.push_str(
+                "\nIn the first <plan>, use the Task summary's exact subject and constraints in the goal. Cover the full requested behavior and deliverables.",
+            ),
+            super::ActivePlan::CloseoutOnly(_) => {}
+        }
+        if let Some(setup) = &requirements.cargo_test_setup {
+            let setup = json!(setup);
+            prompt.push_str(&format!(
+                "\n[Cargo test setup]\n{setup}\n{}",
+                super::task_obligations::cargo_setup_guidance(&setup)
+            ));
+        } else if let Some(absent) = requirements
+            .authored_tests
+            .as_ref()
+            .and_then(|tests| tests.absent_test.as_ref())
+        {
+            prompt.push_str(&format!("\nA native read found {} absent. Within scope and approval, author this test with write_file before a check that depends on it. If blocked, name the missing fact.", json!(absent.path)));
+        }
+        if self.coder_requests_remaining == Some(2) && requirements.pending_baselines.is_empty() {
+            prompt.push_str(
+                "\nLast work call before the report. Prefer one self-contained change or a check whose inputs are ready. Avoid leaving half an edit that requires a later patch to compile. Carry unverified work into the report.",
+            );
+        }
+        prompt
+    }
+
+    fn prompt(&self) -> String {
         let action = if self.phase == Phase::Report {
             "Only done is available now. Author the requested report from retained native evidence. If anything remains unverified, list it in remaining_acceptance, explain the blocker in summary, and supply the concrete next action in next_steps. This produces a BLOCKED terminal report and one Observer diagnosis, not a successful done. This restriction does not certify completion or bypass any gate. Do not claim unexecuted checks passed."
         } else if self.phase == Phase::Diagnose {
@@ -329,6 +366,47 @@ mod tests {
         assert_eq!(diagnostic.pending_exact_checks, pending);
         assert_eq!(status.pending_baselines, Vec::<String>::new());
     }
+    #[test]
+    fn planning_guidance_distinguishes_work_from_closeout_and_respects_recovery() {
+        use super::super::{ActivePlan, PlanBlock};
+        let plan = PlanBlock {
+            goal: "Repair a CLI".into(),
+            steps: vec!["Read".into(), "Edit".into(), "Verify".into()],
+            acceptance_criteria: vec!["CLI works".into()],
+            risks: "Bad fixtures".into(),
+            assumptions: "CLI builds".into(),
+        };
+        let mut status = Status::default();
+        status.declared = true;
+        let pending = vec!["cargo test".to_string()];
+        let work = ActivePlan::Work(plan.clone());
+        let contract = |n| Contract::project(Some(n), &pending, &status);
+        assert!(contract(10)
+            .turn_prompt(&ActivePlan::Missing, &status)
+            .contains("first <plan>"));
+        assert!(contract(10)
+            .turn_prompt(&work, &status)
+            .contains("omit <plan>"));
+        assert_eq!(
+            contract(10).turn_prompt(&ActivePlan::CloseoutOnly(plan), &status),
+            contract(10).prompt()
+        );
+        assert!(contract(2)
+            .turn_prompt(&work, &status)
+            .contains("Last work call"));
+        assert_eq!(
+            contract(1).turn_prompt(&work, &status),
+            contract(1).prompt()
+        );
+        let recheck = contract(2).with_recheck(Some("cargo test".into()));
+        assert_eq!(recheck.turn_prompt(&work, &status), recheck.prompt());
+        let undeclared = Status::default();
+        assert_eq!(
+            contract(2).turn_prompt(&work, &undeclared),
+            contract(2).prompt()
+        );
+    }
+
     #[test]
     fn only_the_shared_cap_or_declared_current_proof_selects_report() {
         let all = json!([{"function":{"name":"exec"}}, {"function":{"name":"done"}}]);

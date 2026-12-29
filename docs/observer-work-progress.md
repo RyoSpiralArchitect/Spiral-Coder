@@ -51,7 +51,13 @@ their authority.
 
 When a native failure requires an exact diagnostic read, the next-action prompt
 asks for a single response contract and one read or no-tool clarification. It
-quotes the failed check and its source path. On the hosted OpenAI native route,
+quotes the failed check and its source path. The first prompt specifies the
+boolean `response_contract.required`, the explanatory string `response_contract.note`
+and the string arrays `focus_axes` and `based_on`. The required suggestion
+keys come from the same schema as the hosted request. A missing tool or
+argument object can prompt a repair showing the current required read.
+Prose and review scores supply no tool arguments or confidence. This covers endpoints
+that receive the prompt without a response schema. On the hosted OpenAI native route,
 the request uses a strict schema for these two alternatives; the Observer still
 authors the path and confidence. Ordinary assistance, including terminal
 diagnosis, keeps its existing format. Unsupported request options use the
@@ -148,6 +154,53 @@ When the last declared artifact is an existing Markdown guide, a high-confidence
 
 The Coder evidence gate accepts its normal path list. When an authored `target_files` entry joins exactly two different paths with `and`, the runtime can also recover the list if both names are declared by the original task and one is the exact mutation target. A declared filename that contains the conjunction stays literal. The normal evidence check still requires a prior observation supporting the mutation target.
 
+On an open work turn after a declared source read, the Coder also sees the
+existing evidence field names before its first edit. The runtime leaves the
+values to the Coder. During diagnosis the Observer can retain the same bounded
+prefix that overlapped the first complete source window when an accepted
+second window continues directly after it. Both headers must agree on line
+and byte counts. A gap or a different size drops the prefix. The Coder already
+has the source in tool messages.
+
+For a short prose list in the human task, `repair_brief.list_review` can
+quote items whose distinct words have no match in the additions or replacements
+of changed source patches. It compares English words of 4 to 48 letters, ignoring
+case and words shared by several items. It appears only when some items have a
+match and others lack one. Different terminology can describe the same logic,
+and matching words can occur in broken code. Use this cue to inspect branches
+and choose tests. It has no effect on acceptance, proof, or the task budget.
+
+For a failing Rust assertion, both roles can see the two scalar values in
+printed order beside the failing test line. Identify which expression
+produced the measured value. For a count, account for each fixture entry,
+including defaults. A null result can come from a lookup of a missing key.
+When the observed source constructs a corresponding JSON object, the Observer
+can compare its visible keys with the test lookup and explain which side to
+check against the task. Confirm the result by running the real command.
+
+When a count fails in a Rust test that Coder edited, both roles may also see
+which literal JSON rows omit a field and where the test sets it explicitly.
+First check that the rows reach the assertion. For example, if the task says
+an omitted tier means free, add those rows to the explicit free rows before
+comparing the two operands. A name in a different column can be misleading.
+Even when a diagnostic read must come first, Observer should pass the field,
+line, rule, arithmetic and proposed correction in its primary reason. Keep the
+control that exercises omission and investigate other failures separately.
+When both numbers fit the same omission, the conditional calculation shows
+the sum and its matching operand. Check its premise against the original
+request. An expectation introduced in a new test cannot by itself establish
+that a public field must exist.
+
+Several Rust tests can panic in a different order each run. For up to four
+reported sites in one declared test file, the native runner pairs each
+short comparison with its own location before shortening console output.
+This keeps a clipped middle failure available at the first handoff. The
+same failed command still needs diagnosis and a successful recheck.
+
+On a report turn with every exact check pending and no current check to cite,
+the Coder can see how to carry all plan criteria forward. A pass before the
+last edit belongs in the history. Citing it as current proof still fails.
+
 If the primary Observer proposal appends a replay case and its nested JSON ends with one extra closing brace, framing recovery can remove that byte once. The preceding bytes must be one object with unique keys, and the case must satisfy the native input and target-selection rules. The runtime records the recovery. The original response remains available, and the Coder still decides whether to accept the corrected arguments.
 
 ## Acting on an accepted suggestion
@@ -158,7 +211,11 @@ The session records which tool the provider proposed first, whether its argument
 
 Browser verification suggestions use an exact command and can name the locked workspace root as their working directory. The TUI also resolves native check IDs. The report reads Before and After test counts from each selected result in execution order, including when a provider reuses a call ID.
 
+For a task with checks in `task_requirements`, native edits run an inferred project test automatically only when it matches one of those commands. An explicit project test override takes precedence for automatic testing. The Coder still owes the exact verification receipts after its final edit.
+
 The Coder can begin with a single `decision: accept` line or place its decision in the labeled `[Observer response]` block. A closed `<observer_response>` block and a closed, attribute-free `<observer_response_contract>` reply carry the same decision. The first completed provider reply supplies the explicit decision for both selection and the assist record. Quotes, the input template and conflicting decisions are ignored. If the Coder gives no explicit decision, the assist can still infer its response from the first tool call. The decision and the literal action travel together on the first Coder request. The response contract refers to the paired advisory, so verbatim patch arguments appear once across those two messages.
+
+For a paired tool proposal, the response contract names the tool to use in the Coder's planning block. Another tool or different arguments require an override. The TUI and coupled runner send the decision request once per handoff. Later calls and a stream reconnect keep the soft advice and omit the expired decision request. This affects the outbound prompt only, so the saved transcript still contains the original contract.
 
 The [three-checkpoint handoff study](evals/2026-12-04-observer-handoff/README.md) records the Coder's original choice, the selected call and what the tool actually executed. The [fresh Luna checkpoint comparison](evals/2026-12-04-observer-action-evidence/README.md) follows the selected operation through the ordinary gates and measures how the Observer used source ranges and the remaining requests.
 

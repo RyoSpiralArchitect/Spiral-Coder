@@ -291,6 +291,15 @@ including handoff and diagnostic variants. `observer_tool_contains` asserts on
 the Observer pane's tool messages, where validation issues such as
 capacity rejections are surfaced.
 
+For a grounded comparison or complete patch preview, inspect
+`metrics.observer_signal` in the case report. This is a standalone observation.
+To see changes in the Observer's instructions over time, run
+`python3 scripts/measure_coupled_run.py RUN_DIR` on a stopped native run.
+Match `observer_signals.cue_sequence` to `sample_wire_indices` in the same
+report. Each index counts all requests from zero. A missing sample leaves
+no score. The [signal definitions](state-schema.md#observer-contrast-and-cue-strength)
+separate primary evidence, summary-only evidence and native assistance.
+
 `coder_work_returned` asserts that the headless coupled driver would send the
 Coder a runtime continuation containing `value` after the replayed answer,
 instead of closing its slice; `coder_work_not_returned` asserts that it would

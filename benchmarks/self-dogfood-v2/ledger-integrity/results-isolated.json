@@ -1,0 +1,288 @@
+{
+  "baseline_commit": "89f86a896252f318944accfdcf94fdce17fc7b31",
+  "executor_commit": "59370636ef9b6541604233c3909f1e84c0bbe596",
+  "executor_sha256": "f98ebc1ad1bdf2a4aba983923b5e54661376a64e9e8569b87a37af920a23fbd1",
+  "process_exit": 0,
+  "stop_reason": "iteration_limit",
+  "wire_requests": 36,
+  "roles": {
+    "coder": 27,
+    "observer": 9
+  },
+  "iterations": [
+    {
+      "iteration": 1,
+      "termination": "blocked",
+      "requests": 18,
+      "task": 16,
+      "roles": {
+        "coder": 13,
+        "observer": 5
+      },
+      "durable_ledger_matches": true
+    },
+    {
+      "iteration": 2,
+      "termination": "blocked",
+      "requests": 18,
+      "task": 16,
+      "roles": {
+        "coder": 14,
+        "observer": 4
+      },
+      "durable_ledger_matches": true
+    }
+  ],
+  "changed_allowed_paths": [
+    "src/coupled_status.rs",
+    "tests/coupled_status_ledger.rs"
+  ],
+  "out_of_scope_paths": 0,
+  "named_native_evidence": {
+    "before": {
+      "result_step": 1,
+      "counts": [
+        {
+          "passed": 1,
+          "failed": 1,
+          "ignored": 0
+        }
+      ],
+      "expected_failure": true
+    },
+    "after_last_edit": {
+      "cargo test --locked --offline --test coupled_status_visible -q": {
+        "fresh_success": true,
+        "result_step": 27,
+        "counts": [
+          {
+            "passed": 2,
+            "failed": 0,
+            "ignored": 0
+          }
+        ]
+      },
+      "cargo test --locked --offline --test coupled_status --test coupled_status_ledger -q": {
+        "fresh_success": false,
+        "result_step": null,
+        "counts": []
+      }
+    },
+    "reported_paths": {
+      "docs/coupled-status.md": false,
+      "src/coupled_status.rs": false,
+      "tests/coupled_status_ledger.rs": false
+    },
+    "reported_exact_checks": {
+      "cargo test --locked --offline --test coupled_status_visible -q": false,
+      "cargo test --locked --offline --test coupled_status --test coupled_status_ledger -q": false
+    },
+    "no_remaining_acceptance": false,
+    "visible_report_counts_recognized": false
+  },
+  "pending_exact_checks": [
+    "cargo test --locked --offline --test coupled_status --test coupled_status_ledger -q"
+  ],
+  "oracle": {
+    "binary_sha256": "9b711ff3df102591e29225c29c06566ad2ac20948dfc9acaa5fe4bb85548ee11",
+    "behavior_passed": 11,
+    "behavior_total": 16,
+    "doc_passed": false,
+    "failed_cases": [
+      "request-row-scalar",
+      "charge-unknown",
+      "charge-null",
+      "charge-number",
+      "null-report-work-missing",
+      "measured-doc-examples"
+    ]
+  },
+  "stock": {
+    "rust": {
+      "passed": true,
+      "tests_passed": 1432
+    },
+    "tui": {
+      "passed": true,
+      "expected": 27
+    },
+    "python": {
+      "passed": true,
+      "tests": 114
+    }
+  },
+  "gates": {
+    "frozen_inputs_match": true,
+    "pinned_executor": true,
+    "isolated_inputs": true,
+    "baseline_intact": true,
+    "strict_scope": false,
+    "isolated_baseline_expected": true,
+    "accounting": true,
+    "completed": false,
+    "native_before_after": false,
+    "native_done": false,
+    "report_paths_and_checks": false,
+    "visible_report_counts_recognized": false,
+    "independent_oracle": false,
+    "stock_regressions": true
+  },
+  "qualified": false,
+  "version": 1,
+  "id": "coupled-status-ledger-integrity",
+  "episode": "isolated-repeat",
+  "models": {
+    "coder": "gpt-5.6-luna",
+    "observer": "gpt-5.6-luna"
+  },
+  "frozen_input_hashes": {
+    "frozen/task.txt": "9035c4da04f73236e589ea7feb7823c26544b3da09da240c744f0a0ae48b36fc",
+    "frozen/design.json": "56092207b54b7bae78993dcb949cdd426a4860230c3225268d0fbb54629dedd8",
+    "frozen/native_work.json": "5d21beef81732d2144744aa3a36566e1907a75c99d44d7e1ec71925bf4e0dd60",
+    "frozen/oracle.py": "741ee63fa5514986726e65edac80ba8b76c0ae7f4964b97c11592fafb6270a7c",
+    "frozen/launch.py": "9bb503b958ef7415f124fb99e665f8dbdff5efb5d1d620dba129d0159e809ba3",
+    "candidate/tests/coupled_status_visible.rs": "aac0734fbfc4534a1f9f07683d425a354a7d751b0535dcef078b0ba771e9df53"
+  },
+  "candidate_patch_sha256": "5acd1c27300024a4bc30a47b60eb4c1158e3a80ef6c48c9f351ffe7a0b05173a",
+  "wire_receipts_sha256": "e552ee42d287cb4e7c21cfc6ceeea83a878faf58723507ecfdf3199e68f54c2f",
+  "run_metrics": {
+    "stop_reason": "iteration_limit",
+    "sum_iteration_wall_ms": 333627,
+    "usage": {
+      "wire_requests": 36,
+      "charges": {
+        "task": 32,
+        "transport": 4
+      },
+      "requests_with_input_and_output": 0,
+      "provider_input_tokens": null,
+      "provider_output_tokens": null,
+      "estimated_input_tokens": 682219,
+      "sum_request_duration_ms": 299973
+    },
+    "iterations": [
+      {
+        "directory": "iteration-01",
+        "termination": "blocked",
+        "completed": false,
+        "wall_elapsed_ms": 185150,
+        "usage": {
+          "wire_requests": 18,
+          "charges": {
+            "task": 16,
+            "transport": 2
+          },
+          "requests_with_input_and_output": 0,
+          "provider_input_tokens": null,
+          "provider_output_tokens": null,
+          "estimated_input_tokens": 319106,
+          "sum_request_duration_ms": 168043
+        },
+        "roles": {
+          "coder": {
+            "wire_requests": 13,
+            "charges": {
+              "task": 12,
+              "transport": 1
+            },
+            "requests_with_input_and_output": 0,
+            "provider_input_tokens": null,
+            "provider_output_tokens": null,
+            "estimated_input_tokens": 257133,
+            "sum_request_duration_ms": 102782
+          },
+          "observer": {
+            "wire_requests": 5,
+            "charges": {
+              "transport": 1,
+              "task": 4
+            },
+            "requests_with_input_and_output": 0,
+            "provider_input_tokens": null,
+            "provider_output_tokens": null,
+            "estimated_input_tokens": 61973,
+            "sum_request_duration_ms": 65261
+          }
+        }
+      },
+      {
+        "directory": "iteration-02",
+        "termination": "blocked",
+        "completed": false,
+        "wall_elapsed_ms": 148477,
+        "usage": {
+          "wire_requests": 18,
+          "charges": {
+            "transport": 2,
+            "task": 16
+          },
+          "requests_with_input_and_output": 0,
+          "provider_input_tokens": null,
+          "provider_output_tokens": null,
+          "estimated_input_tokens": 363113,
+          "sum_request_duration_ms": 131930
+        },
+        "roles": {
+          "coder": {
+            "wire_requests": 14,
+            "charges": {
+              "transport": 2,
+              "task": 12
+            },
+            "requests_with_input_and_output": 0,
+            "provider_input_tokens": null,
+            "provider_output_tokens": null,
+            "estimated_input_tokens": 323141,
+            "sum_request_duration_ms": 99546
+          },
+          "observer": {
+            "wire_requests": 4,
+            "charges": {
+              "task": 4
+            },
+            "requests_with_input_and_output": 0,
+            "provider_input_tokens": null,
+            "provider_output_tokens": null,
+            "estimated_input_tokens": 39972,
+            "sum_request_duration_ms": 32384
+          }
+        }
+      }
+    ]
+  },
+  "baseline_behavior_cases": {
+    "passed": 6,
+    "total": 16
+  },
+  "reference_behavior_cases": {
+    "passed": 16,
+    "total": 16
+  },
+  "public_suite_independent": {
+    "passed": 2,
+    "total": 2
+  },
+  "candidate_authored_suite_independent": {
+    "passed": 3,
+    "total": 3
+  },
+  "original_status_suite_independent": {
+    "passed": 3,
+    "total": 3
+  },
+  "edition_observations": {
+    "unscoped_automatic_test_after_native_edit": false,
+    "blocked_reports_accepted": 2,
+    "first_observer_type_repair": "response_contract.required",
+    "unwritten_test_read_reopened_prior_diagnosis": true
+  },
+  "post_run_harness_change": {
+    "commit": "95f3ba3",
+    "description": "Preserve completed diagnosis after a native-marked read of an absent declared artifact.",
+    "reproduced_before_fix": true,
+    "recovery_focus_tests_passed": 102,
+    "rust_passed": 1429,
+    "tui_replay_passed": 27,
+    "live_retested": false
+  }
+}

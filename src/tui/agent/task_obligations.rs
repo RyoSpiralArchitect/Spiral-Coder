@@ -4,6 +4,28 @@ use super::{evidence_packet, final_handoff, task_harness};
 use serde::Serialize;
 use serde_json::Value;
 
+/// Share the same scheduling advice with both roles. Never copy a path or a
+/// command from a caller-supplied Observer packet into instructions.
+pub(crate) fn cargo_setup_guidance(setup: &Value) -> String {
+    let mut guidance = String::new();
+    if setup["missing_on_disk"] == true {
+        guidance.push_str("The declared test_path is absent. Skip further existence checks. Create the scoped test with write_file before its Cargo check. Reuse the observed sibling launcher and fixture. Copy serialized values exactly from their definitions, including state constants. Assert only the requested public behavior. Avoid assuming internal positions, row layout or wording. If a rule still lacks a source fix, name the branch and test it. Keep all approval and recovery gates. ");
+    }
+    if setup["example_output_requested"] == true {
+        if setup["output_probe"]["current_success"] == true {
+            guidance.push_str("The probe exited successfully. Check its actual output for each requested input and field. Exit status alone establishes no example. ");
+        } else if setup["output_probe"].is_object() {
+            guidance.push_str("Before editing the guide, if observations are missing and permitted, use exec with output_probe.command (-- --nocapture). This diagnostic cannot replace the final checks. ");
+        } else {
+            guidance.push_str("Build each guide example as its own exact input, separate from broader controls. Print labeled excerpts of the real parsed CLI outputs for capture with -- --nocapture. ");
+        }
+        guidance.push_str("Use only measured fields for matching inputs. Repeat every required check after the guide edit. ");
+    }
+    guidance
+}
+
+pub(crate) const OBSERVED_CLI_GUIDANCE: &str = "observed_cli records the exact env! key used to launch a binary in a sibling test. Reuse that key for the same CLI. Verify public fields and avoid assuming diagnostic wording the task did not specify.\n";
+
 pub(crate) const EXPLICIT_TEST_CASE_GUIDANCE: &str = "For each explicit_cases item in the original test requirement, identify the input that isolates it, the verified positive control, and the current public test that distinguishes the two outcomes. Implement missing cases while there is room for an edit and verification. A case map cites test functions; the assertions determine what they actually cover.\n";
 pub(crate) const FIXTURE_INPUT_GUIDANCE: &str = "fixture_input links the pending test to a JSON input actually named by its fixture helper. If the record layout is the missing fact, inspect data_path once or reuse data_read_call_id. Use the prescribed producer to build a valid control for one explicit case, check its public result, then change only the condition under test. The sample describes one fixture. Follow the current diagnosis and recheck first.\n";
 pub(crate) const NULLABLE_COMPARISON_GUIDANCE: &str = "For a nullable_comparison, write down what each recorded side must contain when the underlying input is present and when it is absent. From valid controls for both states, change one recorded side or one component at a time, including known-to-null and null-to-known mismatches. Check the constraints on still-known data before propagating an unknown result. Follow the original rule for which fields must agree.\n";
@@ -45,13 +67,19 @@ pub(crate) use super::recovery_focus::{
     fixture_repair_prompt, FAILURE_SITE_GUIDANCE, FIXTURE_CONTEXT_GUIDANCE,
 };
 
+pub(crate) const ASSERTION_GUIDANCE: &str = "Quote assertion.left and assertion.right in their printed order. Identify which is measured from the test line. For counts, reconcile each fixture entry, including omitted fields and defaults. A key_difference compares a test lookup with one observed json! object. Check the original contract and trace the emitted value. If the test assumed an unsupported key, fix the authored assertion before expanding the product output. A source excerpt alone cannot prove the runtime result. Follow the mandatory read or recheck first.\n";
+
+pub(crate) const INPUT_OMISSIONS_GUIDANCE: &str = "Audit assertion.input_omissions in the test you edited. Verify any if_default calculation against the user's rule and actual data flow. Preserve the omitted row. Correct faulty authored expectations within scope. An assertion alone cannot justify new public keys. Protect supplied tests.\n";
+
+pub(crate) const NEXT_LOOKUP_GUIDANCE: &str = "The next_lookup_to_check assertion follows the panic and is unmeasured. Its key is absent from the displayed object. Check where the producer actually emits that value before suggesting an edit. Preserve coverage and rerun the original check.\n";
+
 pub(crate) const SUBTEST_GUIDANCE: &str = "Use reported_subtests as quoted observations from the latest failed check. Trace each row through the test setup to its controlling source condition. Name which rows the next edit addresses, which control must keep passing, and which rows still need a separate change or read. For a patch suggestion, compare its literal search and replacement before claiming coverage. Keep changes needed elsewhere in the remaining work. Rerun the original exact check to measure coverage.";
 pub(crate) const UNCHANGED_PATCH_GUIDANCE: &str = "unchanged_after_patch records the same labeled assertions before and after one successful source edit. Trace one failing input from the public entry to the edited branch. Inspect the caller or earlier return that selects the branch, and how its result is consumed. Identify a bounded observation that distinguishes a skipped branch from an ineffective change before revising the same helper again. If caller is present, inspect its quoted guarded error arm at error_arm_line. Follow the edited function through via, when present, to the caller. Compare the error actually propagated with the condition that converts it to the public result. Use caller.read_file for missing context before another change to the helper. The matching results alone do not identify the cause.";
 
 pub(crate) const DIAGNOSTIC_FOLLOWUP_GUIDANCE: &str = "The native diagnostic_followup links the current failed check with a completed read of its failure location. Use the returned observations to state the specific missing fact. Choose one different bounded observation that could distinguish likely causes, such as comparing the actual and expected result for the one failing case. A different file or line range must address an identified gap. If current evidence already supports a repair, make it in the allowed scope. Keep the original check pending for after the repair. The read and this comparison supply no completion proof.";
-pub(crate) const SOURCE_REPAIR_GUIDANCE: &str = "Use the linked failed check, test read and implementation read to identify the accepted control, the single changed condition, and what the repair must preserve. When a declaration is visible but its use site is missing, search for its qualified name inside that file and read the matching lines. Use known evidence for validation and preserve the output contract for fields still unknown. Apply a shared rule where it covers every in-scope branch with the same preconditions. Ground the edit in the current source. Recheck both outcomes with the original exact command after the edit. These reads grant no proof or approval.";
+pub(crate) const SOURCE_REPAIR_GUIDANCE: &str = "Use the linked failed check, test read and implementation read to identify the accepted control, the single changed condition, and what the repair must preserve. When a declaration is visible but its use site is missing, search for its qualified name inside that file and read the matching lines. Use known evidence for validation and preserve the output contract for fields still unknown. Map each original behavior rule to its controlling branch, including those outside the reproducer. For several observed sites in one file, consider a single apply_diff with separate grounded hunks. Check how a changed value is consumed, including any borrow or type change. Use a shared rule only for matching preconditions. Name any remaining branch and a test that would expose it. Recheck both outcomes with the original exact command after the edit. These reads grant no proof or approval.";
 const UNITTEST_COMPARISON_GUIDANCE: &str = "When diagnostic_followup.unittest_comparison is present, its arguments are a runnable exec for the single failing method. If the clipped assertion difference is the missing fact, select diagnostic_followup.comparison_check_id alone with exec when the available tool offers check_id. Otherwise use the exact full arguments from the specified cwd. Include any checks_to_refresh in the remaining verification work. The minus and plus lines are the first and second operands of the observed assertion. Use the test read to identify actual and expected. A nonzero exit can still reveal the difference. Use the differing fields to locate the source to repair. Keep the original exact check pending.";
-const AUTHORED_TEST_GUIDANCE: &str = "Use task_requirements.authored_tests to map each requested case to its successful fixture control, single change, and public assertion. Ask what the test would observe if only the intended check were missing. For a uniqueness rule, change an existing value to a duplicate while preserving cardinality and other valid fields; adding a row can trip a count check. Order, linkage between records and per-record identity show only with two or more records: keep one valid case with a complete second record whose own data agree, check that it succeeds, and compare the parsed public output with the expected records in order. One record cannot reveal swapped or reordered records. For a path-type rule, verify a temporary fixture succeeds, preserve its recorded path and replace only the component at that path. A different recorded directory name can itself cause rejection. For a valid symlink case, keep the original file or directory as the link target so all remaining data still agree. Exercise distinct cases for absent data, valid links, and dangling links when the task calls for them. For shared_requirements, match each case to the implementation branch, including contradictory flags or mismatched identities. The review_source quotes a native revision or a bounded workspace readback. A workspace readback is review context. Follow native read and approval rules for edits. Use it to inspect the assertions and identify gaps before the final sweep. Fill gaps while edit budget remains. Run the declared checks after the last edit. Preserve uncovered cases in an incomplete report.\n";
+const AUTHORED_TEST_GUIDANCE: &str = "For each case in task_requirements.authored_tests, start with a passing fixture, change one condition and assert the public result. Would the test catch removal of the intended check? For uniqueness, duplicate an existing value while preserving counts and other fields. For order, linkage or identity, compare two distinct valid records in order. To test a path type, preserve its recorded path and replace only that component. Use the original contents for a valid symlink. Isolate dangling links and missing data. Match shared_requirements to code branches. Treat review_source as context. Edits still require native evidence and approval. Fill assertion gaps before final checks and report remaining gaps.\n";
 
 #[derive(Debug, Serialize)]
 pub(crate) struct TaskObligations {
@@ -152,16 +180,19 @@ impl TaskObligations {
             .then_some(path)
     }
 
-    pub(crate) fn can_offer_test_recipe(&self, path: &str, remaining: Option<usize>) -> bool {
-        self.required_diagnostic_read.is_none()
+    pub(crate) fn declares_test(&self, path: &str) -> bool {
+        self.task_requirements
+            .authored_tests
+            .as_ref()
+            .is_some_and(|tests| tests.contains(path))
+    }
+
+    pub(crate) fn can_offer_test_recipe(&self, remaining: Option<usize>) -> bool {
+        !self.approval_barrier
+            && self.required_diagnostic_read.is_none()
             && self.required_recheck.is_none()
             && self.report_repair.is_none()
             && remaining.is_none_or(|requests| self.coder_turn(requests) == CoderTurn::Work)
-            && self
-                .task_requirements
-                .authored_tests
-                .as_ref()
-                .is_some_and(|tests| tests.contains(path))
     }
 
     pub(crate) fn coder_turn(&self, remaining: usize) -> CoderTurn {
@@ -227,12 +258,20 @@ pub(crate) fn project_at(
     workspace: Option<&str>,
 ) -> TaskObligations {
     let mut obligations = project_advisory(messages, test_cmd, workspace);
+    if let Some(workspace) = workspace {
+        obligations.task_requirements.cargo_test_setup =
+            super::requirement_proof::CargoTestSetup::project(
+                workspace,
+                crate::task_origin::root_user_text(messages),
+                &obligations,
+            );
+    }
     if let (Some(workspace), Some(tests)) =
         (workspace, &mut obligations.task_requirements.authored_tests)
     {
         tests.include_workspace_review_source(messages, workspace);
         if let Some(failure) = &mut obligations.authored_test_failure {
-            failure.include_source(tests);
+            failure.include_assertions(messages, workspace, tests);
             failure.include_fixture_context(workspace);
         }
     }
@@ -276,6 +315,8 @@ pub(crate) fn project_advisory(
     }) {
         pending_recovery.push(format!("To diagnose the integration target named in the suite failure, run the declared command at tool_root: {command}. Its result applies to that target. The failed suite still needs its own successful recheck."));
     }
+    let approval_barrier = evidence.has_approval_barrier();
+    let explicit_edit_paths = super::explicit_edit_scope::Scope::parse(root);
     let mut task_requirements = super::requirement_proof::project(messages, test_cmd);
     if let Some(tests) = &mut task_requirements.authored_tests {
         tests.include_review_source(
@@ -284,6 +325,14 @@ pub(crate) fn project_advisory(
             tool_root,
             task_requirements.pending_baselines.is_empty(),
         );
+        // A missing file can remain a requirement even when neither role
+        // should be encouraged to create it. Keep the native read intact.
+        tests.absent_test = tests.absent_test.take().filter(|test| {
+            !approval_barrier
+                && explicit_edit_paths
+                    .as_ref()
+                    .is_none_or(|scope| scope.allows(&test.path, tool_root))
+        });
     }
     let required = task_harness::benchmark_proof::required_commands(root);
     let acceptance = super::acceptance_report::CurrentEvidence::from_packet(
@@ -340,14 +389,14 @@ pub(crate) fn project_advisory(
         ),
         repair_brief: super::repair_brief::project(messages, &evidence, test_cmd, tool_root),
         artifact_scope: crate::task_scope::artifact_scope(root),
-        explicit_edit_paths: super::explicit_edit_scope::Scope::parse(root),
+        explicit_edit_paths,
         required_recheck: focus.declared_recheck(&evidence.pending_exact_checks),
         input_probe: if focus.observed() {
             super::context_compaction::role_memory::input_probe::project(messages, tool_root)
         } else { None },
         prior_failed_revision: super::context_compaction::role_memory::failed_revision::project(messages, tool_root, focus.pending_check(), diagnostic_followup.as_ref()),
         required_exact_checks: required,
-        approval_barrier: evidence.has_approval_barrier(),
+        approval_barrier,
         pending_exact_checks: evidence.pending_exact_checks,
         final_answer: final_handoff::report_context(root, messages, test_cmd),
         latest_action_feedback: evidence.actions.into_iter().last().filter(|action| {
@@ -414,7 +463,26 @@ pub(super) fn prompt_for(obligations: &TaskObligations, messages: &[Value]) -> O
         .as_ref()
         .and_then(super::recovery_focus::AuthoredTestFailure::repair_prompt)
         .unwrap_or_default();
-    let mut prompt = format!("{fixture_repair}[Shared task obligations]\n{authored_test_guidance}");
+    let input_check = if obligations
+        .authored_test_failure
+        .as_ref()
+        .is_some_and(|f| f.has_input_omissions())
+    {
+        INPUT_OMISSIONS_GUIDANCE
+    } else {
+        ""
+    };
+    let next_lookup = if obligations
+        .authored_test_failure
+        .as_ref()
+        .is_some_and(|f| f.has_next_lookup())
+    {
+        NEXT_LOOKUP_GUIDANCE
+    } else {
+        ""
+    };
+    let mut prompt =
+        format!("{fixture_repair}{input_check}{next_lookup}[Shared task obligations]\n{authored_test_guidance}");
     // An accepted blocked report already identifies a concrete next step. On
     // its return, explain optional fields only when this native view has them.
     let resuming_blocked = obligations.previous_blocked_report.is_some();
@@ -449,6 +517,8 @@ pub(super) fn prompt_for(obligations: &TaskObligations, messages: &[Value]) -> O
         obligations,
         messages,
     ));
+    // Keep the entire fact block on a single, independently parseable line.
+    prompt.push('\n');
     if crate::work_budget::current().is_some_and(|context| {
         context.role == "coder" && context.budget.remaining_for("coder") <= 2
     }) {
@@ -512,12 +582,23 @@ pub(super) fn prompt_for(obligations: &TaskObligations, messages: &[Value]) -> O
         .task_requirements
         .authored_tests
         .as_ref()
+        .is_some_and(|t| t.observed_cli.is_some())
+    {
+        prompt.push_str(OBSERVED_CLI_GUIDANCE);
+    }
+    if obligations
+        .task_requirements
+        .authored_tests
+        .as_ref()
         .is_some_and(|tests| tests.ordered_record_requirement.is_some())
     {
         prompt.push_str(ORDERED_OUTPUT_GUIDANCE);
     }
     if let Some(failure) = &obligations.authored_test_failure {
         prompt.push_str(FAILURE_SITE_GUIDANCE);
+        if failure.has_assertion() {
+            prompt.push_str(ASSERTION_GUIDANCE);
+        }
         if fixture_repair.is_empty() && failure.has_fixture_context() {
             prompt.push_str(FIXTURE_CONTEXT_GUIDANCE);
         }

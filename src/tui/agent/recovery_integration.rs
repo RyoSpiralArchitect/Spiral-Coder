@@ -209,6 +209,10 @@ impl RecoveryWorkspace<'_> {
     }
 }
 
+pub(in crate::tui::agent) fn marked_absent_declared_artifact(message: &Value) -> bool {
+    message[super::METADATA_KEY]["absent_declared_artifact"] == true
+}
+
 pub(in crate::tui::agent) fn latest_read_needs_diagnosis(
     messages: &[Value],
     root: Option<&str>,
@@ -227,7 +231,7 @@ pub(in crate::tui::agent) fn latest_read_needs_diagnosis(
     let output = message["content"].as_str().unwrap_or_default();
     if call.name != "read_file"
         || !output.starts_with("ERROR")
-        || message["recovery_focus"]["absent_declared_artifact"] == true
+        || marked_absent_declared_artifact(message)
     {
         return false;
     }

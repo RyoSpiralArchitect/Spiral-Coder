@@ -154,7 +154,7 @@ pub fn read_file_tool_def() -> serde_json::Value {
             "name": "read_file",
             "description": "Read the full content of a file. Use before editing to see the exact current text. \
                             Path is relative to tool_root (or absolute within tool_root). \
-                            Large files are truncated. Set start_line/end_line (one-based inclusive, at most 200 lines) to read later sections. A partial read does not authorize write_file; use patch_file for targeted edits.",
+                            Large files are truncated. To page forward, set start_line alone for up to 200 lines. Optional end_line is inclusive and must be at most start_line + 199. A partial read does not authorize write_file; use patch_file for targeted edits.",
             "parameters": {
                 "type": "object",
                 "properties": {
@@ -384,14 +384,13 @@ pub fn done_tool_def(base_url: &str) -> serde_json::Value {
         "type": "function",
         "function": {
             "name": "done",
-            "description": "Signal that the task is complete and end the agent loop. \
-                            Use only after verifying with commands/tests.",
+            "description": "Report verified completion or explain a blocker with remaining_acceptance and concrete next_steps.",
             "parameters": {
                 "type": "object",
                 "properties": {
                     "summary": {
                         "type": "string",
-                        "description": "Brief [DONE] summary: what was built/changed and where it lives."
+                        "description": "Summarize changes and actual verification results. State any blocker and unfinished work."
                     },
                     "completed_acceptance": {
                         "type": "array",

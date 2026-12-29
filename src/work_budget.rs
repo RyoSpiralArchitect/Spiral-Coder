@@ -9,6 +9,8 @@ use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
 mod allocation;
 mod append_only;
+mod observer_signal;
+pub(crate) use observer_signal::{Cue, ObserverSignal, PatchPreview, Placement};
 #[cfg(test)]
 mod native_fixture;
 pub(crate) use allocation::{BudgetPolicy, RequestCharge, TransportRejection};
@@ -31,6 +33,9 @@ pub(crate) struct RequestReceipt {
     pub retry_of: Option<usize>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub stream_interruption: Option<StreamInterruption>,
+    /// Advisory only. Never used for execution, acceptance or accounting.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub observer_signal: Option<ObserverSignal>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -120,6 +125,10 @@ pub(crate) struct WorkState {
     #[serde(default)]
     pub policy: BudgetPolicy,
     pub requests: Vec<RequestReceipt>,
+    /// Only a native continuation of the same task and workspace inherits
+    /// cue strength. Previous requests never count toward this round.
+    #[serde(default, skip_serializing_if = "Cue::is_normal")]
+    initial_observer_cue: Cue,
     pub assists: Vec<AssistReceipt>,
     #[serde(default)]
     pub protected_artifacts: std::collections::BTreeMap<PathBuf, Value>,
@@ -162,6 +171,7 @@ impl WorkBudget {
     pub fn new(root: &str, request_limit: usize, path: Option<PathBuf>) -> Self {
         Self {
             state: Arc::new(Mutex::new(WorkState {
+                initial_observer_cue: Cue::Normal,
                 task_id: format!(
                     "task-{}-{}-{}",
                     now_ms(),
@@ -217,6 +227,7 @@ impl WorkBudget {
             "iteration must keep the original task and workspace"
         );
         state.tool_root = Some(root);
+        state.initial_observer_cue = parent.observer_cue();
         state
             .protected_artifacts
             .clone_from(&parent.protected_artifacts);
@@ -463,6 +474,7 @@ impl WorkBudget {
             purpose: self.purpose,
             retry_of: self.retry_of,
             stream_interruption: None,
+            observer_signal: None,
         });
         // Reserve durably before any network I/O, including compatibility retries.
         self.persist(&mut state)?;
