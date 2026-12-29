@@ -15,6 +15,10 @@ pub(in super::super) struct Omissions {
     explicit_at: BTreeMap<String, Vec<usize>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     if_default: Option<CountCheck>,
+    #[serde(skip)]
+    pub(super) adjacent: Option<json_keys::Adjacent>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(super) next_lookup_to_check: Option<json_keys::FollowUp>,
 }
 
 #[derive(Debug, Serialize)]
@@ -130,6 +134,8 @@ impl Inputs {
             absent_at: Vec::new(),
             explicit_at: BTreeMap::new(),
             if_default: None,
+            adjacent: None,
+            next_lookup_to_check: None,
         };
         for (line, fields) in &self.rows {
             let Some(tokens) = fields.get(field) else {
@@ -215,7 +221,7 @@ pub(super) fn project(file: &syn::File, site: &Site, task: &str) -> Option<Proje
         }
         _ => None,
     })?;
-    for stmt in &test.block.stmts {
+    for (i, stmt) in test.block.stmts.iter().enumerate() {
         match stmt {
             Stmt::Macro(s)
                 if s.mac.path.is_ident("assert_eq")
@@ -249,6 +255,13 @@ pub(super) fn project(file: &syn::File, site: &Site, task: &str) -> Option<Proje
                 let mut omissions = inputs.contrast(task);
                 if let Some(rows) = &mut omissions {
                     rows.if_default = rows.count_check(lookup, pair);
+                    if rows.if_default.is_some() && s.attrs.is_empty() {
+                        rows.adjacent = test
+                            .block
+                            .stmts
+                            .get(i + 1)
+                            .and_then(|next| json_keys::adjacent(lookup, next));
+                    }
                 }
                 return Some(Projection {
                     omissions,

@@ -18,13 +18,26 @@ fn tokens(text: &str) -> Vec<&str> {
             rest = &rest[n..];
         } else {
             let Some(c) = rest.chars().next() else { break };
-            if !c.is_whitespace() && !matches!(c, '"' | '\'' | '*' | '\u{60}') {
+            if c == '→' {
+                parts.extend(["-", ">"]);
+            } else if !c.is_whitespace() && !matches!(c, '"' | '\'' | '*' | '\u{60}') {
                 parts.push(&rest[..c.len_utf8()]);
             }
             rest = &rest[c.len_utf8()..];
         }
     }
     parts
+}
+
+// Do not accept the integer suffix or prefix of a signed or fractional
+// quantity. Sentence punctuation after a number is fine.
+fn whole(words: &[&str], start: usize, len: usize) -> bool {
+    let end = start + len;
+    !start
+        .checked_sub(1)
+        .is_some_and(|j| matches!(words[j], "-" | "." | "+"))
+        && !(words.get(end) == Some(&".")
+            && words.get(end + 1).is_some_and(|v| v.parse::<u64>().is_ok()))
 }
 
 impl Omission {
@@ -34,12 +47,20 @@ impl Omission {
         let words = tokens(text);
         let smaller = self.explicit.to_string();
         let larger = (self.explicit + self.missing).to_string();
-        words.windows(words.len().clamp(1, 24)).any(|w| {
-            w.contains(&smaller.as_str())
-                && w.contains(&larger.as_str())
-                && w.iter()
-                    .any(|s| **s == self.field || s.split('_').any(|part| part == self.label))
-        })
+        let count = |start: usize, w: &[&str], n: &str| {
+            w.iter()
+                .enumerate()
+                .any(|(i, v)| *v == n && whole(&words, start + i, 1))
+        };
+        words
+            .windows(words.len().clamp(1, 24))
+            .enumerate()
+            .any(|(i, w)| {
+                count(i, w, &smaller)
+                    && count(i, w, &larger)
+                    && w.iter()
+                        .any(|s| **s == self.field || s.split('_').any(|part| part == self.label))
+            })
     }
 
     pub(super) fn cited(&self, text: &str) -> bool {
@@ -53,15 +74,33 @@ impl Omission {
         let words = tokens(text);
         words.windows(equation.len()).enumerate().any(|(i, w)| {
             w == equation
-                && !i
-                    .checked_sub(1)
-                    .is_some_and(|j| matches!(words[j], "-" | "." | "+"))
-                && !(words.get(i + w.len()) == Some(&".")
-                    && words
-                        .get(i + w.len() + 1)
-                        .is_some_and(|v| v.parse::<u64>().is_ok()))
+                && whole(&words, i, w.len())
                 && words[i.saturating_sub(24)..(i + w.len() + 24).min(words.len())]
                     .contains(&self.field.as_str())
+        })
+    }
+
+    // Both counterfactual transitions must be local to the same named
+    // intervention. These are literal anchors, not a judgment of the prose.
+    pub(super) fn control(&self, text: &str) -> bool {
+        let words = tokens(text);
+        let before = self.explicit.to_string();
+        let total = (self.explicit + self.missing).to_string();
+        words.windows(3).enumerate().any(|(i, assignment)| {
+            if assignment[0] != self.field
+                || !matches!(assignment[1], "=" | ":")
+                || assignment[2] != self.label
+            {
+                return false;
+            }
+            let start = i.saturating_sub(24);
+            let near = &words[start..(i + 3 + 24).min(words.len())];
+            let predicts = |n: &str| {
+                near.windows(4)
+                    .enumerate()
+                    .any(|(j, w)| w == [n, "-", ">", &total] && whole(&words, start + j, 4))
+            };
+            predicts(&before) && predicts(&total)
         })
     }
 }
@@ -84,6 +123,9 @@ pub(super) fn pair(text: &str, pair: &OutputComparison) -> bool {
     pair.fields.iter().any(|(name, values)| {
         let pattern = format!("{name}:{}->{}", values.observed, values.target);
         let pattern = tokens(&pattern);
-        words.windows(pattern.len()).any(|w| w == pattern)
+        words
+            .windows(pattern.len())
+            .enumerate()
+            .any(|(i, w)| w == pattern && whole(&words, i, w.len()))
     })
 }

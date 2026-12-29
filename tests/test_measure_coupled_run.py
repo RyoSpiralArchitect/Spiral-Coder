@@ -6,7 +6,7 @@ import tempfile
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
-from measure_coupled_run import report_metrics
+from measure_coupled_run import observer_signals, report_metrics
 
 
 def save(path, payload):
@@ -65,6 +65,7 @@ class CoupledRunMetricsTest(unittest.TestCase):
         self.assertEqual(signals["sampled_requests"], 3)
         self.assertEqual(signals["contrast_requests"], 2)
         self.assertEqual(signals["primary_fraction"], 0.5)
+        self.assertIsNone(signals["omission_control_fraction"])
         self.assertEqual(signals["native_supplements"], 1)
         self.assertEqual(signals["cue_sequence"], ["normal", "remind", "refocus"])
         self.assertEqual(signals["by_signal"]["omitted_count"], {"primary": 1, "summary_only": 1})
@@ -83,6 +84,29 @@ class CoupledRunMetricsTest(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "Observer signal"):
                 report_metrics(self.root)
             del wire["observer_signal"]
+
+    def test_verbal_counts_literal_sum_and_control_have_separate_denominators(self):
+        def observer(**sample):
+            return dict(role="observer", status="completed", charge="task",
+                        observer_signal=dict(cue="normal", supplemented=False, **sample))
+
+        quantity = dict(count_operands="primary", omitted_count="missing")
+        series = [
+            observer(**quantity, omission_control="primary"),
+            observer(**quantity, omission_control="missing"),
+            observer(count_operands="primary", omitted_count="primary", omission_control="summary_only"),
+            observer(patch_preview="changes"),
+        ]
+        series[2]["observer_signal"]["supplemented"] = True
+        metric = observer_signals(series)
+        self.assertEqual(metric["primary_fraction"], 1 / 3)
+        self.assertEqual(metric["operand_fraction"], 1)
+        self.assertEqual(metric["sum_fraction"], 1 / 3)
+        self.assertEqual(metric["omission_control_fraction"], 1 / 3)
+        self.assertEqual(metric["native_supplements"], 1)
+        for invalid in [observer(omission_control="primary"), observer(**quantity, omission_control="bad")]:
+            with self.assertRaisesRegex(ValueError, "Observer signal"):
+                observer_signals([invalid])
 
     def test_reports_per_role_and_preserves_unknowns_across_rounds(self):
         self.manifest.update(

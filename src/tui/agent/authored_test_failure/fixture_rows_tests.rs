@@ -83,6 +83,87 @@ fn count_check_needs_a_unique_lookup_label_and_both_printed_counts() {
 }
 
 #[test]
+fn adjacent_unmeasured_lookup_needs_the_same_object_and_a_complete_current_read() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().canonicalize().unwrap();
+    let root = path.to_str().unwrap();
+    let code = CODE.replace("is_ready", "free");
+    let next = r#"assert_eq!(output["health"]["paid"], 1);"#;
+    let check = |stmt: &str, body: &str, partial: bool, stale: bool| {
+        let text = INPUT.replace(
+            r#"output["free"], 2);"#,
+            &format!("output[\"health\"][\"free\"], 2);\n    {stmt}"),
+        );
+        let mut s = site();
+        s.line = 11;
+        s.assertion = Some(Comparison {
+            left: "Number(3)".into(),
+            right: "2".into(),
+            check_call_id: "check".into(),
+            key_difference: None,
+            input_omissions: None,
+            repeated_input: None,
+        });
+        let file = syn::parse_file(&text).unwrap();
+        let rows = fixture_rows::project(&file, &s, TASK)
+            .unwrap()
+            .omissions
+            .unwrap();
+        assert!(json!(rows).get("next_lookup_to_check").is_none());
+        s.assertion.as_mut().unwrap().input_omissions = Some(rows);
+        let mut args = json!({"path":SOURCE});
+        if partial {
+            args["end_line"] = json!(5);
+        }
+        crate::file_tools::tool_write_file(SOURCE, body, Some(root));
+        let (output, failed) = crate::file_tools::read_range::execute_args(&args, Some(root));
+        assert!(!failed);
+        if stale {
+            fs::write(path.join(SOURCE), body.replace("notes", "other")).unwrap();
+        }
+        json_keys::attach(
+            std::slice::from_mut(&mut s),
+            root,
+            "read",
+            SOURCE,
+            &args,
+            &output,
+        );
+        let result = json!(s.assertion);
+        assert!(result.get("key_difference").is_none());
+        result["input_omissions"]["next_lookup_to_check"].clone()
+    };
+    assert_eq!(
+        check(next, &code, false, false),
+        json!({
+            "test_line":12, "asserted_path":["health","paid"], "visible_keys":["free","notes"],
+            "source":SOURCE,"line":3,"read_call_id":"read"
+        })
+    );
+    for changed in [
+        next.replace("output", "other"),
+        next.replace("health", "more"),
+        next.replace("paid", "notes"),
+        next.replace(", 1", ", actual"),
+        next.replace("assert_eq", "assert_ne"),
+        format!("refresh(); {next}"),
+        format!("#[cfg(any())] {next}"),
+        next.replace("\"paid\"", "key"),
+    ] {
+        assert!(check(&changed, &code, false, false).is_null(), "{changed}");
+    }
+    for body in [
+        CODE.to_string(),
+        format!("{code}\n{code}"),
+        code.replace("notes", "paid"),
+    ] {
+        assert!(check(next, &body, false, false).is_null());
+    }
+    assert!(check(next, &code, true, false).is_null());
+    assert!(check(next, &code, false, true).is_null());
+}
+
+#[test]
 fn skips_ambiguous_rows_dynamic_fields_and_unrelated_setups() {
     let otherwise = r#"{"name":"paid"}"#;
     for bad in [
@@ -186,7 +267,9 @@ fn both_roles_receive_the_same_pre_read_hint_without_credit_or_stale_source() {
         "verification_failure",
     );
     assert!(observer.contains("start the primary reason with the omitted field"));
+    assert!(observer.contains("the Coder's test") && !observer.contains("the test you edited"));
     let coder = task_obligations::prompt(&m, Some(CHECK), Some(root)).unwrap();
+    assert!(coder.contains("the test you edited"));
     for s in [observer, coder] {
         assert!(s.contains("Audit assertion.input_omissions") && s.contains(r#""absent_at":[5]"#));
         assert!(s.contains("2 + 1 = 3"));

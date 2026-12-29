@@ -73,7 +73,12 @@ impl Omission {
             explicit,
             missing,
         } = self;
-        format!("L{line} {field}: if omitted means {label}, {explicit}+{missing}={} versus {explicit} explicit. In a separate control setting only the omitted values to {label}, defaulting predicts no change, explicit-only predicts +{missing}. Check the rule and data flow.",explicit+missing)
+        let total = explicit + missing;
+        format!(
+            "L{line} {field} may default to {label} ({explicit}+{missing}={total}). \
+             In a copy set only omitted {field}={label}. \
+             Default predicts {total}->{total} versus explicit-only {explicit}->{total}."
+        )
     }
 }
 
@@ -100,7 +105,12 @@ impl Toggle {
             field,
             value,
         } = self;
-        format!("L{a}/{b} repeat identical calls. Compare {field}={value} vs {field}={} on both rows with other inputs fixed. Identity alone predicts no change in repeat handling. A flag gate could change it. Check which combinations the producer allows.",!value)
+        format!(
+            "L{a}/{b} repeat identical calls. Compare {field}={value} vs {field}={} on both rows. \
+             Identity alone predicts unchanged repeat handling, a flag gate could change it. \
+             Verify producer validity first.",
+            !value
+        )
     }
 }
 
@@ -203,13 +213,21 @@ impl Review {
         if !self.has_contrast() {
             return "Before proposing an edit, test the Coder's premise against the current read. Check whether the old text matches and name a result that would rule out the edit.\n".to_owned();
         }
-        let mut text=String::from("[Observer contrast]\nChallenge the Coder's premise, including any advice you supplied. Keep the required action first. In suggestions[0].reason give one grounded contrast and the result that would change your recommendation. Treat alternatives as untested.\n");
-        if let Some(o) = &self.omission {
-            text.push_str(&o.contrast());
-            text.push('\n');
-        }
+        let mut text = String::from(
+            "[Observer contrast]\nKeep any required read first. Align the summary with that next action. \
+             Include one short untested comparison in suggestions[0].reason. Name one changed input, \
+             give both predictions with all else fixed and say which result would reverse your advice. \
+             A sum alone cannot separate causes.\n"
+        );
         if let Some(t) = &self.toggle {
             text.push_str(&t.contrast());
+            text.push('\n');
+        }
+        if let Some(o) = &self.omission {
+            if self.toggle.is_some() {
+                text.push_str("If that change is invalid, use this alternative. ");
+            }
+            text.push_str(&o.contrast());
             text.push('\n');
         }
         if self.output.is_some() {
@@ -252,6 +270,7 @@ impl Review {
                 .as_ref()
                 .map(|o| placement(&|s| o.operands(s))),
             omitted_count: self.omission.as_ref().map(|o| placement(&|s| o.cited(s))),
+            omission_control: self.omission.as_ref().map(|o| placement(&|s| o.control(s))),
             repeated_flag: self.toggle.as_ref().map(|t| placement(&|s| t.cited(s))),
             output_pair: self
                 .output
@@ -266,7 +285,7 @@ impl Review {
             if let Some(o) = self
                 .omission
                 .as_ref()
-                .filter(|_| signal.omitted_count != Some(Placement::Primary))
+                .filter(|_| signal.omission_control != Some(Placement::Primary))
             {
                 notes.push(o.contrast());
             }

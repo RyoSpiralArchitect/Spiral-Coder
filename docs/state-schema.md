@@ -2241,7 +2241,17 @@ literal calls to one local JSON helper, a single boolean argument copied
 directly to one key, and fixed remaining fields. The line numbers describe
 the fixture. They cannot establish that the consumer used either row or
 that the alternative is a legal producer state. The omission check keeps
-the original input intact and compares two conditional counts.
+the original input intact. It asks for two predictions if only the omitted
+values were filled in on a copy. For example, with two explicit and one
+omitted tier, setting `tier=free` predicts `3->3` under that default or
+`2->3` for an explicit-only count. Both are hypotheses.
+
+An `input_omissions.next_lookup_to_check` can describe the next direct count
+assertion on the same JSON object in that test. A current post-failure read
+must show the original field and omit the next key in one unambiguous object.
+The projection includes `test_line`, `asserted_path`, `visible_keys` and the
+source read location and ID. This is an unmeasured follow-up. It provides
+no assertion operands, new obligation, product requirement or check credit.
 
 `src/work_budget/observer_signal.rs` owns optional
 `requests[].observer_signal` in the native work ledger. Only a single,
@@ -2255,18 +2265,22 @@ prose or model score.
 | Field | Observation |
 | --- | --- |
 | `cue` | Strength used for this request, one of `normal`, `remind`, `refocus` |
-| `count_operands` | Both counts near the field or a label, irrespective of order. Descriptive only |
+| `count_operands` | Both counts near the field or a label, irrespective of order |
 | `omitted_count` | Named field and the explicit plus omitted sum |
+| `omission_control` | Assignment of the named field and both conditional count transitions nearby |
 | `repeated_flag` | Both true and false bound to the same repeated field |
 | `output_pair` | A current named output leaf with observed and target values in order |
 | `patch_preview` | `changes`, `unchanged` or `mismatch` from a complete retained source preview |
 | `supplemented` | A separate untested native question accompanied an already eligible hint |
 
-The four text fields use `primary`, `summary_only` or `missing` for
+The five text fields use `primary`, `summary_only` or `missing` for
 literal matches in the original primary reason and summary. An absent field
-means there was no corresponding opportunity. A single primary contrast
-lowers the next cue by one step. Missing every offered contrast raises it
-by one. A complete preview that fails or changes nothing raises it even if
+means there was no corresponding measurement. One primary control, flag
+comparison or output pair lowers the next cue by one step. Missing all
+of these and the quantities raises it by one. A primary sum or both counts
+alone set the next level to `remind`, even if the answer used prose.
+Receipts predating `omission_control` retain the original sum-based rule.
+A complete preview that fails or changes nothing raises the cue even if
 the text matched. When no contrast was offered, a changing preview lowers
 it. Partial, whitespace-only and runtime-substituted previews are unscored.
 The range saturates in both directions. The original role cue on a rejected
@@ -2285,7 +2299,9 @@ TUI replay reports a standalone sample as `metrics.observer_signal` without
 creating wire receipts. `python3 scripts/measure_coupled_run.py RUN_DIR`
 reports `observer_signals` per round and overall. `primary_fraction` counts
 one success per reply containing at least one primary contrast, divided by
-replies with a contrast opportunity. Patch-only turns have their own counts.
+replies with a contrast opportunity. `operand_fraction`, `sum_fraction`
+and `omission_control_fraction` each count primary mentions among replies
+where that particular field was measured. Patch-only turns have their own counts.
 Missing measurements or incomplete ledgers leave the corresponding aggregate
 null. Free paraphrases can miss and exact quotes can still be wrong. These
 are communication and source-fit measurements, never an estimate of a

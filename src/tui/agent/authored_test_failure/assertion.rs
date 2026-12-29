@@ -37,6 +37,16 @@ pub(super) struct Comparison {
     repeated_input: Option<repeated_input::Control>,
 }
 
+impl AuthoredTestFailure {
+    pub(in crate::tui::agent) fn has_next_lookup(&self) -> bool {
+        self.sites
+            .iter()
+            .filter_map(|s| s.assertion.as_ref())
+            .filter_map(|a| a.input_omissions.as_ref())
+            .any(|o| o.next_lookup_to_check.is_some())
+    }
+}
+
 // Keep short, non-string scalars only. Do not copy fixture contents, panic
 // messages or a partial multi-line value into the comparison.
 fn scalar(value: &str) -> Option<&str> {
@@ -131,11 +141,17 @@ pub(super) fn attach(
     }
     let task = crate::task_origin::root_user_text(messages);
     fixture_rows::attach(&mut failure.sites, tests, root, &failure.path, task);
-    if !failure
+    let compare_keys = failure
         .sites
         .iter()
-        .any(|s| s.assertion.as_ref().is_some_and(|a| a.left == "Null"))
-    {
+        .filter_map(|s| s.assertion.as_ref())
+        .any(|a| {
+            a.left == "Null"
+                || a.input_omissions
+                    .as_ref()
+                    .is_some_and(|o| o.adjacent.is_some())
+        });
+    if !compare_keys {
         return;
     }
     let sources = requirement_proof::source_paths(task);

@@ -50,10 +50,14 @@ def measure(requests):
 
 def observer_signals(requests):
     """Report observable communication separately from uptake and completion."""
-    offered = ("omitted_count", "repeated_flag", "output_pair")
+    offered = ("omitted_count", "omission_control", "repeated_flag", "output_pair")
     placements = ("primary", "summary_only", "missing")
     previews = ("changes", "unchanged", "mismatch")
     cues = ("normal", "remind", "refocus")
+
+    def anchors(s):
+        return (s.get("omission_control", s.get("omitted_count")), s.get("repeated_flag"))
+
     samples = []
     for r in requests:
         s = r.get("observer_signal")
@@ -68,20 +72,30 @@ def observer_signals(requests):
                 or ("patch_preview" in s and s["patch_preview"] not in previews)
                 or not any(k in s for k in (*offered, "patch_preview"))
                 or ("count_operands" in s) != ("omitted_count" in s)
-                or (s["supplemented"] and not any(s.get(k) in ("summary_only", "missing")
-                                                   for k in ("omitted_count", "repeated_flag")))):
+                or ("omission_control" in s and "omitted_count" not in s)
+                or (s["supplemented"] and not any(v in ("summary_only", "missing") for v in anchors(s)))):
             raise ValueError("Invalid Observer signal or request binding")
         samples.append(s)
     if not samples:
         return None
     contrasts = [s for s in samples if any(k in s for k in offered)]
-    primary = sum(any(s.get(k) == "primary" for k in offered) for s in contrasts)
+    # Older samples only offered the sum. A new sum alone is partial,
+    # even when it matches the literal equation in the prompt.
+    primary = sum("primary" in (*anchors(s), s.get("output_pair")) for s in contrasts)
+
+    def primary_fraction(key):
+        values = [s[key] for s in samples if key in s]
+        return values.count("primary") / len(values) if values else None
+
     return {
         "observer_requests": sum(r["role"] == "observer" for r in requests),
         "sampled_requests": len(samples),
         "contrast_requests": len(contrasts),
         "primary_contrasts": primary,
         "primary_fraction": primary / len(contrasts) if contrasts else None,
+        "operand_fraction": primary_fraction("count_operands"),
+        "sum_fraction": primary_fraction("omitted_count"),
+        "omission_control_fraction": primary_fraction("omission_control"),
         "native_supplements": sum(s["supplemented"] for s in samples),
         "cue_sequence": [s["cue"] for s in samples],
         "by_signal": {k: dict(Counter(s[k] for s in samples if k in s))

@@ -37,7 +37,10 @@ fn same_task_decline_and_recovery_adjust_the_actual_system_line_without_spending
     let path = root.path().join("budget.json");
     app.work_budget = WorkBudget::new("repair", 12, Some(path.clone()));
     let missing = response("read the required file", "tier: 2+1=3");
-    let grounded = response("tier: 2+1=3. Compare active=true and active=false.", "read");
+    let grounded = response(
+        "tier: 2+1=3. Set tier=free for 3->3 vs 2->3. Compare active=true and active=false.",
+        "read",
+    );
     let base = perspective::Perspective::Standard.system("English");
     for (i, (cue, raw, next)) in [
         (Cue::Normal, &missing, Cue::Remind),

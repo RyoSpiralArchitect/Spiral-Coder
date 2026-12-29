@@ -42,8 +42,8 @@ impl Perspective {
         };
         let cue = match self {
             Self::Standard | Self::ReviewAttempt => "",
-            Self::Remind => "\nSeparate the human rule from the Coder's hypothesis. Check both against a native result. Give the Coder the concrete comparison in the first reason.",
-            Self::Refocus => "\nReset your review. Treat even your last recommendation as a hypothesis. Separate the human rule, the Coder's assumption and the measured result. Find one valid counterexample that separates two explanations. In the first reason include the concrete contrast and say what result would reverse your advice. Preserve the required next action and uncertainty.",
+            Self::Remind => "\nSeparate the human rule from the Coder's hypothesis. Check both against the tool result. In the first reason, give one test that could disprove your advice.",
+            Self::Refocus => "\nReset your review. Treat even your own advice as a hypothesis. Recheck the human rule against the measured result. Find a valid counterexample to the Coder's assumption. In the first reason, give the two different predictions and what would change your mind. Keep any required step first.",
         };
         format!(
             "You are Observer in next-action assist mode.\n\

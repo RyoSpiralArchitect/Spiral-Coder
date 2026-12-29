@@ -1,5 +1,5 @@
-//! A Null lookup in an authored Rust test may use a different key from the
-//! displayed json! object. Show quoted names only. Do not select a replacement.
+//! Compare a failed lookup or the next unmeasured assertion in an authored
+//! Rust test with one displayed json! object. Never select a replacement.
 use super::Site;
 use crate::file_tools::read_range::{bounded_workspace_text, observed_source};
 use proc_macro2::{Delimiter, Group, TokenTree};
@@ -15,6 +15,20 @@ pub(super) struct Difference {
     source: String,
     line: usize,
     read_call_id: String,
+}
+
+#[derive(Debug)]
+pub(super) struct Adjacent {
+    line: usize,
+    current: String,
+    next: [String; 2],
+}
+
+#[derive(Debug, Serialize)]
+pub(super) struct FollowUp {
+    test_line: usize,
+    #[serde(flatten)]
+    comparison: Difference,
 }
 
 fn name(literal: &syn::LitStr) -> Option<String> {
@@ -48,6 +62,45 @@ fn lookup(line: &str) -> Option<[String; 2]> {
     let (parent, field) = index(args.first()?)?;
     let (base, object) = index(parent)?;
     (args.len() == 2 && matches!(base, Expr::Path(_))).then_some([object, field])
+}
+
+// Only the next direct count assertion on the same variable and object.
+// No skipped statements, aliases, conditional attributes or dynamic paths.
+pub(super) fn adjacent(lookup: &Expr, stmt: &Stmt) -> Option<Adjacent> {
+    let Stmt::Macro(s) = stmt else { return None };
+    if !s.attrs.is_empty() || !s.mac.path.is_ident("assert_eq") {
+        return None;
+    }
+    let args = s
+        .mac
+        .parse_body_with(Punctuated::<Expr, Token![,]>::parse_terminated)
+        .ok()?;
+    let Expr::Lit(n) = args.get(1)? else {
+        return None;
+    };
+    if args.len() != 2 || !matches!(n.lit, Lit::Int(_)) || !n.attrs.is_empty() {
+        return None;
+    }
+    let (parent, current) = index(lookup)?;
+    let (base, object) = index(parent)?;
+    let (other, key) = index(args.first()?)?;
+    let (var, name) = index(other)?;
+    let (Expr::Path(a), Expr::Path(b)) = (base, var) else {
+        return None;
+    };
+    if key == current
+        || object != name
+        || a.qself.is_some()
+        || b.qself.is_some()
+        || a.path.get_ident()? != b.path.get_ident()?
+    {
+        return None;
+    }
+    Some(Adjacent {
+        line: s.mac.bang_token.span.start().line,
+        current,
+        next: [object, key],
+    })
 }
 
 // Commas inside calls or nested objects stay in their token groups. Drop
@@ -157,29 +210,43 @@ pub(super) fn attach(
     let Some(objects) = objects(root, path, args, output) else {
         return;
     };
-    for site in sites {
-        let Some(pair) = site.assertion.as_mut().filter(|a| a.left == "Null") else {
-            continue;
-        };
-        let Some(keys) = site.current_source_line.as_deref().and_then(lookup) else {
-            continue;
-        };
+    let difference = |keys: [String; 2]| {
         let mut candidates = objects
             .fields
             .iter()
             .filter(|(parent, _, _)| parent == &keys[0]);
-        let Some((_, line, fields)) = candidates.next() else {
-            continue;
-        };
+        let (_, line, fields) = candidates.next()?;
         if candidates.next().is_some() || fields.contains(&keys[1]) {
-            continue;
+            return None;
         }
-        pair.key_difference = Some(Difference {
+        Some(Difference {
             asserted_path: keys,
             visible_keys: fields.clone(),
             source: path.to_owned(),
             line: *line,
             read_call_id: id.to_owned(),
-        });
+        })
+    };
+    for site in sites {
+        let Some(pair) = site.assertion.as_mut() else {
+            continue;
+        };
+        if pair.left == "Null" {
+            pair.key_difference = site
+                .current_source_line
+                .as_deref()
+                .and_then(lookup)
+                .and_then(difference);
+        }
+        if let Some(rows) = &mut pair.input_omissions {
+            if let Some(next) = rows.adjacent.take().filter(|next| next.line > site.line) {
+                rows.next_lookup_to_check = difference(next.next)
+                    .filter(|d| d.visible_keys.contains(&next.current))
+                    .map(|comparison| FollowUp {
+                        test_line: next.line,
+                        comparison,
+                    });
+            }
+        }
     }
 }

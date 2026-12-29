@@ -38,12 +38,15 @@ pub(crate) struct ObserverSignal {
     pub cue: Cue,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub patch_preview: Option<PatchPreview>,
-    /// Operands alone are a weaker observation than an explicit contrast.
-    /// They are reported separately and do not change the cue.
+    /// Two nearby counts are weaker evidence than two distinct predictions.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub count_operands: Option<Placement>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub omitted_count: Option<Placement>,
+    /// A named intervention plus both conditional before/after counts.
+    /// Absent on older receipts, whose original cue transitions must survive.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub omission_control: Option<Placement>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub repeated_flag: Option<Placement>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -53,15 +56,29 @@ pub(crate) struct ObserverSignal {
 }
 
 impl ObserverSignal {
-    // At most one step per reply. One well-anchored contrast suffices even
-    // when the same failure supports two different ways to challenge it.
+    // At most one step per reply. The sum and its verbal equivalent have
+    // the same effect. A well-anchored alternative suffices even when the
+    // failure supports two different ways to challenge the Coder's premise.
     pub(crate) fn next_cue(self) -> Cue {
-        let offered = [self.omitted_count, self.repeated_flag, self.output_pair];
+        let offered = [
+            self.omission_control.or(self.omitted_count),
+            self.repeated_flag,
+            self.output_pair,
+        ];
         let anchored = match self.patch_preview {
             Some(PatchPreview::Mismatch | PatchPreview::Unchanged) => false,
             Some(PatchPreview::Changes) if offered.iter().all(Option::is_none) => true,
             None if offered.iter().all(Option::is_none) => return self.cue,
-            _ => offered.contains(&Some(Placement::Primary)),
+            _ if offered.contains(&Some(Placement::Primary)) => true,
+            // Partial retention merits a reminder but cannot accumulate
+            // stronger pressure just because a reply used prose.
+            _ if self.omission_control.is_some()
+                && [self.count_operands, self.omitted_count]
+                    .contains(&Some(Placement::Primary)) =>
+            {
+                return Cue::Remind;
+            }
+            _ => false,
         };
         match (self.cue, anchored) {
             (Cue::Normal, false) | (Cue::Refocus, true) => Cue::Remind,
@@ -145,6 +162,19 @@ mod tests {
 
     fn complete(work: &WorkBudget, role: &str) {
         work.begin(role, &json!({})).unwrap().status("completed");
+    }
+
+    #[test]
+    fn older_count_samples_keep_their_historical_cue_on_reload() {
+        for (sum, expected) in [("primary", Cue::Normal), ("missing", Cue::Refocus)] {
+            let sample: ObserverSignal = serde_json::from_value(json!({
+                "cue":"remind","count_operands":"primary",
+                "omitted_count":sum,"supplemented":false
+            }))
+            .unwrap();
+            assert_eq!(sample.omission_control, None);
+            assert_eq!(sample.next_cue(), expected);
+        }
     }
 
     #[test]

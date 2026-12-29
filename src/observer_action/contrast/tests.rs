@@ -57,12 +57,13 @@ fn raw_reason_summary_and_runtime_fallback_have_separate_attribution() {
             cue: Cue::Remind,
             count_operands: Some(Placement::Primary),
             omitted_count: Some(Placement::SummaryOnly),
+            omission_control: Some(Placement::Missing),
             repeated_flag: Some(Placement::SummaryOnly),
             supplemented: true,
             ..Default::default()
         }
     );
-    assert_eq!(a.next_cue(), Cue::Refocus);
+    assert_eq!(a.next_cue(), Cue::Remind);
     assert!(
         h.starts_with("original\n[Native contrasts, untested]")
             && h.contains("tier")
@@ -74,16 +75,73 @@ fn raw_reason_summary_and_runtime_fallback_have_separate_attribution() {
     );
     assert_eq!(b.omitted_count, Some(Placement::Primary));
     assert_eq!(b.repeated_flag, Some(Placement::Missing));
-    assert_eq!(b.next_cue(), Cue::Normal);
-    assert!(!h.contains("tier") && h.contains("active=true"));
-    let (c, h) = run("tier: 2+1=3, active:true vs active:false.", "review");
+    assert_eq!(b.next_cue(), Cue::Remind);
+    assert!(h.contains("tier=free") && h.contains("active=true"));
+    let (c, h) = run(
+        "tier=free 3→3 vs 2→3, active:true vs active:false.",
+        "review",
+    );
     assert!(!c.supplemented);
     assert_eq!(h, "original");
     assert_eq!(c.repeated_flag, Some(Placement::Primary));
+    assert_eq!(c.omission_control, Some(Placement::Primary));
+    assert_eq!(c.next_cue(), Cue::Normal);
     let unqueued = study
         .assess(&response("read", "only"), Cue::Normal, None, None)
         .unwrap();
     assert!(!unqueued.supplemented);
+}
+
+#[test]
+fn counts_in_prose_or_a_sum_are_partial_while_a_bound_control_can_release_the_cue() {
+    let mut study = review(&example()).unwrap();
+    study.toggle = None;
+    let audit = |reason, summary, cue, preview| {
+        study
+            .assess(&response(reason, summary), cue, preview, None)
+            .unwrap()
+    };
+    let test = "Set tier: free. Default 3 -> 3 vs explicit 2 -> 3.";
+    let prose = "The omitted tier counts as free, giving 3 rather than 2.";
+    let partial = audit(prose, test, Cue::Remind, None);
+    assert_eq!(partial.count_operands, Some(Placement::Primary));
+    assert_eq!(partial.omitted_count, Some(Placement::Missing));
+    assert_eq!(partial.omission_control, Some(Placement::SummaryOnly));
+    for cue in [Cue::Normal, Cue::Remind, Cue::Refocus] {
+        for text in [prose, "tier 2+1=3"] {
+            assert_eq!(audit(text, "", cue, None).next_cue(), Cue::Remind);
+            assert_eq!(
+                audit(text, "", cue, Some(PatchPreview::Changes)).next_cue(),
+                Cue::Remind
+            );
+        }
+    }
+    assert_eq!(
+        audit("observe", test, Cue::Remind, None).next_cue(),
+        Cue::Refocus
+    );
+    assert_eq!(audit(test, "", Cue::Remind, None).next_cue(), Cue::Normal);
+    for p in [PatchPreview::Unchanged, PatchPreview::Mismatch] {
+        assert_eq!(
+            audit(test, "", Cue::Remind, Some(p)).next_cue(),
+            Cue::Refocus
+        );
+    }
+    for why in [
+        "tier=free 2->3",
+        "tier=free 2->3 and 3->2",
+        "tier=paid 2->3 3->3",
+        "tier=free 12->3 3->3",
+        "tier=free 2->3 3->3.5",
+        "other_tier=free 2->3 3->3",
+        "tier=free 3->3 -2->3",
+    ] {
+        assert_eq!(
+            audit(why, "", Cue::Remind, None).omission_control,
+            Some(Placement::Missing),
+            "{why}"
+        );
+    }
 }
 
 #[test]

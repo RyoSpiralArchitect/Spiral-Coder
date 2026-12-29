@@ -296,13 +296,21 @@ pub(crate) fn prompt(packet: &Value) -> String {
             .iter()
             .any(|s| s["assertion"]["input_omissions"].is_object())
     }) {
-        format!("{}Even for a required read, start the primary reason with the omitted field and line. Put the sum and the conflicting expectation in suggestions[0].reason so they reach the Coder. Check the hypothesis against the quoted task. Keep it conditional if the rule or data flow is unclear.\n", crate::tui::agent::task_obligations::INPUT_OMISSIONS_GUIDANCE)
+        "Audit assertion.input_omissions in the Coder's test. Even for a required read, \
+         start the primary reason with the omitted field, line, sum and conflicting expectation. \
+         Check the user's rule and the data flow before recommending a correction. \
+         Protect supplied tests and the omitted row. An assertion alone cannot justify new public keys.\n"
     } else {
-        String::new()
+        ""
     };
     let failure_site_guidance = brief.authored_test_failure.map_or(String::new(), |_| {
         use crate::tui::agent::task_obligations::{ASSERTION_GUIDANCE, FAILURE_SITE_GUIDANCE};
         let mut text = FAILURE_SITE_GUIDANCE.to_owned();
+        if sites.is_some_and(|sites| sites.iter().any(|s| {
+            s["assertion"]["input_omissions"]["next_lookup_to_check"].is_object()
+        })) {
+            text.push_str(crate::tui::agent::task_obligations::NEXT_LOOKUP_GUIDANCE);
+        }
         if sites.is_some_and(|sites| sites.iter().any(|s| s["assertion"].is_object())) {
             text.push_str(ASSERTION_GUIDANCE);
             if input_check.is_empty() || sites.is_some_and(|sites| sites.iter().any(|s| s["assertion"]["key_difference"].is_object())) {
