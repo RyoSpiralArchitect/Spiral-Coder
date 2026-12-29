@@ -76,3 +76,69 @@ guarded and combined versions kept the Coder's 4,413 bytes exactly. The
 combined version also carried the launch key from the earlier native read
 into both requests at the handoff. This tests selection and delivery only.
 The archived responses cannot show how a model would use the new context.
+
+## Episode D and the second iteration
+
+The same Luna pair started again from the frozen baseline with executor
+`b2111f5`. It used 32 task requests and three transport repairs in 273.596
+seconds across two iterations. The pair changed only `src/coupled_status.rs`.
+The independent build passed **14/16 behavior cases** and failed the separate
+guide check. The episode remains **unqualified**.
+[Episode D assessment and replay measurements](results-paired-handoff.json)
+
+| Remaining behavior | Expected | Measured |
+| --- | --- | --- |
+| Repeated finalized directory with one task request | One task request | Two task requests |
+| Missing durable ledger and null `report.work` | No ledger source | `report.json` |
+
+Step 1 reproduced the expected public failure. Both visible tests passed at
+step 7, before the final source edit at step 20. The independent audit later
+confirmed 2/2 on the final source. The pair never wrote the test file or
+edited the guide. Step 27 failed because the new test target was missing.
+Neither exact check had a successful native receipt after the last edit.
+The first iteration ended `blocked`. The second ended `report_incomplete`
+when the Coder cited a stale check ID and listed one criterion on both sides
+of the report. D supplied no live test write to exercise the guard added
+after C.
+
+The first independent Rust audit inherited `PYTHONDONTWRITEBYTECODE=1`.
+Two tests that check Python cache creation failed. Those same tests passed
+with the variable unset, and the unchanged candidate then passed 1,429 Rust
+tests with two ignored. Both assessments retain the same independent score
+and failed qualification. The archive keeps the original audit at the top
+level and records the comparison under `separate_cache_control`.
+
+### What reached the pair
+
+A refused batch included a read of the sibling CLI test. That unexecuted
+read displaced the known launcher. Later the Coder accepted a fixture search
+while preparing an edit, so the planning check refused the selected search.
+The next revisions preserve the launcher, carry the confirmed absence of
+the requested test, and ask for an explicit decision only on the first
+reply that can select the action.
+
+Each replay used a fresh candidate and the same 35 saved responses, with no
+provider traffic. The 28 native actions, execution decisions, final source
+and both pending checks matched D after normalizing the verified workspace
+root. The second iteration had 14 Coder and four Observer requests.
+
+| Measurement | D live | First replay | One decision per offer | Shorter guidance |
+| --- | ---: | ---: | ---: | ---: |
+| Second-iteration requests carrying the CLI name | 1/18 | 18/18 | 18/18 | 18/18 |
+| Second-iteration requests carrying `absent_test` | 0/18 | 18/18 | 18/18 | 18/18 |
+| Explicit decision requests | 16 | 16 | 6 | 6 |
+| Decision text in UTF-8 bytes | 11,283 | 11,283 | 4,638 | 4,638 |
+| Coder task JSON readable on its own line | 15/26 | 2/26 | 2/26 | 26/26 |
+| Estimated input tokens | 653,770 | 658,637 | 656,774 | 649,462 |
+
+Retaining the launcher exposed an existing formatting bug more often.
+Guidance followed the task JSON on the same line. The final replay separated
+the two and shortened repeated test instructions. The last two replay paths
+had equal lengths. Input counts are runtime estimates. The provider supplied
+no token totals.
+
+All three replays rejected D's stale report. A separate control kept the
+first 34 replies and cleared only `completed_acceptance` and
+`acceptance_evidence` in the last call. The native result was `OK: blocked`
+with three criteria and two checks outstanding. This verifies incomplete
+report handling. The effect on fresh model decisions is still unmeasured.
