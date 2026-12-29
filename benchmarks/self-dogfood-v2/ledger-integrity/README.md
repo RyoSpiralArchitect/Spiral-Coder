@@ -142,3 +142,93 @@ first 34 replies and cleared only `completed_acceptance` and
 `acceptance_evidence` in the last call. The native result was `OK: blocked`
 with three criteria and two checks outstanding. This verifies incomplete
 report handling. The effect on fresh model decisions is still unmeasured.
+
+## Episodes E through G
+
+Each episode restarted from the same frozen tree and used
+`gpt-5.6-luna` in both roles. We changed the executor between attempts.
+The [assessments and offline controls](results-ledger-batch.json) retain
+all three outcomes. **None qualified.** The relay counted 93 attempts out
+of a maximum of 108. Each charge agrees with the durable native ledger.
+Times sum the native iterations. Input token counts are local estimates.
+
+| Episode | Executor | Task + transport | Seconds | Behavior | Guide | New tests | Last iteration |
+| --- | --- | ---: | ---: | ---: | --- | ---: | --- |
+| E | `0da24a0` | 22 + 2 | 181.485 | 10/16 | Missing | Missing | Interrupted |
+| F | `83956d8` | 32 + 3 | 277.136 | 14/16 | Failed | 2/4 | Blocked |
+| G | `4f32625` | 32 + 2 | 290.294 | 15/16 | Missing | 1/3 | Blocked |
+
+The final independent builds all passed both visible tests, 27 TUI
+replays and 114 Python tests. The table counts only the new tests in the
+combined CLI suite. F and G both passed the three existing CLI tests but
+failed their new tests, so their full Rust checks failed. The original
+baseline remained one visible pass and one behavior failure in each run.
+
+E stopped during a provider stream carrying `invalid_prompt`. The partial
+result and the interrupted attempt count toward the batch. The next
+executor paged oversized single reads and signaled a missing declared
+Cargo test target. F wrote all three artifacts, but counted a duplicated
+directory twice, treated null report work as a snapshot and printed a
+duplicate example with two wire requests. Its fixture used `in_flight`
+where saved receipts use `in_flight_or_interrupted`.
+
+G used the suggested focused test command with `--nocapture`. The first
+diagnostic failed all three new tests. The next source edit handled
+malformed entries, charge validation and repeated successful rounds.
+Only the absent ledger with null `report.work` still failed in the
+independent behavior matrix. The exact checks had no successful native
+receipts after the last edit. G's first iteration had twice tried to cite
+an earlier success, once by command and once by ID. Both attempts failed.
+
+### Test assumptions and production behavior
+
+The following comparisons ran outside the model sessions against pinned
+executables. Correcting F's receipt state and duplicate-row assertions
+together gave 3/4 on F and 4/4 on the earlier reference. In G, a role
+named `transport` had no `charge`, so that row counted as a task. The test
+also looked up a different qualification key and expected an aggregate
+transport count where the CLI reports per-round values.
+
+| G regression variants | G binary | Earlier reference |
+| --- | ---: | ---: |
+| Unchanged | 1/3 | 1/3 |
+| Fixture only | 1/3 | 1/3 |
+| Output paths only | 2/3 | 2/3 |
+| Fixture and output paths | 3/3 | 3/3 |
+
+Even 3/3 missed the null-work bug. A separate six-test control also
+checked a finalized row with `completed: false` and a directory occupying
+the durable ledger path. G passed 3/6. The earlier reference passed 5/6,
+missing the non-file case. A separate operator repair passed all six.
+These additional controls leave the frozen qualification rules intact.
+
+### Can the pair still finish after its first failed diagnostic?
+
+At native step 19, ten Coder requests remained. The last two failures in
+the live run surfaced at step 23, with six Coder requests left. The
+offline comparison used the first 21 G replies through step 19. Only the
+absolute working directory on one command was relocated. An operator
+then supplied nine Coder actions and two Observer replies through the
+native loop with no external provider. The operator already had a tested
+repair. This checks feasibility under the budget and carries no model score.
+
+| Native step | Operator action | Measured result |
+| --- | --- | --- |
+| 20–22 | Repair and extend the CLI tests, repeat the failed command and read the failure sites | 2 passed, 4 failed |
+| 23–24 | Repair the implementation and repeat the same diagnostic | 6 passed, with wire totals `null` and `1` |
+| 25 | Insert the measured excerpts in the guide | Last edit |
+| 26–27 | Run both exact checks | 2 visible, 3 existing CLI and 6 new CLI tests passed |
+| 28 | Report the baseline, final results and paths | `OK: done` |
+
+The independent CLI and documentation checks passed 17/17 for this
+control. The same 11 operator responses gave the same result on
+`cfdda3c` and `55362f2`. Each control used 30 task and two transport
+slots including the prefix. The patch and raw transcripts stay outside the
+benchmark inputs.
+
+Replaying all 34 original G responses with two working directories
+relocated still produced the original 29 actions and `OK: blocked`.
+The last executor delivered all three original scalar mismatches to both
+roles at the first failure. After the later source read, it also supplied
+the test lookup and the JSON keys visible in the read. The effect of this
+information on fresh model decisions remains unmeasured.
