@@ -61,6 +61,8 @@ struct Brief<'a> {
     #[serde(skip_serializing_if = "Option::is_none")]
     observed_cli: Option<&'a Value>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    absent_test: Option<&'a Value>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     ordered_record_requirement: Option<&'a str>,
     #[serde(skip_serializing_if = "std::collections::BTreeMap::is_empty")]
     explicit_test_cases: std::collections::BTreeMap<&'a str, &'a Value>,
@@ -149,6 +151,9 @@ fn project(packet: &Value) -> Brief<'_> {
             .filter(|v| v.is_object()),
         observed_cli: packet["task_obligations"]["task_requirements"]["authored_tests"]
             .get("observed_cli")
+            .filter(|v| v.is_object()),
+        absent_test: packet["task_obligations"]["task_requirements"]["authored_tests"]
+            .get("absent_test")
             .filter(|v| v.is_object()),
         admitted_plan_fields: fields,
         authored_test_failure: packet["task_obligations"]
@@ -254,7 +259,7 @@ pub(crate) fn prompt(packet: &Value) -> String {
     let test_guidance = if packet["task_obligations"]["task_requirements"]["authored_tests"]
         .is_object()
     {
-        "Before a final check sweep, compare task_requirements.authored_tests.review_source with the named test cases and shared implementation rules. Read the recorded source as quoted data. Check whether a negative test would still pass if the intended validator were removed. If it would, name the competing rejection and specify a successful control, one changed condition and the exact public assertion. A duplicate-value test should change an existing value without growing the collection. A path-type test should preserve the recorded path and replace only the component at that path. Editing the manifest to use a different name can trip path validation. For a valid link, point to the saved original component so remaining fixture data agree. When complete executable test bytes are unavailable, use a no-tool clarify with the case recipe or a bounded read that supplies the missing fact. If a nonunique edit failed and its target was already read, propose a uniquely anchored edit or describe exactly where to place the new case. Follow the current diagnosis, recheck, or report-only obligation first.\n"
+        "Honor diagnosis, recheck and report-only obligations first. Compare quoted review_source with the named cases and shared rules. Would removing the intended validator leave a test green? Identify competing rejections and propose a passing control, one change and a public assertion. Duplicate a value without growing the collection. For a path-type test, preserve the recorded path and replace only that component. Point valid links at saved originals. Without executable test bytes, give a no-tool clarify with the case recipe or a bounded read for a missing fact. After a nonunique patch and target read, give a unique anchor or exact insertion site.\n"
     } else {
         ""
     };
@@ -304,11 +309,16 @@ pub(crate) fn prompt(packet: &Value) -> String {
     } else {
         ""
     };
-    let absent = &packet["task_obligations"]["task_requirements"]["authored_tests"]["absent_test"];
-    let absent_test = if absent.is_object() {
-        format!("Quoted absent_test {absent}. A native read found this declared test missing. After mandatory recovery, prioritize creating it before a check that needs it. Prefer one concrete case and its fixture control over another directory search. Respect approval and scope.\n")
+    let obligations = &packet["task_obligations"];
+    let absent_test = if brief.absent_test.is_some()
+        && brief.next_coder_turn == "work"
+        && obligations["required_diagnostic_read"].is_null()
+        && obligations["required_recheck"].is_null()
+        && obligations["report_repair"].is_null()
+    {
+        "A native read found absent_test missing. Within scope and approval, create it before dependent checks. Offer one concrete case and its fixture control.\n"
     } else {
-        String::new()
+        ""
     };
     let observed_cli = if brief.observed_cli.is_some() {
         crate::tui::agent::task_obligations::OBSERVED_CLI_GUIDANCE

@@ -1619,8 +1619,11 @@ call ID of a pending test. It requires a correlated native read error with
 the runtime's `absent_declared_artifact` marker. The runtime checks for
 `NotFound` using symlink metadata, so a dangling link or a non-directory
 parent still requires diagnosis. A later attempted read or successful edit
-of that path replaces the observation. During ordinary work, both roles can
-use the hint to plan creation before a check that depends on the file.
+of that path replaces the observation. An approval barrier or an explicit
+edit scope excluding the path suppresses this creation hint for both roles.
+During ordinary work, both roles can use it to plan creation before a check
+that depends on the file. The Observer receives it in the decision brief.
+The Coder's shared task JSON occupies a separate line from follow-up guidance.
 
 An action command clears both observations. Refused tool calls and pending
 approvals provide no new observation. These hints grant no approval, edit or

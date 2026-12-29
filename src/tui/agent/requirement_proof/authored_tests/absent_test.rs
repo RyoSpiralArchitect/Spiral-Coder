@@ -160,6 +160,32 @@ mod tests {
         let observer =
             crate::observer_action::intervention::prompt(&json!({"task_obligations":facts}));
         assert!(observer.contains(TEST) && observer.contains("absent_test"));
+        let brief: Value = serde_json::from_str(observer.lines().nth(1).unwrap()).unwrap();
+        assert_eq!(brief["absent_test"], expected);
+        for turn in ["work", "report_only", "exhausted"] {
+            let observer = crate::observer_action::intervention::prompt(&json!({
+                "task_obligations":facts,"work_budget":{"next_coder_turn":turn}
+            }));
+            assert_eq!(
+                observer.contains("create it before dependent checks"),
+                turn == "work"
+            );
+            assert_eq!(observer.matches("call-1").count(), 1);
+        }
+        for field in [
+            "required_diagnostic_read",
+            "required_recheck",
+            "report_repair",
+        ] {
+            let mut packet =
+                json!({"task_obligations":facts, "work_budget":{"next_coder_turn":"work"}});
+            packet["task_obligations"][field] = json!("active");
+            let text = crate::observer_action::intervention::prompt(&packet);
+            assert!(
+                !text.contains("create it before dependent checks"),
+                "{field}"
+            );
+        }
         assert!(!prompt(contract(1)).contains("author this test"));
         assert!(!prompt(contract(2).with_recheck(Some(CHECK.into()))).contains("author this test"));
         for (tool, args, output) in [
@@ -190,5 +216,44 @@ mod tests {
         }
         m.extend(task());
         assert!(view(&m).is_null());
+    }
+
+    #[test]
+    fn a_missing_test_does_not_prompt_an_out_of_scope_or_unapproved_write() {
+        let mut m = task();
+        result(
+            &mut m,
+            "read_file",
+            json!({"path":TEST}),
+            &format!("ERROR reading '{TEST}': missing"),
+            true,
+        );
+        assert!(view(&m).is_object());
+        for path in [TEST, "guide.md"] {
+            let mut scoped = m.clone();
+            scoped[0]["content"] = json!(format!(
+                "Allowed paths only:\n- {path}\n\n{}",
+                m[0]["content"].as_str().unwrap()
+            ));
+            assert_eq!(view(&scoped).is_object(), path == TEST);
+        }
+        for output in ["Awaiting approval", "REJECTED BY USER"] {
+            let mut held = m.clone();
+            result(
+                &mut held,
+                "write_file",
+                json!({"path":TEST,"content":"x"}),
+                output,
+                false,
+            );
+            assert!(view(&held).is_null());
+            let facts = task_obligations::project(&held, None);
+            assert!(facts
+                .task_requirements
+                .pending_artifact_paths
+                .iter()
+                .any(|p| p == TEST));
+            assert_eq!(facts.pending_exact_checks, vec![CHECK]);
+        }
     }
 }

@@ -226,8 +226,16 @@ mod tests {
             facts.task_requirements.pending_artifact_paths,
             initial.task_requirements.pending_artifact_paths
         );
+        let coder = task_obligations::prompt_for(&facts, &m).unwrap();
+        let row = coder.lines().find(|line| line.starts_with('{')).unwrap();
+        let packet: Value =
+            serde_json::from_str(row).expect("guidance must stay outside the JSON line");
+        assert_eq!(
+            packet["task_requirements"]["authored_tests"]["observed_cli"],
+            view(&m)
+        );
         for prompt in [
-            task_obligations::prompt_for(&facts, &m).unwrap(),
+            coder,
             crate::observer_action::intervention::prompt(&json!({"task_obligations":facts})),
         ] {
             assert!(
