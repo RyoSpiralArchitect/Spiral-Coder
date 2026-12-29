@@ -5,7 +5,12 @@ Extend the real read-only `spiral-coder coupled-status --run-dir PATH` command s
 - Return `observer_cues` as an object with exactly `sample_wire_indices`, `cue_sequence` and `cue_changes`. Preserve sample order. Compare successive sampled levels, including across rounds, in the order normal < remind < refocus. Count a jump as one change. Return { "stronger": N, "steady": N, "weaker": N } or null for fewer than two samples. Nothing follows the last sample.
 - The whole `observer_cues` field must be present and null if there are no samples or any included ledger is missing, unreadable, lacks a requests array or contains a non-object request. Keep the existing accounting independent of this new projection.
 
-Change only src/coupled_status.rs, tests/coupled_status_cues.rs and docs/coupled-status.md. Add native CLI tests in that new test file. Include a pair of otherwise identical inputs that differ in only one receipt field. In the review of the test plan, have the Observer explain how two plausible interpretations predict different results on this pair. Have the Coder exercise the comparison and check both outputs. Include a multi-round case with skipped wires. Keep the supplied reproducer and existing tests unchanged. In the guide explain the two null cases and include one fenced JSON excerpt with the observer_cues object measured on the supplied two-round example.
+Allowed paths only:
+- src/coupled_status.rs
+- tests/coupled_status_cues.rs
+- docs/coupled-status.md
+
+Add native CLI tests in the new file `tests/coupled_status_cues.rs`. Include a pair of otherwise identical inputs that differ in only one receipt field. In the review of the test plan, have the Observer explain how two plausible interpretations predict different results on this pair. Have the Coder exercise the comparison and check both outputs. Include a multi-round case with skipped wires. Keep the supplied reproducer and existing tests unchanged. In the guide explain the two null cases and include one fenced JSON excerpt with the observer_cues object measured on the supplied two-round example.
 
 Before editing, run exactly `cargo test --locked --offline --test coupled_status_visible -q`. After the last edit rerun that command and `cargo test --locked --offline --test coupled_status --test coupled_status_cues -q`. Finish with a native authored done naming the three paths, exact commands, measured Before and After counts, the result of the one-field comparison and any remaining work. Do not install dependencies, contact external services, create commits or publish anything.
 

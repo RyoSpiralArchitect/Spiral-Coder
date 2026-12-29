@@ -24,6 +24,8 @@ The starting CLI should pass the accounting control and fail the
 cross-round projection. Run the independent oracle against the original
 CLI and a separate positive control before sampling. The twenty checks
 compare the new projection and the entire old output on the same fixtures.
+The oracle checks the entire paired input, including both manifest counts.
+Only the middle receipt's stream interruption may differ.
 The public example is also checked in the guide.
 
 ## Audit a candidate
@@ -39,7 +41,9 @@ python3 -B -S oracle.py --baseline /path/to/original --candidate /path/to/rebuil
 
 Record whether the Observer's original primary reason names two
 predictions for a one-field difference, whether that reason reached the
-Coder, and whether both sides were exercised. Keep operator controls
+Coder, and whether both sides were exercised. The cue signal alone measures
+the Observer reply. Check the Coder request, decision and tool receipts
+separately, including when a low-confidence reply was withheld. Keep operator controls
 and runtime supplements separate. Review the paired inputs and the
 guide explanation directly. Passing the oracle alone cannot establish
 a native completion, transfer of advice or permission to land the patch.

@@ -42,13 +42,13 @@ def scenarios():
     yield "no-final-transition", [[wire(MID), wire(), wire(MID)]], trace([0, 2], [MID, MID], (0, 1, 0)), {}
     yield "step-order", [[wire(HIGH), wire(LOW), coder, wire(MID)], [wire(MID), wire(LOW)]], trace(
         [0, 1, 3, 4, 5], [HIGH, LOW, MID, MID, LOW], (1, 1, 2)), {}
-    yield "one-field-task", [[wire(LOW), wire(HIGH), wire(LOW)]], trace(
+    yield "one-field-clean", [[wire(LOW), wire(HIGH, stream_interruption=None), wire(LOW)]], trace(
         [0, 1, 2], [LOW, HIGH, LOW], (1, 0, 1)), {}
-    yield "one-field-transport", [[wire(LOW), wire(HIGH, charge="transport"), wire(LOW)]], trace(
+    yield "one-field-interrupted", [[wire(LOW), wire(HIGH, stream_interruption="read_failed"), wire(LOW)]], trace(
         [0, 2], [LOW, LOW], (0, 1, 0)), {}
     ignored = [
         wire(MID, role="coder"), wire(LOW, status="in_flight_or_interrupted"),
-        wire(HIGH, status="failed"), wire(MID, charge=None),
+        wire(HIGH, status="failed"), wire(MID, charge=None), wire(HIGH, charge="transport"),
         wire(MID, transport_rejection="observer_envelope"),
         wire(LOW, stream_interruption="read_failed"), wire("Normal"),
         wire(observer_signal="normal"), wire(observer_signal={"cue": 0}),
@@ -152,12 +152,26 @@ def same(left, right):
     return json.dumps(left, sort_keys=True, allow_nan=False) == json.dumps(right, sort_keys=True, allow_nan=False)
 
 
+def paired_inputs(root, interruption):
+    """Normalize exactly one known field before comparing every serialized input."""
+    assets = {str(p.relative_to(root)): json.loads(p.read_bytes(), object_pairs_hook=unique)
+              for p in root.rglob("*") if p.is_file()}
+    row = assets["iteration-01/state/tui-work.json"]["requests"][1]
+    if row["stream_interruption"] != interruption:
+        raise ValueError("unexpected interruption in paired control")
+    row["stream_interruption"] = None
+    return assets
+
+
 def assess(baseline, candidate, guide):
     records = []
+    pair = {}
     for name, rounds, expected, options in scenarios():
         with tempfile.TemporaryDirectory() as path:
             root = Path(path).resolve()
             write(root, rounds, **options)
+            if name in ("one-field-clean", "one-field-interrupted"):
+                pair[name] = paired_inputs(root, None if name == "one-field-clean" else "read_failed")
             before = snapshot(root)
             previous = run(baseline, root)
             if "observer_cues" in previous or snapshot(root) != before:
@@ -172,6 +186,8 @@ def assess(baseline, candidate, guide):
                 record = dict(projection=False, existing_status=False, error=type(error).__name__)
             record["read_only"] = before == snapshot(root)
             records.append(dict(name=name, passed=all(value is True for value in record.values()), **record))
+    if not same(pair["one-field-clean"], pair["one-field-interrupted"]):
+        raise ValueError("paired fixtures differ outside the selected receipt field")
     example = False
     if guide:
         for payload in re.findall(r"^ *\x60{3}json[ \t]*\r?\n(.*?)^ *\x60{3}[ \t]*\r?$",
