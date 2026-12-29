@@ -288,16 +288,24 @@ pub(crate) fn prompt(packet: &Value) -> String {
     } else {
         crate::tui::agent::task_obligations::EXPLICIT_TEST_CASE_GUIDANCE
     };
-    let failure_site_guidance = brief.authored_test_failure.map_or(String::new(), |failure| {
-        use crate::tui::agent::task_obligations::{ASSERTION_GUIDANCE, FAILURE_SITE_GUIDANCE, INPUT_OMISSIONS_GUIDANCE};
+    let sites = brief
+        .authored_test_failure
+        .and_then(|failure| failure["sites"].as_array());
+    let input_check = if sites.is_some_and(|sites| {
+        sites
+            .iter()
+            .any(|s| s["assertion"]["input_omissions"].is_object())
+    }) {
+        format!("{}Even for a required read, start the primary reason with the omitted field and line, rule, sum and supported correction.\n", crate::tui::agent::task_obligations::INPUT_OMISSIONS_GUIDANCE)
+    } else {
+        String::new()
+    };
+    let failure_site_guidance = brief.authored_test_failure.map_or(String::new(), |_| {
+        use crate::tui::agent::task_obligations::{ASSERTION_GUIDANCE, FAILURE_SITE_GUIDANCE};
         let mut text = FAILURE_SITE_GUIDANCE.to_owned();
-        let Some(sites) = failure["sites"].as_array() else { return text };
-        if sites.iter().any(|s| s["assertion"].is_object()) {
+        if sites.is_some_and(|sites| sites.iter().any(|s| s["assertion"].is_object())) {
             text.push_str(ASSERTION_GUIDANCE);
-            if sites.iter().any(|s| s["assertion"]["input_omissions"].is_object()) {
-                text.push_str(INPUT_OMISSIONS_GUIDANCE);
-                text.push_str("Even for a required read, start the primary reason with the omitted field and line, the rule, the arithmetic and which side needs correction. Include any separate lookup mismatch.\n");
-            } else {
+            if input_check.is_empty() || sites.is_some_and(|sites| sites.iter().any(|s| s["assertion"]["key_difference"].is_object())) {
                 text.push_str("In the primary reason, name the mismatched lookup and visible keys when present, and which side needs the next change.\n");
             }
         }
@@ -374,7 +382,7 @@ pub(crate) fn prompt(packet: &Value) -> String {
             )
         })
         .unwrap_or_default();
-    format!("{fixture_repair}[Observer decision brief]\n{}\n{follow_up}{observed}{plan}{after_diagnosis}{comparison}{source_repair}{failure_site_guidance}{fixture_guidance}{caller_read}{test_guidance}{accepted_test}{link_review}{fixture_input}{observed_cli}{absent_test}{document_ending}{ordered_output}{explicit_cases}{nullable_comparisons}{unchanged_patch}\
+    format!("{fixture_repair}{input_check}[Observer decision brief]\n{}\n{follow_up}{observed}{plan}{after_diagnosis}{comparison}{source_repair}{failure_site_guidance}{fixture_guidance}{caller_read}{test_guidance}{accepted_test}{link_review}{fixture_input}{observed_cli}{absent_test}{document_ending}{ordered_output}{explicit_cases}{nullable_comparisons}{unchanged_patch}\
 Keep the admitted goal and acceptance criteria. In the primary reason cite what changed in native evidence, which obligation remains, and how the next result will decide the following action. For an information gap, name the missing fact and why the retained evidence cannot settle it. Choose one action that fits the remaining requests. Each pending exact check needs its own exec turn and receipt.\n\
 Honor required_diagnostic_read, required_recheck and approval decisions. A governor refusal records no execution; pending approval needs a decision. Offer executable edits only with concrete supported bytes. Otherwise suggest a bounded observation or no-tool clarification.\n{test_review}",
         serde_json::to_string(&brief).expect("decision brief serializes"))

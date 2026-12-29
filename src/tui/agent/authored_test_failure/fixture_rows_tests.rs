@@ -31,14 +31,17 @@ fn project(text: &str, task: &str, left: &str, right: &str) -> Value {
 }
 
 fn expected() -> Value {
-    json!({"field":"tier","explicit_at":{"free":[4,8],"paid":[9]},"absent_at":[5]})
+    json!({"field":"tier","explicit_at":{"free":[4,8],"paid":[9]},"absent_at":[5],
+        "if_default":{"value":"free","explicit_plus_absent":"2 + 1 = 3","matches_operand":"left"}})
 }
 
 #[test]
 fn quotes_only_named_inputs_from_the_matching_test_and_preserves_operand_order() {
     assert_eq!(project(INPUT, TASK, "Number(3)", "2"), expected());
     let reversed = INPUT.replace(r#"output["free"], 2"#, r#"2, output["free"]"#);
-    assert_eq!(project(&reversed, TASK, "2", "Number(3)"), expected());
+    let mut reversed_result = expected();
+    reversed_result["if_default"]["matches_operand"] = json!("right");
+    assert_eq!(project(&reversed, TASK, "2", "Number(3)"), reversed_result);
     for (left, right) in [
         ("2", "Number(3)"),
         ("Null", "2"),
@@ -55,6 +58,27 @@ fn quotes_only_named_inputs_from_the_matching_test_and_preserves_operand_order()
     ] {
         assert!(project(INPUT, task, "3", "2").is_null());
     }
+}
+
+#[test]
+fn count_check_needs_a_unique_lookup_label_and_both_printed_counts() {
+    let key = |k: &str| INPUT.replace(r#"output["free"]"#, &format!(r#"output["stats"]["{k}"]"#));
+    assert_eq!(project(&key("free_accounts"), TASK, "3", "2"), expected());
+    let mut rows_only = expected();
+    rows_only.as_object_mut().unwrap().remove("if_default");
+    for k in ["unfree", "free_paid", "accounts", "paid"] {
+        assert_eq!(project(&key(k), TASK, "3", "2"), rows_only, "{k}");
+    }
+    assert_eq!(project(INPUT, TASK, "4", "2"), rows_only);
+    let wrong_subtotal = INPUT.replace("], 2);", "], 3);");
+    assert_eq!(project(&wrong_subtotal, TASK, "4", "3"), rows_only);
+    let two_absent = INPUT.replace(
+        r#"{"name":"paid"}"#,
+        "{\"name\":\"paid\"},\n{\"name\":\"two\"}",
+    );
+    let check = project(&two_absent, TASK, "4", "2");
+    assert_eq!(check["if_default"]["explicit_plus_absent"], "2 + 2 = 4");
+    assert_eq!(check["absent_at"], json!([5, 6]));
 }
 
 #[test]
@@ -164,6 +188,11 @@ fn both_roles_receive_the_same_pre_read_hint_without_credit_or_stale_source() {
     let coder = task_obligations::prompt(&m, Some(CHECK), Some(root)).unwrap();
     for s in [observer, coder] {
         assert!(s.contains("Audit assertion.input_omissions") && s.contains(r#""absent_at":[5]"#));
+        assert!(s.contains("2 + 1 = 3"));
+        assert!(
+            s.find("Audit assertion.input_omissions").unwrap()
+                < s.find(r#""absent_at":[5]"#).unwrap()
+        );
     }
     let advisory = json!(task_obligations::project_advisory(
         &m,

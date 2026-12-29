@@ -23,7 +23,7 @@ fn name(literal: &syn::LitStr) -> Option<String> {
         .then_some(text)
 }
 
-fn index(expr: &Expr) -> Option<(&Expr, String)> {
+pub(super) fn index(expr: &Expr) -> Option<(&Expr, String)> {
     let Expr::Index(i) = expr else { return None };
     let Expr::Lit(literal) = i.index.as_ref() else {
         return None;

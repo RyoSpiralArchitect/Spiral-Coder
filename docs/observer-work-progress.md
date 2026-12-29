@@ -186,6 +186,10 @@ comparing the two operands. A name in a different column can be misleading.
 Even when a diagnostic read must come first, Observer should pass the field,
 line, rule, arithmetic and proposed correction in its primary reason. Keep the
 control that exercises omission and investigate other failures separately.
+When both numbers fit the same omission, the conditional calculation shows
+the sum and its matching operand. Check its premise against the original
+request. An expectation introduced in a new test cannot by itself establish
+that a public field must exist.
 
 Several Rust tests can panic in a different order each run. For up to four
 reported sites in one declared test file, the native runner pairs each

@@ -2345,6 +2345,12 @@ lines from preceding `json!` array literals in direct setup expressions.
 Objects must share keys with just one variation in field presence. The key
 and explicit string labels must be short identifiers in the human task.
 A present null, dynamic value or unrecognized label suppresses the hint.
+The optional `if_default` comparison requires exactly one explicit value
+as a whole underscore-delimited word in the counted lookup. The smaller
+operand must equal its explicit row count and the larger must also include
+all absent rows. The comparison records that `value`, the addition in
+`explicit_plus_absent` and which printed side it fits in `matches_operand`.
+It does not infer a default from the task or decide which side is correct.
 These lines describe source inputs. They confer no knowledge of runtime
 data flow, expected count, edit authority or check credit.
 

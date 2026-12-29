@@ -13,6 +13,41 @@ pub(in super::super) struct Omissions {
     field: String,
     absent_at: Vec<usize>,
     explicit_at: BTreeMap<String, Vec<usize>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    if_default: Option<CountCheck>,
+}
+
+#[derive(Debug, Serialize)]
+struct CountCheck {
+    value: String,
+    explicit_plus_absent: String,
+    matches_operand: &'static str,
+}
+
+impl Omissions {
+    /// Ask about one concrete alternative, without inferring a default from
+    /// prose. Require a whole label in the lookup and a fit to BOTH operands.
+    fn count_check(&self, lookup: &Expr, pair: &Comparison) -> Option<CountCheck> {
+        let (_, key) = json_keys::index(lookup)?;
+        let (left, right) = (number(&pair.left)?, number(&pair.right)?);
+        let missing = self.absent_at.len() as u64;
+        if left.abs_diff(right) != missing {
+            return None;
+        }
+        let mut candidates = self
+            .explicit_at
+            .iter()
+            .filter(|(label, _)| key.split('_').any(|word| word == label.as_str()));
+        let (label, lines) = candidates.next()?;
+        if candidates.next().is_some() || lines.len() as u64 != left.min(right) {
+            return None;
+        }
+        Some(CountCheck {
+            value: label.clone(),
+            explicit_plus_absent: format!("{} + {missing} = {}", lines.len(), left.max(right)),
+            matches_operand: if left > right { "left" } else { "right" },
+        })
+    }
 }
 
 type Fields = BTreeMap<String, Vec<TokenTree>>;
@@ -87,6 +122,7 @@ impl Inputs {
             field: field.clone(),
             absent_at: Vec::new(),
             explicit_at: BTreeMap::new(),
+            if_default: None,
         };
         for (line, fields) in &self.rows {
             let Some(tokens) = fields.get(field) else {
@@ -184,14 +220,17 @@ pub(super) fn project(file: &syn::File, site: &Site, task: &str) -> Option<Omiss
                     },
                     _ => None,
                 };
-                let anchored = match (literal(args.first()?), literal(args.get(1)?)) {
-                    (Some(n), None) => number(&pair.left) == Some(n),
-                    (None, Some(n)) => number(&pair.right) == Some(n),
-                    _ => false,
+                if args.len() != 2 {
+                    return None;
+                }
+                let lookup = match (literal(&args[0]), literal(&args[1])) {
+                    (Some(n), None) if number(&pair.left) == Some(n) => &args[1],
+                    (None, Some(n)) if number(&pair.right) == Some(n) => &args[0],
+                    _ => return None,
                 };
-                return (anchored && args.len() == 2)
-                    .then(|| inputs.contrast(task))
-                    .flatten();
+                let mut rows = inputs.contrast(task)?;
+                rows.if_default = rows.count_check(lookup, pair);
+                return Some(rows);
             }
             Stmt::Local(local) if local.attrs.is_empty() => {
                 if let Some(init) = &local.init {
