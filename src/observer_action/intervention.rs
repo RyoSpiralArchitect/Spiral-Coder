@@ -304,6 +304,12 @@ pub(crate) fn prompt(packet: &Value) -> String {
     } else {
         ""
     };
+    let absent = &packet["task_obligations"]["task_requirements"]["authored_tests"]["absent_test"];
+    let absent_test = if absent.is_object() {
+        format!("Quoted absent_test {absent}. A native read found this declared test missing. After mandatory recovery, prioritize creating it before a check that needs it. Prefer one concrete case and its fixture control over another directory search. Respect approval and scope.\n")
+    } else {
+        String::new()
+    };
     let observed_cli = if brief.observed_cli.is_some() {
         crate::tui::agent::task_obligations::OBSERVED_CLI_GUIDANCE
     } else {
@@ -343,7 +349,7 @@ pub(crate) fn prompt(packet: &Value) -> String {
             )
         })
         .unwrap_or_default();
-    format!("{fixture_repair}[Observer decision brief]\n{}\n{follow_up}{observed}{plan}{after_diagnosis}{comparison}{source_repair}{failure_site_guidance}{fixture_guidance}{caller_read}{test_guidance}{accepted_test}{link_review}{fixture_input}{observed_cli}{document_ending}{ordered_output}{explicit_cases}{nullable_comparisons}{unchanged_patch}\
+    format!("{fixture_repair}[Observer decision brief]\n{}\n{follow_up}{observed}{plan}{after_diagnosis}{comparison}{source_repair}{failure_site_guidance}{fixture_guidance}{caller_read}{test_guidance}{accepted_test}{link_review}{fixture_input}{observed_cli}{absent_test}{document_ending}{ordered_output}{explicit_cases}{nullable_comparisons}{unchanged_patch}\
 Keep the admitted goal and acceptance criteria. In the primary reason cite what changed in native evidence, which obligation remains, and how the next result will decide the following action. For an information gap, name the missing fact and why the retained evidence cannot settle it. Choose one action that fits the remaining requests. Each pending exact check needs its own exec turn and receipt.\n\
 Honor required_diagnostic_read, required_recheck and approval decisions. A governor refusal records no execution; pending approval needs a decision. Offer executable edits only with concrete supported bytes. Otherwise suggest a bounded observation or no-tool clarification.\n{test_review}",
         serde_json::to_string(&brief).expect("decision brief serializes"))

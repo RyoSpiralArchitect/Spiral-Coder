@@ -148,9 +148,16 @@ impl Contract {
             ),
             super::ActivePlan::CloseoutOnly(_) => {}
         }
+        if let Some(absent) = requirements
+            .authored_tests
+            .as_ref()
+            .and_then(|tests| tests.absent_test.as_ref())
+        {
+            prompt.push_str(&format!("\nThe last native read marked {} absent. When ready, author this test with write_file before a check that depends on it. Use the existing fixture and observed_cli when applicable. If blocked, identify the specific missing fact. Respect scope, approval and recovery constraints.", json!(absent.path)));
+        }
         if self.coder_requests_remaining == Some(2) && requirements.pending_baselines.is_empty() {
             prompt.push_str(
-                "\nLast work call before the report. Prefer a check that measures the current edits or one self-contained change. Avoid leaving half an edit that requires a later patch to compile. Carry unverified work into the report.",
+                "\nLast work call before the report. Prefer one self-contained change or a check whose inputs are ready. Avoid leaving half an edit that requires a later patch to compile. Carry unverified work into the report.",
             );
         }
         prompt

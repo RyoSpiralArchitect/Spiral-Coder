@@ -209,7 +209,7 @@ impl RecoveryWorkspace<'_> {
     }
 }
 
-pub(super) fn marked_absent_declared_artifact(message: &Value) -> bool {
+pub(in crate::tui::agent) fn marked_absent_declared_artifact(message: &Value) -> bool {
     message[super::METADATA_KEY]["absent_declared_artifact"] == true
 }
 

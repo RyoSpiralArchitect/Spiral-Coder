@@ -88,12 +88,14 @@ pub(super) fn project(
         let Some(output) = result["content"].as_str() else {
             continue;
         };
+        // A refused batch can contain a read of this very file. It observed nothing.
+        if !exec_may_have_run(output) || output.trim_start().starts_with("Awaiting approval") {
+            continue;
+        }
         let Ok(args) = serde_json::from_str::<Value>(&call.arguments) else {
             continue;
         };
         if call.name == "exec"
-            && exec_may_have_run(output)
-            && !output.starts_with("Awaiting approval")
             && args["command"]
                 .as_str()
                 .is_some_and(|cmd| context.classify(cmd).kind == ExecKind::Action)
@@ -183,6 +185,30 @@ mod tests {
             Some("/project")
         ))["task_requirements"]["authored_tests"]["observed_cli"]
             .clone()
+    }
+
+    #[test]
+    fn a_refused_read_is_not_a_new_observation_of_the_cli() {
+        let mut m = task();
+        read(&mut m, EXISTING, SOURCE);
+        let initial = view(&m);
+        assert!(initial.is_object());
+        for error in [
+            "GOVERNOR BLOCKED\nMultiple tool calls detected (3).",
+            "REJECTED BY USER",
+            "Awaiting approval",
+        ] {
+            result(
+                &mut m,
+                "retry",
+                "read_file",
+                json!({"path":EXISTING}),
+                error,
+            );
+            assert_eq!(view(&m), initial);
+        }
+        read(&mut m, EXISTING, "fn updated() {}\n");
+        assert!(view(&m).is_null());
     }
 
     #[test]

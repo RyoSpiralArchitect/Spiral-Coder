@@ -1611,9 +1611,20 @@ While a declared Rust integration test is unwritten and the baseline is
 ready, `authored_tests.observed_cli` can carry the Cargo environment key from
 a sibling integration test. The projection uses a complete native read of
 up to 16 KiB, records the path, call ID and line of `Command::new(env!(...))`,
-and omits the hint when different launch keys are observed. A subsequent
-read or edit replaces the old observation and an action command clears it.
-This is a syntactic example for both roles. It grants no verification credit.
+and omits the hint when different launch keys are observed. A later attempted
+read or successful edit of the same file supersedes the example.
+
+After the baseline, `authored_tests.absent_test` can carry the path and read
+call ID of a pending test. It requires a correlated native read error with
+the runtime's `absent_declared_artifact` marker. The runtime checks for
+`NotFound` using symlink metadata, so a dangling link or a non-directory
+parent still requires diagnosis. A later attempted read or successful edit
+of that path replaces the observation. During ordinary work, both roles can
+use the hint to plan creation before a check that depends on the file.
+
+An action command clears both observations. Refused tool calls and pending
+approvals provide no new observation. These hints grant no approval, edit or
+verification credit. Required diagnosis, rechecks and reporting retain priority.
 
 An Observer reply with a path-only edit for a declared test can be projected
 to `clarify` when the Coder has an eligible work turn. The same applies to

@@ -381,6 +381,7 @@ fn build_next_action_body(
         {
             // The decision brief already quotes the launcher and the test source.
             tests.remove("observed_cli");
+            tests.remove("absent_test");
             if let Some(source) = tests
                 .get_mut("review_source")
                 .and_then(serde_json::Value::as_object_mut)

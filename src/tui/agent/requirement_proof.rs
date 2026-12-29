@@ -733,7 +733,10 @@ pub(super) fn absent_declared_artifact(
     let Some(root) = tool_root else {
         return false;
     };
-    if path.is_empty() || std::fs::symlink_metadata(std::path::Path::new(root).join(path)).is_ok() {
+    if path.is_empty()
+        || !std::fs::symlink_metadata(std::path::Path::new(root).join(path))
+            .is_err_and(|error| error.kind() == std::io::ErrorKind::NotFound)
+    {
         return false;
     }
     project(messages, test_cmd)
