@@ -135,6 +135,38 @@ pub(super) fn mark(
     }
 }
 
+fn rejected_edit(action: &Value) -> bool {
+    action["freshness"] == "current"
+        && action["executed"] == true
+        && action["succeeded"] == false
+        && action["edit_outcome"] == "failed"
+}
+
+pub(crate) fn has_current_rejected_edit(packet: &Value) -> bool {
+    packet["execution_evidence"]["actions"]
+        .as_array()
+        .is_some_and(|actions| actions.iter().any(rejected_edit))
+}
+
+/// A recent receipt can describe an unsuccessful attempt. Its proposed
+/// additions are not observations. Older atomic rollbacks can also include
+/// numbered lines from the temporary buffer in the diagnostic.
+fn omit_unwritten_diff(action: &mut Value) {
+    if action["tool"] != "apply_diff" || !rejected_edit(action) {
+        return;
+    }
+    if let Some(args) = action["arguments"].as_object_mut() {
+        args.remove("diff");
+    }
+    if let Some((error, details)) = action["result"].as_str().and_then(|s| s.split_once('\n')) {
+        if error.starts_with(crate::file_tools::edit_preview::REJECTED_TRAILER)
+            && details.contains("input (before this hunk; diagnostic only)")
+        {
+            action["result"] = Value::String(error.to_owned());
+        }
+    }
+}
+
 /// Prompt view: remove historical outputs and duplicated UI digests so they
 /// cannot compete with newer native receipts. Keep the full packet for audit.
 pub(crate) fn observer_prompt_packet(packet: &Value) -> Value {
@@ -153,6 +185,7 @@ pub(crate) fn observer_prompt_packet(packet: &Value) -> Value {
         .filter(|a| a["freshness"] == "current")
         .map(|action| {
             let mut action = action.clone();
+            omit_unwritten_diff(&mut action);
             if action["call_id"].as_str() != input_call {
                 if let Some(obj) = action.as_object_mut() {
                     obj.remove("cargo_inputs");
@@ -197,6 +230,45 @@ mod tests {
             json!({"role":"tool","tool_call_id":id,"content":result}),
         ]);
     }
+    #[test]
+    fn observer_distinguishes_a_rejected_diff_from_a_current_read_on_resume() {
+        let failed = json!({
+            "call_id":"attempt","tool":"apply_diff","freshness":"current",
+            "executed":true,"succeeded":false,"edit_outcome":"failed",
+            "arguments":{"path":"status.rs","diff":"@@\n+never_written"},
+            "result":"ERROR: could not safely ignore trailing `*** End Patch`; no hunks applied. hunk 2: old block not found\nHunk 2 input (before this hunk; diagnostic only):\n3 | simulated_value"
+        });
+        let read = json!({
+            "call_id":"observed","tool":"read_file","freshness":"current",
+            "executed":true,"arguments":{"path":"status.rs"},"result":"3 | written"
+        });
+        let packet = json!({"execution_evidence":{"actions":[failed,read]}});
+        let projected = observer_prompt_packet(&packet);
+        let actions = &projected["execution_evidence"]["actions"];
+        assert_eq!(actions[1], read);
+        assert_eq!(actions[0]["arguments"], json!({"path":"status.rs"}));
+        assert_eq!(actions[0]["call_id"], "attempt");
+        assert!(actions[0]["result"].as_str().unwrap().contains("hunk 2"));
+        assert!(!projected.to_string().contains("simulated_value"));
+        assert_eq!(packet["execution_evidence"]["actions"][0], failed);
+        let mut missing = packet.clone();
+        let real_context = "ERROR: no hunks applied (hunk 1: old block not found).\nHunk 1 input (before this hunk; diagnostic only):\n3 | real_value";
+        missing["execution_evidence"]["actions"][0]["result"] = json!(real_context);
+        let after = observer_prompt_packet(&missing);
+        assert_eq!(
+            after["execution_evidence"]["actions"][0]["result"],
+            real_context
+        );
+        let mut partial = packet;
+        partial["execution_evidence"]["actions"][0]["edit_outcome"] = json!("changed");
+        partial["execution_evidence"]["actions"][0]["succeeded"] = json!(true);
+        let after = observer_prompt_packet(&partial);
+        assert_eq!(
+            after["execution_evidence"]["actions"],
+            partial["execution_evidence"]["actions"]
+        );
+    }
+
     #[test]
     fn current_receipt_supersedes_stale_history_through_resume_and_observer_prompt() {
         let mut messages = vec![json!({"role":"user","content":"Fix the receipt"})];

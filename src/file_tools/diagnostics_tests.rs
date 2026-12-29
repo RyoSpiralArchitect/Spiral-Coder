@@ -122,6 +122,26 @@ fn diagnostics_bound_long_unicode_lines_and_repeated_matches() {
 }
 
 #[test]
+fn rejected_trailer_repair_never_presents_a_staged_line_as_current_source() {
+    let content = "original\nkeep\nend\n";
+    let (dir, base) = fixture(content);
+    for rejected in ["missing", "keep"] {
+        // The second anchor is missing or became ambiguous only in memory.
+        let diff = format!(
+            "@@\n-original\n+unwritten\n+keep\n@@\n-{rejected}\n+replacement\n*** End Patch\n"
+        );
+        let (output, failed) = tool_apply_diff("sample.txt", &diff, Some(&base));
+        assert!(failed && output.contains("no hunks applied"), "{output}");
+        assert!(output.contains("1 | original"), "{output}");
+        assert!(!output.contains("unwritten"), "{output}");
+        assert_eq!(
+            std::fs::read_to_string(dir.path().join("sample.txt")).unwrap(),
+            content
+        );
+    }
+}
+
+#[test]
 fn partial_diff_keeps_only_accepted_hunks_and_labels_the_rejected_hunk_input() {
     let content = "before\nanchor\nseparator\nanchor\n";
     let (dir, base) = fixture(content);

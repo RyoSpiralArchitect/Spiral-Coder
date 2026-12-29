@@ -4,6 +4,7 @@ use agent::context_compaction::role_memory::reread::RereadHandoff;
 use std::hash::{Hash, Hasher};
 
 mod delivery;
+mod perspective;
 mod uncertain;
 mod work_return;
 pub(super) use delivery::take_delivery_window;
@@ -17,6 +18,7 @@ pub(super) use work_return::{
 pub(crate) struct ObserverAssistRequest {
     source_stamp: u64,
     pub(super) output: crate::observer_action::diagnostic::Output,
+    perspective: perspective::Perspective,
     original_prompt: String,
     repair_used: bool,
     repair_started: bool,
@@ -35,6 +37,7 @@ impl ObserverAssistRequest {
             source_stamp: source_stamp(app),
             original_prompt,
             output: Default::default(),
+            perspective: Default::default(),
             repair_used: false,
             repair_started: false,
             repairing_done: false,
@@ -50,6 +53,17 @@ impl ObserverAssistRequest {
     pub(super) fn for_reason(mut self, reason: &str) -> Self {
         self.terminal_diagnosis = reason == "blocked_terminal_diagnosis";
         self
+    }
+
+    pub(super) fn for_packet(
+        mut self,
+        packet: &serde_json::Value,
+        output: crate::observer_action::diagnostic::Output,
+        reason: &str,
+    ) -> Self {
+        self.output = output;
+        self.perspective = perspective::Perspective::for_packet(packet, output, reason);
+        self.for_reason(reason)
     }
 
     fn schedule_repair(&mut self, raw: &str, issue: &str, handoff: Option<&RereadHandoff>) -> bool {
@@ -404,8 +418,8 @@ pub(super) async fn send_next_action_assist(
         handle.abort();
     }
 
-    let mut request = ObserverAssistRequest::new(app, prompt.clone()).for_reason(reason_hint);
-    request.output = output;
+    let request =
+        ObserverAssistRequest::new(app, prompt.clone()).for_packet(&packet, output, reason_hint);
     app.observer_assist_request = Some(request);
     let budget = app.work_budget.clone();
     start_request(app, tx, prompt, label, budget).await;
@@ -438,10 +452,10 @@ async fn start_request(
         .messages
         .push(Message::new_streaming(Role::Assistant));
 
-    let output = app
+    let (output, perspective) = app
         .observer_assist_request
         .as_ref()
-        .map(|r| r.output)
+        .map(|r| (r.output, r.perspective))
         .unwrap_or_default();
     let cfg = next_action_config(&app.observer_cfg, app.observer_assist_max_tokens);
     let lang = app.lang.clone();
@@ -456,13 +470,7 @@ async fn start_request(
             use crate::config::ProviderKind;
             use crate::streaming::{stream_anthropic, stream_observer_action};
             let client = reqwest::Client::new();
-            let system = format!(
-                "You are Observer in next-action assist mode.\n\
-Consider the task objective, retained history, outstanding evidence and remaining requests.\n\
-Recommend one feasible next step or a handoff for a future continuation.\n\n\
-[Language]\n{}",
-                language_instruction(Some(&lang), &cfg.mode)
-            );
+            let system = perspective.system(language_instruction(Some(&lang), &cfg.mode));
             let messages = vec![
                 ChatMessage {
                     role: "system".to_string(),

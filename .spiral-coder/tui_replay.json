@@ -2371,6 +2371,99 @@
           "value": "end_line=30"
         }
       ]
+    },
+    {
+      "id": "observer-rejected-diff-after-read",
+      "prompt": "Keep the existing JSON keys when repairing the status report.",
+      "tags": [
+        "observer",
+        "evidence",
+        "recovery"
+      ],
+      "coder_messages": [
+        {
+          "role": "user",
+          "content": "Keep the existing JSON keys when repairing the status report."
+        },
+        {
+          "role": "assistant",
+          "content": "[error] Failed diff. Check what the source actually exports."
+        }
+      ],
+      "session_messages": [
+        {
+          "role": "user",
+          "content": "Keep the existing JSON keys when repairing the status report."
+        },
+        {
+          "role": "assistant",
+          "tool_calls": [
+            {
+              "id": "propose",
+              "function": {
+                "name": "apply_diff",
+                "arguments": "{\"path\":\"status.rs\",\"diff\":\"@@\\n let id = 1;\\n+let speculative = 3;\\n@@\\n-missing\\n+other\\n*** End Patch\"}"
+              }
+            }
+          ]
+        },
+        {
+          "role": "tool",
+          "tool_call_id": "propose",
+          "content": "ERROR: could not safely ignore trailing `*** End Patch`; no hunks applied. hunk 2: old block not found\nHunk 2 input (before this hunk; diagnostic only):\n2 | let speculative = 3;"
+        },
+        {
+          "role": "assistant",
+          "tool_calls": [
+            {
+              "id": "observe",
+              "function": {
+                "name": "read_file",
+                "arguments": "{\"path\":\"status.rs\"}"
+              }
+            }
+          ]
+        },
+        {
+          "role": "tool",
+          "tool_call_id": "observe",
+          "content": "[status.rs] (1 lines, 12 bytes)\nlet id = 1;\n"
+        }
+      ],
+      "observer_response": {
+        "summary": "The rejected edit is still unverified.",
+        "suggestions": [
+          {
+            "kind": "read",
+            "suggested_tool": "read_file",
+            "suggested_args": {
+              "path": "tests/status.rs"
+            },
+            "reason": "Compare the expected key with the latest read of status.rs.",
+            "confidence": 0.9
+          }
+        ]
+      },
+      "checks": [
+        {
+          "kind": "suggestion_parsed"
+        },
+        {
+          "kind": "hint_queued"
+        },
+        {
+          "kind": "coder_system_contains",
+          "value": "Compare the expected key"
+        },
+        {
+          "kind": "observer_prompt_contains",
+          "value": "\"arguments\":{\"path\":\"status.rs\"},\"call_id\":\"propose\",\"edit_outcome\":\"failed\""
+        },
+        {
+          "kind": "observer_prompt_contains",
+          "value": "let id = 1;"
+        }
+      ]
     }
   ]
 }

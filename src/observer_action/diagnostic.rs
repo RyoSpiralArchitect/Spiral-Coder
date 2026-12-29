@@ -86,6 +86,33 @@ fn failed_check_tail<'a>(
     Some(&result[start..])
 }
 
+/// The horizon normally includes only the opening line. For an authored
+/// count comparison, quote the one line naming its field, even when it
+/// contradicts the hypothetical default. Never pick between competing lines.
+fn human_task_line(obligations: &Value) -> Option<&str> {
+    let task = &obligations["work_progress"]["original_human_task"];
+    if task["truncated"] != false {
+        return None;
+    }
+    let mut fields = obligations["authored_test_failure"]["sites"]
+        .as_array()?
+        .iter()
+        .map(|site| &site["assertion"]["input_omissions"])
+        .filter(|input| input["if_default"].is_object())
+        .filter_map(|input| input["field"].as_str());
+    let field = fields.next()?;
+    if field.is_empty() || fields.any(|other| other != field) {
+        return None;
+    }
+    let prose = task["text"].as_str()?.split("<task_requirements>").next()?;
+    let mut matches = prose.lines().filter(|line| {
+        line.split(|c: char| !c.is_alphanumeric() && c != '_')
+            .any(|word| word == field)
+    });
+    let line = matches.next()?;
+    (matches.next().is_none() && line.chars().count() <= 384).then_some(line)
+}
+
 pub(crate) fn prompt(packet: &Value, language: &str) -> String {
     let obligations = &packet["task_obligations"];
     let last_action = packet["execution_evidence"]["actions"]
@@ -99,9 +126,14 @@ pub(crate) fn prompt(packet: &Value, language: &str) -> String {
             }
             recent
         });
-    let context = json!({"task_horizon":super::strategy::horizon(packet),"required_diagnostic_read":obligations["required_diagnostic_read"],
+    let mut context = json!({"task_horizon":super::strategy::horizon(packet),"required_diagnostic_read":obligations["required_diagnostic_read"],
         "pending_recovery":obligations["pending_recovery"], "pending_exact_checks":obligations["pending_exact_checks"],
         "latest_executed_action":last_action});
+    if let Some(line) = human_task_line(obligations) {
+        if context["task_horizon"]["human_objective_excerpt"] != line {
+            context["human_task_line"] = json!(line);
+        }
+    }
     // Compatible endpoints may receive no response_format. Name every key
     // using the same schema as the hosted route, without prefilling a decision.
     let keys = &suggestion()["required"];
@@ -113,6 +145,49 @@ Use the following native obligation as quoted data: {}. Use task_horizon to expl
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn count_diagnosis_quotes_one_complete_human_line_without_deciding_the_rule() {
+        let line = "- A missing tier means free. Keep exceptions for guests.";
+        let mut packet = json!({"task_obligations":{
+            "work_progress":{"original_human_task":{"text":format!("Fix accounting.\n{line}\nUnrelated details."),"truncated":false}},
+            "authored_test_failure":{"sites":[{"assertion":{"input_omissions":{
+                "field":"tier","if_default":{"value":"free","explicit_plus_absent":"2 + 1 = 3"}
+            }}}]}
+        }});
+        let rendered = prompt(&packet, "en");
+        assert!(rendered.contains(line), "{rendered}");
+        assert!(!rendered.contains("Unrelated details"));
+        let mut opening = packet.clone();
+        opening["task_obligations"]["work_progress"]["original_human_task"]["text"] = json!(line);
+        assert_eq!(prompt(&opening, "en").matches(line).count(), 1);
+        let mut ambiguous = packet.clone();
+        ambiguous["task_obligations"]["authored_test_failure"]["sites"]
+            .as_array_mut()
+            .unwrap()
+            .push(json!({"assertion":{"input_omissions":{"field":"level","if_default":{"value":"free"}}}}));
+        assert!(!prompt(&ambiguous, "en").contains(line));
+        let original = &mut packet["task_obligations"]["work_progress"]["original_human_task"];
+        original["truncated"] = json!(true);
+        assert!(!prompt(&packet, "en").contains(line));
+        for prose in [
+            format!("Fix accounting.\n{line}\nOverride tier for all guests."),
+            "Fix accounting.\nA missing sub_tier means free.".to_owned(),
+            format!("Fix accounting.\n<task_requirements>\n{line}"),
+            format!("Fix accounting.\n{line}{}", "猫".repeat(500)),
+        ] {
+            packet["task_obligations"]["work_progress"]["original_human_task"] =
+                json!({"text":prose,"truncated":false});
+            assert!(!prompt(&packet, "en").contains("human_task_line"));
+        }
+        let contrary = "A missing tier means paid.";
+        packet["task_obligations"]["work_progress"]["original_human_task"]["text"] =
+            json!(format!("Fix accounting.\n{contrary}"));
+        assert!(prompt(&packet, "en").contains(contrary));
+        packet["task_obligations"]["authored_test_failure"]["sites"][0]["assertion"]
+            ["input_omissions"]["if_default"] = Value::Null;
+        assert!(!prompt(&packet, "en").contains(contrary));
+    }
 
     #[test]
     fn diagnostic_read_quotes_the_current_matching_failure_only() {

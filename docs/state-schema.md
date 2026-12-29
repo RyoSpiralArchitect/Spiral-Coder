@@ -1934,6 +1934,25 @@ the previous provider error as context while preserving the underlying typed
 budget error. This transient error context is owned by the streaming call; it
 adds no persisted authority or completion evidence.
 
+### Reviewing a rejected edit
+
+The TUI and coupled runner choose the Observer's perspective when they
+assemble a next-action request. A general review with a current, executed,
+failed edit receipt tells the Observer to look at the Coder's attempt from
+outside, including when that attempt followed the Observer's own advice.
+Diagnostic reads, test reviews, terminal diagnoses and budget handoffs
+keep their existing system message. The selection stays with the request
+through repair and reconnection. It grants no tool access or proof.
+
+The Observer's prompt copy of a failed `apply_diff` keeps the target,
+call ID and failure but omits the proposed diff. On older receipts the
+prompt can also omit numbered excerpts from a temporary buffer after
+the tool reported that no hunks applied. The original packet and stored
+tool result remain available for audit. When a trailing patch marker
+requires an all-or-nothing repair, new failure diagnostics use the
+original file for context. A partial write from an ordinary diff still
+shows the skipped hunk's input, including previously accepted changes.
+
 ### Bounded Observer stream reconnection
 
 `events/observer_request/reconnect.rs` owns one optional reconnect per native
@@ -2353,6 +2372,16 @@ all absent rows. The comparison records that `value`, the addition in
 It does not infer a default from the task or decide which side is correct.
 These lines describe source inputs. They confer no knowledge of runtime
 data flow, expected count, edit authority or check credit.
+
+For a required diagnostic read with an `if_default` comparison, the
+Observer can receive an additional `human_task_line` inside the quoted
+obligation. It comes from the untruncated original human task before
+`<task_requirements>`. The field must be unambiguous and occur as a whole
+identifier on exactly one line of at most 384 characters. The prompt
+skips a line already present in the objective excerpt. Selection ignores
+the proposed default value, so a contrary rule can surface too. The
+Observer is asked to put the conditional calculation in the primary
+reason that accompanies the action. The summary remains separate.
 
 For multiple panics in a declared Rust test, the failed native tool message
 can include local `rust_assertion_rows`. At the workspace root, the executor

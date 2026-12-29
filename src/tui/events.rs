@@ -2396,9 +2396,11 @@ pub(crate) fn replay_observer_next_action_round(
         .unwrap_or("unclear")
         .to_string();
 
-    let mut request =
-        ObserverAssistRequest::new(app, observer_prompt.clone()).for_reason(reason_hint);
-    request.output = output;
+    let request = ObserverAssistRequest::new(app, observer_prompt.clone()).for_packet(
+        &packet,
+        output,
+        reason_hint,
+    );
     app.observer_assist_request = Some(request);
     app.observer_meta_mode = false;
     app.observer_next_action_mode = true;

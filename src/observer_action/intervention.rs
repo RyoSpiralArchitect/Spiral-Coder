@@ -296,7 +296,7 @@ pub(crate) fn prompt(packet: &Value) -> String {
             .iter()
             .any(|s| s["assertion"]["input_omissions"].is_object())
     }) {
-        format!("{}Even for a required read, start the primary reason with the omitted field and line, rule, sum and supported correction.\n", crate::tui::agent::task_obligations::INPUT_OMISSIONS_GUIDANCE)
+        format!("{}Even for a required read, start the primary reason with the omitted field and line. Put the sum and the conflicting expectation in suggestions[0].reason so they reach the Coder. Check the hypothesis against the quoted task. Keep it conditional if the rule or data flow is unclear.\n", crate::tui::agent::task_obligations::INPUT_OMISSIONS_GUIDANCE)
     } else {
         String::new()
     };

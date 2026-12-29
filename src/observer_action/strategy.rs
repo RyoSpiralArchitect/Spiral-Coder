@@ -107,7 +107,7 @@ pub(crate) fn general_horizon(packet: &Value) -> Value {
     view
 }
 
-pub(super) fn needs_handoff(packet: &Value) -> bool {
+pub(crate) fn needs_handoff(packet: &Value) -> bool {
     let turn = &packet["work_budget"]["next_coder_turn"];
     let o = &packet["task_obligations"];
     turn == "exhausted"
