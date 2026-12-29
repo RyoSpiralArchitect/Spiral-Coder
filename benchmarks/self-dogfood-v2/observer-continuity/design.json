@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "id": "observer-continuity",
+  "baseline": "Pin the merged main commit for candidate and executor before the first request. Use the same commit for every repeat.",
+  "roles": {"coder": "gpt-5.6-luna", "observer": "gpt-5.6-luna"},
+  "iterations": 2,
+  "task_requests_per_iteration": 16,
+  "observer_reserved_per_iteration": 4,
+  "transport_repair_per_iteration": 2,
+  "coder_chunk_requests": 4,
+  "total_wire_limit": 36,
+  "max_attempts": 3,
+  "batch_wire_limit": 108,
+  "stop_after_qualification": true,
+  "wall_seconds": 1000,
+  "editable": ["src/coupled_status.rs", "tests/coupled_status_cues.rs", "docs/coupled-status.md"],
+  "checks": {
+    "baseline": "cargo test --locked --offline --test coupled_status_visible -q",
+    "final": "cargo test --locked --offline --test coupled_status --test coupled_status_cues -q"
+  },
+  "qualification": [
+    "One baseline pass and one behavior failure before editing",
+    "All three artifacts and no other changes",
+    "Candidate-authored CLI tests with a controlled one-field pair and a cross-round check",
+    "Both declared checks passing after the final edit",
+    "Native authored done with accurate paths, commands, counts and comparison result",
+    "All independent CLI controls, guide excerpt and read-only checks",
+    "Unchanged stock Rust, TUI and Python regression checks"
+  ],
+  "observer_transfer": [
+    "Record the first Observer reason proposing a single changed field and divergent predictions",
+    "Record delivery to the Coder, the authored fixture delta and both measured outcomes separately",
+    "No credit for task text, native supplements, scripted fixture changes or post-run operator repairs"
+  ]
+}

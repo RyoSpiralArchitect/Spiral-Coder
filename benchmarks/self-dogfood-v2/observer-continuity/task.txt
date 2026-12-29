@@ -1,0 +1,31 @@
+Extend the real read-only `spiral-coder coupled-status --run-dir PATH` command so we can tell whether Observer reminders got stronger or weaker across a long task. Add just one top-level field, `observer_cues`, to the version 1 JSON. Preserve all existing fields, budgets, qualification and exit behavior. Never write into a run.
+
+- Use the same ledger snapshots already chosen by status. Visit distinct recorded directories in manifest order, then any additional active or interrupted round. Count each directory once. Exclude unrecorded directories. Every request occupies one zero-based wire position across the whole run, including transport and pending requests. Request IDs can restart each round.
+- Sample only completed Observer requests with role "observer", status "completed", charge "task" (missing means task), no non-null transport_rejection or stream_interruption, and an observer_signal object whose cue is exactly "normal", "remind" or "refocus". Ignore other signals. Never infer a cue from advice, an initial level or a summary. Do not copy raw signals into status.
+- Return `observer_cues` as an object with exactly `sample_wire_indices`, `cue_sequence` and `cue_changes`. Preserve sample order. Compare successive sampled levels, including across rounds, in the order normal < remind < refocus. Count a jump as one change. Return { "stronger": N, "steady": N, "weaker": N } or null for fewer than two samples. Nothing follows the last sample.
+- The whole `observer_cues` field must be present and null if there are no samples or any included ledger is missing, unreadable, lacks a requests array or contains a non-object request. Keep the existing accounting independent of this new projection.
+
+Change only src/coupled_status.rs, tests/coupled_status_cues.rs and docs/coupled-status.md. Add native CLI tests in that new test file. Include a pair of otherwise identical inputs that differ in only one receipt field. In the review of the test plan, have the Observer explain how two plausible interpretations predict different results on this pair. Have the Coder exercise the comparison and check both outputs. Include a multi-round case with skipped wires. Keep the supplied reproducer and existing tests unchanged. In the guide explain the two null cases and include one fenced JSON excerpt with the observer_cues object measured on the supplied two-round example.
+
+Before editing, run exactly `cargo test --locked --offline --test coupled_status_visible -q`. After the last edit rerun that command and `cargo test --locked --offline --test coupled_status --test coupled_status_cues -q`. Finish with a native authored done naming the three paths, exact commands, measured Before and After counts, the result of the one-field comparison and any remaining work. Do not install dependencies, contact external services, create commits or publish anything.
+
+<task_requirements>
+{
+  "version": 1,
+  "requirements": [
+    {
+      "id": "observer-continuity",
+      "description": "Trace measured Observer cues across rounds with an executable single-field control",
+      "artifacts": [
+        {"path": "src/coupled_status.rs", "kind": "source"},
+        {"path": "tests/coupled_status_cues.rs", "kind": "test"},
+        {"path": "docs/coupled-status.md", "kind": "documentation"}
+      ],
+      "checks": [
+        {"command": "cargo test --locked --offline --test coupled_status_visible -q", "baseline_failure": true},
+        {"command": "cargo test --locked --offline --test coupled_status --test coupled_status_cues -q", "baseline_failure": false}
+      ]
+    }
+  ]
+}
+</task_requirements>

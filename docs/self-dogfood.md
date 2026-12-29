@@ -20,6 +20,10 @@ adds a two-iteration case around the native `coupled-status` command. It uses
 a protected visible test, separate CLI oracles and a bounded Luna pair to
 measure recovery from a partial repair through an authored report.
 
+The [Observer continuity task](../benchmarks/self-dogfood-v2/observer-continuity/README.md)
+asks the pair to expose its own cue history through the public CLI and
+test one competing explanation by changing a single receipt field.
+
 ## From a baseline failure to a source edit
 
 After a failed Python unittest and a read of its test, Coder and Observer can
