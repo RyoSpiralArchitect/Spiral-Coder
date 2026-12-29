@@ -230,5 +230,56 @@ Replaying all 34 original G responses with two working directories
 relocated still produced the original 29 actions and `OK: blocked`.
 The last executor delivered all three original scalar mismatches to both
 roles at the first failure. After the later source read, it also supplied
-the test lookup and the JSON keys visible in the read. The effect of this
-information on fresh model decisions remains unmeasured.
+the test lookup and the JSON keys visible in the read.
+
+## First failure in G, paired continuations H and I
+
+[Paired receipts and controls](results-first-failure.json) record one
+continuation per executor. Each arm replayed the same 19 G responses, with
+only the command's working directory relocated at index 18. Both sandboxes
+had the same task, visible test and file contents. Native step 18 measured
+zero passes and three failures. We verified all three operand pairs and the
+next role before letting either arm contact the provider.
+
+Both roles used gpt-5.6-luna. The cap was 17 new attempts per arm. Each
+used 15 task attempts and no new transport attempts. Including the
+prefix, each ledger has 32 task and two transport attempts. Each ended
+**blocked** with the guide untouched and both final checks pending. Neither
+qualified. The table shows fresh requests and independent audit results.
+
+| Arm | Executor | Coder + Observer | Estimated input | Behavior | New tests | Extra controls |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| H | b02715b | 11 + 4 | 351,032 | 15/16 | 2/3 | 4/6 |
+| I | 6e0c563 | 10 + 5 | 334,954 | 15/16 | 1/3 | 3/6 |
+
+Both first Observer reasons reached Coder verbatim and both required
+reads ran at step 19. H named the three failure sites. I identified the
+omitted charge, but its separate summary misstated the operands. Neither
+primary reason connected the omission with the default and the count.
+Lines 61 and 65 set charge to task. Line 62 omits charge and therefore
+also counts as task. Line 66 explicitly sets transport. The correct
+accounting for these four inputs is three task and one transport.
+
+Both Coders read the implementation twice and changed it at step 22.
+The focused recheck at step 23 passed one of three tests. H then added
+two public output fields to satisfy its own test. This lifted the result
+to 2/3 while leaving the count mismatch. I attempted a change to the
+totals that failed to apply. Its Observer later suggested renaming a
+public key and using an accumulator that the failed edit had never added.
+That suggestion was not executed. Neither arm changed the authored test.
+
+The same three tests passed 0/3 on the baseline and 1/3 on both the
+earlier reference and the operator repair. Both candidates passed the
+visible tests, the three existing CLI tests, 27 TUI replays and 114 Python
+tests. Each failed the full Rust run, the measured guide check and the
+null report work case. In the separate six-test control both also missed
+a directory at the durable ledger path. I double-counted a finalized
+directory when the row recorded an incomplete task. The six-test control
+does not affect qualification.
+
+We also replayed all 34 original G responses against each executor with
+zero provider calls. Both reproduced the same 29 actions and final files.
+The input contrast increased the estimated total from 710,786 to 712,601
+tokens on that fixed transcript. The fresh suffixes followed different
+paths. Provider token counts were unavailable. One pair cannot establish
+a change in success rate or cost.

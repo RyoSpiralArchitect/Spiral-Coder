@@ -1,0 +1,311 @@
+{
+  "version": 1,
+  "id": "coupled-status-ledger-integrity-first-failure",
+  "mode": "G response replay followed by one fresh suffix per executor. No restart from scratch.",
+  "baseline_commit": "89f86a896252f318944accfdcf94fdce17fc7b31",
+  "model_both_roles": "gpt-5.6-luna",
+  "temperature": 0,
+  "limits": {
+    "replayed_per_arm": 19,
+    "provider_attempts_per_arm": 17,
+    "combined_provider_attempts": 34,
+    "attempts_used": 30
+  },
+  "hashes": {
+    "frozen/design.json": "56092207b54b7bae78993dcb949cdd426a4860230c3225268d0fbb54629dedd8",
+    "frozen/task.txt": "9035c4da04f73236e589ea7feb7823c26544b3da09da240c744f0a0ae48b36fc",
+    "frozen/native_work.json": "5d21beef81732d2144744aa3a36566e1907a75c99d44d7e1ec71925bf4e0dd60",
+    "frozen/oracle.py": "741ee63fa5514986726e65edac80ba8b76c0ae7f4964b97c11592fafb6270a7c",
+    "frozen/launch.py": "a3af76b71a4f4d68f9136852d49e85771b348cf5c6efc3788e06fc8b451d8095",
+    "candidate/tests/coupled_status_visible.rs": "aac0734fbfc4534a1f9f07683d425a354a7d751b0535dcef078b0ba771e9df53"
+  },
+  "protocol_sha256": "857b51db50ead4dfd0c6b8e6e956f2dd14354e38f91dc59b14a316f3a7af68e9",
+  "checkpoint": {
+    "native_step": 18,
+    "next_role": "observer",
+    "role_sequence_verified": true,
+    "relocated_cwd_indices": [
+      18
+    ],
+    "measured": {
+      "failure_events": 3,
+      "passed": 0,
+      "runner": "libtest",
+      "skipped": 0
+    },
+    "operands_by_line": {
+      "44": [
+        "Null",
+        "true"
+      ],
+      "89": [
+        "Number(2)",
+        "1"
+      ],
+      "69": [
+        "Number(3)",
+        "2"
+      ]
+    },
+    "hashes": {
+      "src/coupled_status.rs": "496f640435be4c6e1c19243cc5dca56b4ac9dd8845fdbe6f2517a8f54a68e2b9",
+      "tests/coupled_status_ledger.rs": "3f28d25fc3552ad50ba950a115bc502ea89de34292b9a35541d3dfd795b2705e",
+      "docs/coupled-status.md": "4da6a5e557a6c71aafefd8fe417223a87dbe19a1c500bc67baae36d3436f473a",
+      "tests/coupled_status_visible.rs": "aac0734fbfc4534a1f9f07683d425a354a7d751b0535dcef078b0ba771e9df53"
+    },
+    "isolated_read_denials": 13
+  },
+  "offline_G_replay": {
+    "provider_calls": 0,
+    "saved_responses_per_arm": 34,
+    "relocated_cwd_indices": [
+      18,
+      25
+    ],
+    "native_actions_per_arm": 29,
+    "actions_and_final_files_unchanged": true,
+    "estimated_input_tokens": {
+      "H_executor": 710786,
+      "I_executor": 712601
+    },
+    "end": "blocked",
+    "input_omissions": {
+      "field": "charge",
+      "absent_at": [
+        62
+      ],
+      "explicit_at": {
+        "task": [
+          61,
+          65
+        ],
+        "transport": [
+          66
+        ]
+      }
+    }
+  },
+  "arms": {
+    "H": {
+      "executor": "b02715b77d3c66a854da995175432978a44d5530",
+      "executor_sha256": "cf51d07f321dd708eb69d80af2416ff0e7efc29c4c1fe9029144f17c46437b28",
+      "wire_sha256": "95dc926a3e9da9ec99c3631eaa5e40da874bd1aa9222175d246e56faa4180446",
+      "patch_sha256": "24fc9a98947b86545631d64dc7a199f123567725d349dd8efcb4d0b1f0b8e776",
+      "audit_binary_sha256": "ddc34e850bb54ed53a37882941b608ab2336e91e26a30dd7251439b949a90d25",
+      "fresh_suffix": {
+        "attempts": 15,
+        "roles": {
+          "observer": 4,
+          "coder": 11
+        },
+        "charges": {
+          "task": 15,
+          "transport": 0
+        },
+        "status_200": 15,
+        "estimated_input_tokens": 351032,
+        "provider_usage": null,
+        "sum_request_ms": 112133
+      },
+      "mixed_run": {
+        "wire": 34,
+        "charges": {
+          "task": 32,
+          "transport": 2
+        },
+        "ledger_matches": true,
+        "native_termination": "blocked",
+        "outer_stop": "iteration_limit",
+        "executed_accepts": 4,
+        "last_edit_step": 27,
+        "required_checks_pending": [
+          "cargo test --locked --offline --test coupled_status_visible -q",
+          "cargo test --locked --offline --test coupled_status --test coupled_status_ledger -q"
+        ],
+        "qualified": false
+      },
+      "first_handoff": {
+        "reason_received_verbatim": true,
+        "summary_received_verbatim": false,
+        "named_omitted_field": false,
+        "connected_to_default_and_count": false,
+        "accepted_read_step": 19,
+        "native_read_performed": true,
+        "count_observation_shown_to_both": false
+      },
+      "native_edits_after_fork": [
+        {
+          "step": 22,
+          "target": "src/coupled_status.rs",
+          "outcome": "changed"
+        },
+        {
+          "step": 27,
+          "target": "src/coupled_status.rs",
+          "outcome": "changed"
+        }
+      ],
+      "focused_probes_including_checkpoint": [
+        {
+          "step": 18,
+          "passed": 0,
+          "failed": 3
+        },
+        {
+          "step": 23,
+          "passed": 1,
+          "failed": 2
+        },
+        {
+          "step": 28,
+          "passed": 2,
+          "failed": 1
+        }
+      ],
+      "fixture_changed_after_fork": false,
+      "guide_edited": false,
+      "independent": {
+        "behavior_passed": 15,
+        "behavior_total": 16,
+        "failed_cases": [
+          "null-report-work-missing",
+          "measured-doc-examples"
+        ],
+        "doc_passed": false,
+        "visible_passed": 2,
+        "existing_cli_passed": 3,
+        "authored_tests_passed": 2,
+        "authored_tests_failed": 1,
+        "stock_rust_passed": false,
+        "tui_passed": 27,
+        "python_passed": 114
+      },
+      "supplemental": {
+        "total": 6,
+        "passed": 4,
+        "failed_tests": [
+          "absent_or_null_report_work_is_missing_and_an_empty_array_is_known_zero",
+          "unreadable_durable_path_is_not_absent"
+        ]
+      }
+    },
+    "I": {
+      "executor": "6e0c563020c91d2e83d0e9d200b98be5376bd984",
+      "executor_sha256": "69f55f0d3f1140410d4cb250db4537c68851a194184a28e57db51e6163a53622",
+      "wire_sha256": "f21f3442eaf2d138cba3389f7aecc2ca54a45bd60d3b434eb8d1ab6696904a55",
+      "patch_sha256": "3674c271a0a79762a30ce75f39bd0ee04134f2f2848a2271dc3ca001e3414e62",
+      "audit_binary_sha256": "ac752a443da1cb7c5904750e213c9f2b78a5002735bcea0a8c7663c55e725328",
+      "fresh_suffix": {
+        "attempts": 15,
+        "roles": {
+          "observer": 5,
+          "coder": 10
+        },
+        "charges": {
+          "task": 15,
+          "transport": 0
+        },
+        "status_200": 15,
+        "estimated_input_tokens": 334954,
+        "provider_usage": null,
+        "sum_request_ms": 118550
+      },
+      "mixed_run": {
+        "wire": 34,
+        "charges": {
+          "task": 32,
+          "transport": 2
+        },
+        "ledger_matches": true,
+        "native_termination": "blocked",
+        "outer_stop": "iteration_limit",
+        "executed_accepts": 3,
+        "last_edit_step": 22,
+        "required_checks_pending": [
+          "cargo test --locked --offline --test coupled_status_visible -q",
+          "cargo test --locked --offline --test coupled_status --test coupled_status_ledger -q"
+        ],
+        "qualified": false
+      },
+      "first_handoff": {
+        "reason_received_verbatim": true,
+        "summary_received_verbatim": false,
+        "named_omitted_field": true,
+        "connected_to_default_and_count": false,
+        "accepted_read_step": 19,
+        "native_read_performed": true,
+        "count_observation_shown_to_both": true
+      },
+      "native_edits_after_fork": [
+        {
+          "step": 22,
+          "target": "src/coupled_status.rs",
+          "outcome": "changed"
+        },
+        {
+          "step": 26,
+          "target": "src/coupled_status.rs",
+          "outcome": "failed"
+        }
+      ],
+      "focused_probes_including_checkpoint": [
+        {
+          "step": 18,
+          "passed": 0,
+          "failed": 3
+        },
+        {
+          "step": 23,
+          "passed": 1,
+          "failed": 2
+        }
+      ],
+      "fixture_changed_after_fork": false,
+      "guide_edited": false,
+      "independent": {
+        "behavior_passed": 15,
+        "behavior_total": 16,
+        "failed_cases": [
+          "null-report-work-missing",
+          "measured-doc-examples"
+        ],
+        "doc_passed": false,
+        "visible_passed": 2,
+        "existing_cli_passed": 3,
+        "authored_tests_passed": 1,
+        "authored_tests_failed": 2,
+        "stock_rust_passed": false,
+        "tui_passed": 27,
+        "python_passed": 114
+      },
+      "supplemental": {
+        "total": 6,
+        "passed": 3,
+        "failed_tests": [
+          "absent_or_null_report_work_is_missing_and_an_empty_array_is_known_zero",
+          "durable_snapshot_wins_and_duplicate_finalized_directory_is_not_double_counted",
+          "unreadable_durable_path_is_not_absent"
+        ]
+      }
+    }
+  },
+  "shared_controls": {
+    "fixture_total": 3,
+    "fixture_passed_by_binary": {
+      "before": 0,
+      "reference": 1,
+      "operator": 1
+    },
+    "supplemental_total": 6,
+    "supplemental_passed_by_binary": {
+      "before": 2,
+      "reference": 5,
+      "operator": 6
+    },
+    "supplemental_sha256": "9d323a88b2ebf58e89de80bd1f0fe61057fad194eda5eb24f1b3cb262e691350"
+  },
+  "limits_of_inference": [
+    "One suffix per arm. The costs and outcomes are descriptive.",
+    "No supplementary result or offline response grants native completion credit."
+  ]
+}
