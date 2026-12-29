@@ -170,6 +170,18 @@ match and others lack one. Different terminology can describe the same logic,
 and matching words can occur in broken code. Use this cue to inspect branches
 and choose tests. It has no effect on acceptance, proof, or the task budget.
 
+For a failing Rust assertion, both roles can see the two scalar values in
+printed order beside the failing test line. Identify which expression
+produced the measured value. For a count, account for each fixture entry,
+including defaults. A null result can come from a lookup of a missing key.
+When the observed source constructs a corresponding JSON object, the Observer
+can compare its visible keys with the test lookup and explain which side to
+check against the task. Confirm the result by running the real command.
+
+On a report turn with every exact check pending and no current check to cite,
+the Coder can see how to carry all plan criteria forward. A pass before the
+last edit belongs in the history. Citing it as current proof still fails.
+
 If the primary Observer proposal appends a replay case and its nested JSON ends with one extra closing brace, framing recovery can remove that byte once. The preceding bytes must be one object with unique keys, and the case must satisfy the native input and target-selection rules. The runtime records the recovery. The original response remains available, and the Coder still decides whether to accept the corrected arguments.
 
 ## Acting on an accepted suggestion

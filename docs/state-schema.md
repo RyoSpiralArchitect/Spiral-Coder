@@ -1754,6 +1754,13 @@ tool result is **`OK: blocked`**, with local `blocked_report` metadata; it is ne
 historical `OK: done` and `OK: blocked` results after resume. Terminal narration
 cannot become evidence for a later completed acceptance item.
 
+On a native report turn, if a declared task has exact checks, all of them
+are pending and there is no citable check, the prompt can display the
+accepted plan's references under `remaining_acceptance`. The example leaves
+`completed_acceptance` and `acceptance_evidence` empty. The Coder still writes
+the report. The runtime validates the returned fields as supplied, including
+when a pre-edit success is cited by command or by ID.
+
 The coupled driver requests one terminal Observer diagnosis (plus the existing
 single schema-repair attempt if needed and budgeted), then stops. No automatic
 Coder continuation follows that report. A human may explicitly resume the same
@@ -2316,6 +2323,19 @@ characters plus an omission marker. Coder and Observer use the operation on
 that line to identify what the test reached and which fixture precondition or
 public behavior still needs checking. A repair attempt or a historical location
 suppresses the view. This projection creates no persistent state or proof.
+
+A native site can also carry `assertion` with `check_call_id`, `left` and
+`right` in the order printed by Rust. The latest correlated failed check
+must contain one complete equality panic for that test name, path and line.
+The comparison only quotes null, boolean and short integer representations.
+For a printed `Null` on the left of a two-key lookup, `assertion.key_difference`
+can name the `asserted_path`, `visible_keys`, `source`, `line` and `read_call_id`.
+It requires a later read of a declared Rust source file and a complete
+`json!` object in the observed lines. Native assembly checks the read body,
+line count and byte count against the workspace and parses at most 64 KiB of
+source. It omits ambiguous matches and never supplies a replacement key.
+Only the check and read receipts persist. These fields confer no authority
+to edit or complete a task.
 
 For a localized panic in a declared Rust test, native prompt assembly can attach
 `authored_test_failure.fixture_context`. It quotes the setup through the panic

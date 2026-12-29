@@ -288,11 +288,15 @@ pub(crate) fn prompt(packet: &Value) -> String {
     } else {
         crate::tui::agent::task_obligations::EXPLICIT_TEST_CASE_GUIDANCE
     };
-    let failure_site_guidance = if brief.authored_test_failure.is_some() {
-        crate::tui::agent::task_obligations::FAILURE_SITE_GUIDANCE
-    } else {
-        ""
-    };
+    let failure_site_guidance = brief.authored_test_failure.map_or(String::new(), |failure| {
+        use crate::tui::agent::task_obligations::{ASSERTION_GUIDANCE, FAILURE_SITE_GUIDANCE};
+        let mut text = FAILURE_SITE_GUIDANCE.to_owned();
+        if failure["sites"].as_array().is_some_and(|sites| sites.iter().any(|s| s["assertion"].is_object())) {
+            text.push_str(ASSERTION_GUIDANCE);
+            text.push_str("In the primary reason, name the mismatched lookup and visible keys when present, and which side needs the next change.\n");
+        }
+        text
+    });
     let fixture_repair = brief
         .authored_test_failure
         .and_then(crate::tui::agent::task_obligations::fixture_repair_prompt)

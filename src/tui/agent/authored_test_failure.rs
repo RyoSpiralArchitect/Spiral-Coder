@@ -6,6 +6,8 @@ use crate::tui::agent::{
     requirement_proof::AuthoredTests,
 };
 
+#[path = "authored_test_failure/assertion.rs"]
+mod assertion;
 #[path = "authored_test_failure/fixture.rs"]
 mod fixture;
 pub(crate) use fixture::GUIDANCE as FIXTURE_CONTEXT_GUIDANCE;
@@ -67,9 +69,23 @@ struct Site {
     test_name: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     current_source_line: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    assertion: Option<assertion::Comparison>,
 }
 
 impl AuthoredTestFailure {
+    pub(in crate::tui::agent) fn has_assertion(&self) -> bool {
+        self.sites.iter().any(|s| s.assertion.is_some())
+    }
+
+    pub(in crate::tui::agent) fn include_assertions(
+        &mut self,
+        messages: &[Value],
+        workspace: &str,
+    ) {
+        assertion::attach(self, messages, workspace);
+    }
+
     pub(in crate::tui::agent) fn include_fixture_context(&mut self, workspace: &str) {
         self.fixture_context = self.sites.iter().find_map(|site| {
             let function = site.test_name.as_deref()?.rsplit("::").next()?;
@@ -300,6 +316,7 @@ impl RecoveryFocus {
                     line,
                     kind,
                     current_source_line: None,
+                    assertion: None,
                     test_name: test_name.map(str::to_owned),
                 });
             }
