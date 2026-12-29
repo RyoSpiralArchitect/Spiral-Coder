@@ -154,6 +154,22 @@ When the last declared artifact is an existing Markdown guide, a high-confidence
 
 The Coder evidence gate accepts its normal path list. When an authored `target_files` entry joins exactly two different paths with `and`, the runtime can also recover the list if both names are declared by the original task and one is the exact mutation target. A declared filename that contains the conjunction stays literal. The normal evidence check still requires a prior observation supporting the mutation target.
 
+On an open work turn after a declared source read, the Coder also sees the
+existing evidence field names before its first edit. The runtime leaves the
+values to the Coder. During diagnosis the Observer can retain the same bounded
+prefix that overlapped the first complete source window when an accepted
+second window continues directly after it. Both headers must agree on line
+and byte counts. A gap or a different size drops the prefix. The Coder already
+has the source in tool messages.
+
+For a short prose list in the human task, `repair_brief.list_review` can
+quote items whose distinct words have no match in the additions or replacements
+of changed source patches. It compares English words of 4 to 48 letters, ignoring
+case and words shared by several items. It appears only when some items have a
+match and others lack one. Different terminology can describe the same logic,
+and matching words can occur in broken code. Use this cue to inspect branches
+and choose tests. It has no effect on acceptance, proof, or the task budget.
+
 If the primary Observer proposal appends a replay case and its nested JSON ends with one extra closing brace, framing recovery can remove that byte once. The preceding bytes must be one object with unique keys, and the case must satisfy the native input and target-selection rules. The runtime records the recovery. The original response remains available, and the Coder still decides whether to accept the corrected arguments.
 
 ## Acting on an accepted suggestion

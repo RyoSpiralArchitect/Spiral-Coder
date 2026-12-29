@@ -2295,6 +2295,82 @@
           "kind": "hint_not_queued"
         }
       ]
+    },
+    {
+      "id": "observer-repeated-closing-pair-read-required",
+      "prompt": "Repair the recovery handoff.",
+      "tags": [
+        "observer",
+        "framing-recovery"
+      ],
+      "coder_messages": [
+        {
+          "role": "user",
+          "content": "Repair the recovery handoff."
+        },
+        {
+          "role": "assistant",
+          "content": "[GOVERNOR BLOCK] New verification failure requires diagnosis."
+        }
+      ],
+      "observer_response": "{\"summary\": \"Read the failed source location.\", \"response_contract\": {\"required\": true, \"focus_axes\": [\"correctness\"]}, \"suggestions\": [{\"kind\": \"read\", \"reason\": \"Diagnose before editing.\", \"confidence\": 0.9, \"suggested_tool\": \"read_file\", \"suggested_args\": {\"path\": \"src/tui/agent/recovery.rs\", \"start_line\": 10, \"end_line\": 30}}]}]}",
+      "checks": [
+        {
+          "kind": "suggestion_parsed"
+        },
+        {
+          "kind": "hint_queued"
+        },
+        {
+          "kind": "contract_queued"
+        },
+        {
+          "kind": "coder_system_contains",
+          "value": "start_line=10"
+        },
+        {
+          "kind": "coder_system_contains",
+          "value": "end_line=30"
+        }
+      ]
+    },
+    {
+      "id": "observer-required-read-range-aliases",
+      "prompt": "Repair the recovery handoff.",
+      "tags": [
+        "observer",
+        "framing-recovery"
+      ],
+      "coder_messages": [
+        {
+          "role": "user",
+          "content": "Repair the recovery handoff."
+        },
+        {
+          "role": "assistant",
+          "content": "[GOVERNOR BLOCK] New verification failure requires diagnosis."
+        }
+      ],
+      "observer_response": "{\"summary\": \"Read the failed source location.\", \"response_contract\": {\"required\": true, \"focus_axes\": [\"correctness\"]}, \"suggestions\": [{\"kind\": \"read\", \"reason\": \"Diagnose before editing.\", \"confidence\": 0.9, \"suggested_tool\": \"read_file\", \"suggested_args\": {\"path\": \"src/tui/agent/recovery.rs\", \"line_start\": 10, \"line_end\": 30}}]}",
+      "checks": [
+        {
+          "kind": "suggestion_parsed"
+        },
+        {
+          "kind": "hint_queued"
+        },
+        {
+          "kind": "contract_queued"
+        },
+        {
+          "kind": "coder_system_contains",
+          "value": "start_line=10"
+        },
+        {
+          "kind": "coder_system_contains",
+          "value": "end_line=30"
+        }
+      ]
     }
   ]
 }

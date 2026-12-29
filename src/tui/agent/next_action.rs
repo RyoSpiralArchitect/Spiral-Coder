@@ -134,6 +134,39 @@ impl Contract {
         tools
     }
 
+    /// The first grounded edit should have the same field names as a retry.
+    /// Do not supply observations or pre-author any of the Coder's claims.
+    pub(super) fn native_turn_prompt(
+        &self,
+        plan: &super::ActivePlan,
+        work: &super::task_obligations::TaskObligations,
+        messages: &[Value],
+    ) -> String {
+        let requirements = &work.task_requirements;
+        let mut prompt = self.turn_prompt(plan, requirements);
+        if self.phase == Phase::Work
+            && self.required_recheck.is_none()
+            && requirements.pending_baselines.is_empty()
+            && requirements.declared
+            && !work.approval_barrier
+            && work.report_repair.is_none()
+            && work
+                .repair_brief
+                .as_ref()
+                .is_some_and(|brief| brief.has_observed_source())
+            && !messages.iter().any(|m| {
+                m["role"] == "system"
+                    && m["content"]
+                        .as_str()
+                        .is_some_and(|s| s.contains(super::MUTATION_EVIDENCE_FORMAT))
+            })
+        {
+            prompt.push_str("\nOnly for an existing-file edit, fill these exact fields from observed evidence before the single tool call. If anything is missing, inspect first.\n");
+            prompt.push_str(super::MUTATION_EVIDENCE_FORMAT);
+        }
+        prompt
+    }
+
     pub(super) fn turn_prompt(&self, plan: &super::ActivePlan, requirements: &Status) -> String {
         let mut prompt = self.prompt();
         if !requirements.declared || self.phase != Phase::Work || self.required_recheck.is_some() {
@@ -232,6 +265,59 @@ impl Contract {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn existing_source_edit_format_appears_once_only_on_an_open_work_turn() {
+        use crate::tui::agent::{task_obligations, ActivePlan, MUTATION_EVIDENCE_FORMAT};
+        let task = json!({"version":1,"requirements":[{"id":"parse","description":"Fix parser",
+            "artifacts":[{"path":"src/lib.rs","kind":"source"}],
+            "checks":[{"command":"cargo test --locked -q"}]}]});
+        let mut m = vec![
+            json!({"role":"user","content":format!("Fix parser.\n<task_requirements>\n{task}\n</task_requirements>")}),
+        ];
+        let projected = |messages: &[Value]| task_obligations::project(messages, None);
+        let unopened = projected(&m);
+        let contract = |n| {
+            Contract::project(
+                Some(n),
+                &unopened.pending_exact_checks,
+                &unopened.task_requirements,
+            )
+        };
+        let format_count =
+            |turn: Contract, work: &task_obligations::TaskObligations, messages: &[Value]| {
+                turn.native_turn_prompt(&ActivePlan::Missing, work, messages)
+                    .matches(MUTATION_EVIDENCE_FORMAT)
+                    .count()
+            };
+        assert_eq!(format_count(contract(6), &unopened, &m), 0);
+        m.extend([
+            json!({"role":"assistant","tool_calls":[{"id":"r","function":{"name":"read_file","arguments":r#"{"path":"src/lib.rs"}"#}}]}),
+            json!({"role":"tool","tool_call_id":"r","content":"[src/lib.rs] (1 lines, 8 bytes)\nfn f(){}"}),
+        ]);
+        let mut observed = projected(&m);
+        assert_eq!(format_count(contract(6), &observed, &m), 1);
+        assert_eq!(format_count(contract(1), &observed, &m), 0);
+        assert_eq!(
+            format_count(
+                contract(6).with_recheck(Some("cargo test --locked -q".into())),
+                &observed,
+                &m
+            ),
+            0
+        );
+        m.push(json!({"role":"system","content":MUTATION_EVIDENCE_FORMAT}));
+        assert_eq!(format_count(contract(6), &observed, &m), 0);
+        m.pop();
+        observed.approval_barrier = true;
+        assert_eq!(format_count(contract(6), &observed, &m), 0);
+        observed.approval_barrier = false;
+        observed
+            .task_requirements
+            .pending_baselines
+            .push("cargo test --locked -q".into());
+        assert_eq!(format_count(contract(6), &observed, &m), 0);
+    }
 
     #[test]
     fn shell_edit_guidance_follows_the_original_file_receipt_obligation() {

@@ -382,7 +382,7 @@ impl RecoveryFocus {
                     // One first source return per task. An additional return
                     // needs an accepted Observer read with new lines in the
                     // same source, in this same failed-check cycle.
-                    if let Some(previous) = &cycle.source_read {
+                    if let Some(previous) = &mut cycle.source_read {
                         if source.path != previous.path
                             || previous.previous_call_id.is_some()
                             || !adds_source_lines(source.lines.clone(), &cycle.source_windows)
@@ -396,11 +396,25 @@ impl RecoveryFocus {
                         if !super::super::observer_continuation::accepted_read_result(message) {
                             continue;
                         }
+                        // Keep the prefix anchored to the first, overlapping
+                        // window. A gap, other intervening window or changed
+                        // header makes this chain unsuitable for joining.
+                        if cycle.source_windows.len() == 2
+                            && previous.lines.end().checked_add(1) == Some(*source.lines.start())
+                            && previous.total_bytes == source.total_bytes
+                            && previous.total_lines == source.total_lines
+                        {
+                            source.preceding_lines = previous.preceding_lines.take();
+                        }
                         source.previous_call_id = Some(previous.read.call_id.clone());
                     } else {
                         if selected_source_read {
                             continue;
                         }
+                        source.preceding_lines = cycle
+                            .source_prefix
+                            .take()
+                            .and_then(|prefix| prefix.adjoining(&source));
                         cycle.source_windows.push(SourceWindow {
                             lines: source.lines.clone(),
                             output: source.read.result,
@@ -469,14 +483,9 @@ impl RecoveryFocus {
                 requirements.as_ref()?,
             )
         });
-        let source_repair = cycle.source_read.map(|source| {
-            SourceRepair::from_read(
-                source,
-                read.result,
-                cycle.source_windows,
-                cycle.source_prefix,
-            )
-        });
+        let source_repair = cycle
+            .source_read
+            .map(|source| SourceRepair::from_read(source, read.result, cycle.source_windows));
         if cycle.earlier_failure.is_none()
             && unittest_comparison.is_none()
             && reported_subtests.is_none()

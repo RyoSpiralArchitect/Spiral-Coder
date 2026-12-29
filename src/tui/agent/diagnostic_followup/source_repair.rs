@@ -1,5 +1,5 @@
 //! Source ranges retained during one baseline diagnosis.
-use super::{read_range, relative_path, PrefixExcerpt, Read, SourcePrefix, ToolCallData};
+use super::{read_range, relative_path, PrefixExcerpt, Read, ToolCallData};
 use serde::Serialize;
 use std::ops::RangeInclusive;
 
@@ -41,6 +41,7 @@ pub(super) struct SourceRead<'a> {
     pub(super) total_lines: usize,
     pub(super) total_bytes: usize,
     pub(super) previous_call_id: Option<String>,
+    pub(super) preceding_lines: Option<PrefixExcerpt>,
 }
 
 impl<'a> SourceRead<'a> {
@@ -66,6 +67,7 @@ impl<'a> SourceRead<'a> {
             total_lines: total,
             total_bytes,
             previous_call_id: None,
+            preceding_lines: None,
         })
     }
 }
@@ -75,9 +77,7 @@ impl SourceRepair {
         source: SourceRead<'_>,
         test_read: &str,
         windows: Vec<SourceWindow<&str>>,
-        prefix: Option<SourcePrefix<'_>>,
     ) -> Self {
-        let preceding_lines = prefix.and_then(|prefix| prefix.adjoining(&source));
         let previous_implementation_read = source
             .previous_call_id
             .as_ref()
@@ -88,7 +88,7 @@ impl SourceRepair {
             previous_read_call_id: source.previous_call_id,
             test_read: test_read.to_owned(),
             implementation_read: source.read.result.to_owned(),
-            preceding_lines,
+            preceding_lines: source.preceding_lines,
             previous_implementation_read,
             total_lines: source.total_lines,
             windows: windows
@@ -137,17 +137,21 @@ impl SourceRepair {
         }
         let (start, end) = read.bounds().ok()?;
         let end = end.min(self.total_lines);
-        let current = &self.windows.first()?.lines;
+        let first = &self.windows.first()?.lines;
         if start > end
             || start > prefix.end_line
             || end < prefix.start_line
             || !(start..=end).all(|line| {
-                (prefix.start_line..=prefix.end_line).contains(&line) || current.contains(&line)
+                (prefix.start_line..=prefix.end_line).contains(&line) || first.contains(&line)
             })
         {
             return None;
         }
-        Some(format!("Requested lines {start}-{end} of {} are already quoted in source_repair.preceding_lines ({}-{}, read {}) and implementation_read (read {}). Use these source bytes to propose a repair, explain which decision is still open, or request a range containing missing lines.", self.path, prefix.start_line, prefix.end_line, prefix.read_call_id, self.read_call_id))
+        let (field, id) = match &self.previous_read_call_id {
+            Some(id) => ("previous_implementation_read", id),
+            None => ("implementation_read", &self.read_call_id),
+        };
+        Some(format!("Requested lines {start}-{end} of {} are already quoted in source_repair.preceding_lines ({}-{}, read {}) and {field} (read {id}). Use these source bytes to propose a repair, explain which decision is still open, or request a range containing missing lines.", self.path, prefix.start_line, prefix.end_line, prefix.read_call_id))
     }
 
     fn source_texts<'a>(&'a self, path: &'a str) -> impl Iterator<Item = &'a str> {

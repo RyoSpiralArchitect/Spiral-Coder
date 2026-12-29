@@ -1234,13 +1234,16 @@ exposes it as `format_recovery` for the shared Web evaluator; TUI records a
 diagnostic even if the action is subsequently rejected. Accepted envelopes keep
 the unmodified original in `Message.raw_content`; rejected ones retain their
 original display text. The
-classification only describes JSON framing. For a single optional read proposal,
+classification describes the presentation repair. For a single read proposal,
 `repeated_read_closers` records removal of one extra trailing `]}` pair after a
-strictly parsed object ending in the same pair. It requires an explicit false
-response contract and preserves the original read arguments. No other recovery
-is applied to that response. Existing suggestion and evidence
-validation still decide whether advice can be forwarded; no new tool authority,
-confidence or native proof is stored.
+strictly parsed object ending in the same pair. It preserves the explicit boolean
+`response_contract.required` and the original read arguments. No other recovery
+is applied to that response. Separately, `read_bounds_aliases` renames the
+complete `line_start` and `line_end` pair to `start_line` and `end_line` only on
+one read with an explicit boolean contract and a nonempty path. It requires
+valid inclusive bounds and no other argument keys. Mixed, incomplete and
+unknown keys fail validation before selection. The original reply remains
+available. Neither recovery grants permission or supplies native proof.
 `TuiReplayCheck` also supports `suggestion_not_parsed` and `hint_not_queued`
 assertions so malformed-response fixtures verify refusal, rather than merely
 matching text. Existing positive checks retain their meaning.
@@ -1640,7 +1643,12 @@ plain `tests/<name>.rs` path under a real tests directory in the runtime workspa
 The advisory evaluator never opens a workspace supplied by an Observer packet.
 The hint identifies a missing test before the dependent check. For a requested
 guide with observed examples, it also suggests capturing actual command output
-from the authored test before the final edit. It retires once the relevant
+from the authored test before the final edit. Once that test has a native edit
+and exists as a regular file, `output_probe` can name a single-target offline
+Cargo command with `-- --nocapture`. Its `current_success` comes from the same
+current command receipts as the acceptance report. A successful process may
+have printed no examples. The probe never substitutes for the exact commands.
+The hint retires once the relevant
 artifacts have native edits. No read, write, verification or approval is granted.
 
 For oversized single Coder reads, `read_window_selected` records the call ID,

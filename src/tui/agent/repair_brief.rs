@@ -4,6 +4,7 @@ use super::{evidence_packet::ExecutionPacket, requirement_proof};
 use serde::Serialize;
 use serde_json::Value;
 
+mod list_review;
 mod prior_controls;
 
 #[derive(Debug, Serialize)]
@@ -13,8 +14,16 @@ pub(crate) struct RepairBrief {
     latest_successful_edit: Option<Value>,
     recent_check_failures: Vec<CheckFailure>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    list_review: Option<list_review::Review>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     prior_controls: Option<prior_controls::PriorControls>,
     instruction: &'static str,
+}
+
+impl RepairBrief {
+    pub(super) fn has_observed_source(&self) -> bool {
+        !self.observed_sources.is_empty()
+    }
 }
 
 #[derive(Debug, Serialize)]
@@ -72,6 +81,7 @@ pub(super) fn project(
         );
     Some(RepairBrief {
         prior_controls: prior_controls::project(messages, evidence, test_cmd, tool_root, &source_artifacts),
+        list_review: list_review::project(root, evidence, &source_artifacts),
         source_artifacts,
         observed_sources,
         latest_successful_edit,

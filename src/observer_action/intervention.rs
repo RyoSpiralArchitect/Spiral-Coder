@@ -242,11 +242,13 @@ pub(crate) fn prompt(packet: &Value) -> String {
             } else {
                 ""
             };
-            let preceding = if read["preceding_lines"].is_object() {
+            let preceding = if read["preceding_lines"].is_object() && read["previous_read_call_id"].is_string() {
+                "The native windows in order are preceding_lines, previous_implementation_read and implementation_read. Compare the earlier and later branches together before requesting more source. "
+            } else if read["preceding_lines"].is_object() {
                 "Use preceding_lines together with implementation_read. Both contain native source. Request a further read only for a missing region. "
             } else { "" };
             format!(
-                "{additional}{preceding}{} Quote the invariant to preserve in the primary reason. If the observed window supports the repair, propose one exact patch_file with kind=edit and unique search and replacement bytes from the source. Copy reused identifiers verbatim from the current source reads. If a binding is still missing, ask for the region that declares it. Cite the failed check and read IDs in based_on.\n",
+                "{additional}{preceding}{} Quote the invariant to preserve in the primary reason. For one grounded change, propose one exact patch_file with kind=edit and unique search and replacement bytes from the source. When separate branches need edits, name each site and its control in reason, even if only one patch fits. Copy reused identifiers verbatim from the current source reads. If a binding is still missing, ask for the region that declares it. Cite the failed check and read IDs in based_on.\n",
                 crate::tui::agent::task_obligations::SOURCE_REPAIR_GUIDANCE
             )
         });

@@ -539,6 +539,65 @@ fn previously_returned_prefix_supplies_the_observers_missing_range() {
 }
 
 #[test]
+fn accepted_continuation_keeps_the_prefix_attached_to_the_first_window_only() {
+    let lines: Vec<String> = (1..=540)
+        .map(|n| format!("value_{n:03} = 'source line {n:03}'\r\n"))
+        .collect();
+    for (start, changed, keep) in [(380, false, true), (381, false, false), (380, true, false)] {
+        let mut trace = Trace::new();
+        add_source_contract(&mut trace, CHECK);
+        std::fs::write(trace.path.join(SOURCE), lines.concat()).unwrap();
+        trace.fail("failed", 2, "0.01");
+        trace.read("test");
+        read_source(&mut trace, "prefix", json!({"path":SOURCE}));
+        read_source(
+            &mut trace,
+            "first",
+            json!({"path":SOURCE,"start_line":180,"end_line":379}),
+        );
+        let initial = json!(trace.view().unwrap())["source_repair"]["preceding_lines"].clone();
+        assert_eq!(initial["end_line"], 179);
+        if changed {
+            std::fs::write(
+                trace.path.join(SOURCE),
+                format!("{}extra = 1\n", lines.concat()),
+            )
+            .unwrap();
+        }
+        accepted_source_read(&mut trace, "next", start, 532);
+        let followup = trace.view().unwrap();
+        let view = json!(followup);
+        let source = &view["source_repair"];
+        assert_eq!(source["previous_read_call_id"], "first");
+        assert_eq!(source["read_call_id"], "next");
+        if !keep {
+            assert!(source["preceding_lines"].is_null());
+            continue;
+        }
+        assert_eq!(source["preceding_lines"], initial);
+        let issue = |first| {
+            followup.covered_source_read(
+                &json!({"path":SOURCE,"start_line":first,"end_line":203}),
+                trace.root().unwrap(),
+            )
+        };
+        let covered = issue(130).unwrap();
+        assert!(covered.contains("previous_implementation_read") && covered.contains("first"));
+        assert!(issue(10).is_none());
+        let coder =
+            agent::task_obligations::prompt(&trace.messages, Some(CHECK), trace.root()).unwrap();
+        assert!(
+            !coder.contains("value_145 ="),
+            "Coder already has the source text"
+        );
+        let prompt = crate::observer_action::intervention::prompt(
+            &json!({"task_obligations":{"diagnostic_followup":view}}),
+        );
+        assert!(prompt.contains("previous_implementation_read"));
+    }
+}
+
+#[test]
 fn edited_overlap_cannot_join_the_clipped_prefix_to_a_later_read() {
     let mut trace = Trace::new();
     add_source_contract(&mut trace, CHECK);

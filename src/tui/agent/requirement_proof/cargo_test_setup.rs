@@ -12,6 +12,14 @@ pub(in crate::tui::agent) struct CargoTestSetup {
     cargo_target: String,
     missing_on_disk: bool,
     example_output_requested: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    output_probe: Option<OutputProbe>,
+}
+
+#[derive(Debug, Serialize)]
+struct OutputProbe {
+    command: String,
+    current_success: bool,
 }
 
 fn valid_name(name: &str) -> bool {
@@ -119,11 +127,21 @@ impl CargoTestSetup {
             Ok(meta) if meta.is_file() && !pending.contains(path) && examples => false,
             _ => return None,
         };
+        // Keep this separate from required checks. A successful command can
+        // still print nothing, or exercise the wrong example.
+        let output_probe = (examples && !missing && name.len() <= 128).then(|| {
+            let command = format!("cargo test --locked --offline --test {name} -q -- --nocapture");
+            OutputProbe {
+                current_success: work.current_commands.contains(&command),
+                command,
+            }
+        });
         Some(Self {
             test_path: path.clone(),
             cargo_target: name.to_owned(),
             missing_on_disk: missing,
             example_output_requested: examples,
+            output_probe,
         })
     }
 }
@@ -203,9 +221,38 @@ mod tests {
         );
         let setup = json!(edited.task_requirements.cargo_test_setup);
         assert_eq!(setup["missing_on_disk"], false);
+        let probe = "cargo test --locked --offline --test added -q -- --nocapture";
+        assert_eq!(
+            setup["output_probe"],
+            json!({"command":probe,"current_success":false})
+        );
+        assert!(task_obligations::cargo_setup_guidance(&setup).contains("output_probe.command"));
         assert!(task_obligations::cargo_setup_guidance(&setup).contains("--nocapture"));
         assert!(!task_obligations::cargo_setup_guidance(&setup).contains("Create the scoped test"));
         assert_eq!(edited.pending_exact_checks, [CHECK]);
+        m.extend([
+            json!({"role":"assistant","tool_calls":[{"id":"probe","function":{"name":"exec","arguments":json!({"command":probe}).to_string()}}]}),
+            json!({"role":"tool","tool_call_id":"probe","content":format!("OK (exit_code: 0)\ncwd: {}\nstdout:\nrunning 1 test\ntest result: ok. 1 passed; 0 failed",root.unwrap())}),
+        ]);
+        let measured = task_obligations::project_at(&m, None, root);
+        let setup = json!(measured.task_requirements.cargo_test_setup);
+        assert_eq!(setup["output_probe"]["current_success"], true);
+        assert!(!task_obligations::cargo_setup_guidance(&setup).contains("output_probe.command"));
+        assert_eq!(measured.pending_exact_checks, [CHECK]);
+        assert_eq!(
+            measured.task_requirements.pending_artifact_paths,
+            ["guide.md"]
+        );
+        m.extend([
+            json!({"role":"assistant","tool_calls":[{"id":"write2","function":{"name":"write_file",
+                "arguments":json!({"path":TEST,"content":format!("{body}\n")}).to_string()}}]}),
+            json!({"role":"tool","tool_call_id":"write2","content":"OK: wrote 'tests/added.rs' (23 bytes)"}),
+        ]);
+        let stale = task_obligations::project_at(&m, None, root);
+        assert_eq!(
+            json!(stale.task_requirements.cargo_test_setup)["output_probe"]["current_success"],
+            false
+        );
     }
 
     #[test]
