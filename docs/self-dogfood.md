@@ -284,6 +284,13 @@ or provider calls. The live reset has a separate 60-second pre-start bound;
 verifier resets count against the declared evaluation deadline.
 This lane targets the `spiral-coder` package; it is not a general workspace cleaner.
 
+For an isolated replay, give the candidate a fresh temporary target directory
+outside the workspace. Keep it through both iterations and the last check of
+[Cargo inputs](cargo-inputs.md). Save the executor, candidate patch, reports,
+logs and any binaries needed for independent scoring outside that directory.
+The owner can then discard the temporary build tree. Give the reference and
+the independent audit their own targets to keep their outputs separate.
+
 Older frozen drivers retain their original behavior and receipts. In particular,
 the [first visible episodes](evals/2026-10-26-visible-regression/README.md#post-run-build-provenance-limitation)
 used the earlier shared-cache behavior and were not rerun after this correction.

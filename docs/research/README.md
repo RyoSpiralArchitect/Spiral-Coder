@@ -2,6 +2,9 @@
 
 [Documentation](../README.md) · [Use Spiral-Coder](../getting-started.md)
 
+For the complete [evaluation archive](https://github.com/RyoSpiralArchitect/Spiral-Coder/tree/main/docs/evals)
+and the nested Rust projects used in live evaluations, use a Git checkout.
+
 The research unit is **Coder + Observer together**. We study how the execution
 harness helps that pair diagnose failures, preserve the original task, make a
 useful edit and verify it. Separate contexts, tool execution and an authored

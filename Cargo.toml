@@ -4,6 +4,16 @@ version = "0.2.0"
 edition = "2021"
 description = "Provider-abstracted chat runtime (CLI + local UI)"
 license = "Apache-2.0"
+repository = "https://github.com/RyoSpiralArchitect/Spiral-Coder"
+# Keep the README image and the two archived inputs compiled into Rust tests.
+exclude = [
+    "/docs/*.png",
+    "/docs/screenshots/**",
+    "!/docs/screenshots/spiral-coder-overview.png",
+    "/docs/evals/**",
+    "!/docs/evals/2026-10-29-observer-closeout/interruption-r8.json",
+    "!/docs/evals/2026-11-11-coupled-status/s5-checklist/plan-format-rejection.json",
+]
 
 [dependencies]
 anyhow = "1"
@@ -31,8 +41,12 @@ clipboard-win = "5"
 [dev-dependencies]
 httpmock = "0.7"
 
+[profile.dev]
+# Keep source locations in backtraces and incremental builds for edit cycles.
+debug = "line-tables-only"
+
 [profile.release]
-opt-level = 3
-lto = "thin"
+opt-level = "s"
+lto = "fat"
 codegen-units = 1
 strip = true

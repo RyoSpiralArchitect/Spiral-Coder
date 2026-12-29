@@ -524,10 +524,8 @@ mod tests {
     #[test]
     fn exact_configured_fixture_chains_keep_their_verification_authority() {
         for fixture in [
-            include_str!(
-                "../../../tests/fixtures/runtime-self-fix-observer-rules/.spiral-coder.md"
-            ),
-            include_str!("../../../tests/fixtures/runtime-self-fix-pr-ready/.spiral-coder.md"),
+            include_str!("../../../tests/fixtures/packaged/observer-rules.md"),
+            include_str!("../../../tests/fixtures/packaged/pr-ready.md"),
         ] {
             let command = fixture
                 .lines()

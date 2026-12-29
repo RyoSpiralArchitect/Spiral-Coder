@@ -176,9 +176,7 @@ fn auto_test_markers_require_correlated_successful_file_edit() {
 fn configured_composite_reruns_preserve_auto_test_proof_only_when_not_failed() {
     for (fixture, inferred_verification) in [
         (
-            include_str!(
-                "../../../tests/fixtures/runtime-self-fix-observer-rules/.spiral-coder.md"
-            ),
+            include_str!("../../../tests/fixtures/packaged/observer-rules.md"),
             false,
         ),
         (

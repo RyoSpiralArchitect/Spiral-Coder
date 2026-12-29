@@ -97,6 +97,18 @@ A source install provides `spiral-coder`; it does not replace npm's bundled
 `spiral` runtime. To run the current checkout directly, use
 `cargo run --locked -- tui --provider gemini -C /path/to/your-project`.
 
+Development and test builds keep incremental compilation and source locations
+for backtraces. For a debugger session with local variables, run
+`CARGO_PROFILE_DEV_DEBUG=2 cargo build --locked`. For a one-off check in a
+fresh checkout, `CARGO_INCREMENTAL=0 cargo test --locked --all-targets`
+avoids saving incremental state. Repeated edits take longer with that setting.
+
+Release builds optimize for size and use full link-time optimization.
+The Cargo package keeps the README image and the archived inputs compiled
+into the Rust tests. Use a Git checkout for the [full evaluation history](research/README.md).
+Cargo omits nested projects. The model-free suite compares the four files
+shipped in `tests/fixtures/packaged/` with their originals in those projects.
+
 Run the model-free suite before contributing:
 
 ```sh
