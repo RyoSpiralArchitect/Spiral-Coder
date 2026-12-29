@@ -306,7 +306,7 @@ pub(super) fn finalize_observer_next_action_suggestion(app: &mut App) {
         app.observer.messages[idx].content =
             suggestion::format_observer_suggestion_envelope(parsed);
         if test_recipe_retained {
-            app.observer.push_tool("(next-action) The test edit supplied a path alone. Its explanation was retained as advice without a tool call.".into());
+            app.observer.push_tool("(next-action) The test proposal lacked a usable edit. Its explanation was retained as advice without a tool call.".into());
         }
         let terminal = app
             .observer_assist_request

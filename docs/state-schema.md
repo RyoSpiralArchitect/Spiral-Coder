@@ -1604,9 +1604,13 @@ consumer. They establish neither name resolution nor runtime reachability.
 Test design guidance asks both roles to preserve declared path names when
 exercising filesystem type validation, so a naming rule cannot mask the fault.
 An Observer reply with a path-only edit for a declared test can be projected
-to `clarify` when the Coder has an eligible work turn. The response marks
-`test_recipe_retained` and the TUI keeps the raw envelope. The delivered
-advice carries the original reason and confidence with empty tool arguments.
+to `clarify` when the Coder has an eligible work turn. The same applies to
+a whole-file Rust test proposal whose literal content fails to parse as a
+Rust file with at least one item. The response marks `test_recipe_retained`
+and the TUI keeps the raw envelope. The delivered advice carries the original
+reason and confidence with empty tool arguments, no response contract and
+no dispatchable edit. A subsequent Coder edit passes the usual native gates.
+Parsing an item establishes neither test registration nor test success.
 
 A native Observer observation is scoped to the first Coder response after
 delivery. It binds the accepted tool and exact arguments in memory. A plan

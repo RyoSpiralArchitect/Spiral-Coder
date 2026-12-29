@@ -152,16 +152,19 @@ impl TaskObligations {
             .then_some(path)
     }
 
-    pub(crate) fn can_offer_test_recipe(&self, path: &str, remaining: Option<usize>) -> bool {
-        self.required_diagnostic_read.is_none()
+    pub(crate) fn declares_test(&self, path: &str) -> bool {
+        self.task_requirements
+            .authored_tests
+            .as_ref()
+            .is_some_and(|tests| tests.contains(path))
+    }
+
+    pub(crate) fn can_offer_test_recipe(&self, remaining: Option<usize>) -> bool {
+        !self.approval_barrier
+            && self.required_diagnostic_read.is_none()
             && self.required_recheck.is_none()
             && self.report_repair.is_none()
             && remaining.is_none_or(|requests| self.coder_turn(requests) == CoderTurn::Work)
-            && self
-                .task_requirements
-                .authored_tests
-                .as_ref()
-                .is_some_and(|tests| tests.contains(path))
     }
 
     pub(crate) fn coder_turn(&self, remaining: usize) -> CoderTurn {

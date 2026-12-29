@@ -2138,6 +2138,70 @@
           "value": "cargo test --locked --bin spiral-coder -q"
         }
       ]
+    },
+    {
+      "id": "observer-rust-test-prose-stays-advice",
+      "prompt": "Add a CLI regression test.",
+      "tags": [
+        "tui",
+        "observer",
+        "test-recipe"
+      ],
+      "reason_hint": "incomplete_task",
+      "coder_messages": [
+        {
+          "role": "user",
+          "content": "Add a CLI regression test.\nAllowed paths only:\n- tests/ledger.rs\n\n<task_requirements>\n{\"version\":1,\"requirements\":[{\"id\":\"parent\",\"description\":\"Run a valid fixture first, then change just the parent ID and assert rejection.\",\"artifacts\":[{\"path\":\"tests/ledger.rs\",\"kind\":\"test\"}],\"checks\":[{\"command\":\"cargo test --test ledger\"}]}]}\n</task_requirements>"
+        },
+        {
+          "role": "assistant",
+          "content": "[GOVERNOR BLOCK] The required test file still needs to be written."
+        }
+      ],
+      "session_messages": [
+        {
+          "role": "user",
+          "content": "Add a CLI regression test.\nAllowed paths only:\n- tests/ledger.rs\n\n<task_requirements>\n{\"version\":1,\"requirements\":[{\"id\":\"parent\",\"description\":\"Run a valid fixture first, then change just the parent ID and assert rejection.\",\"artifacts\":[{\"path\":\"tests/ledger.rs\",\"kind\":\"test\"}],\"checks\":[{\"command\":\"cargo test --test ledger\"}]}]}\n</task_requirements>"
+        }
+      ],
+      "work_budget": {
+        "request_limit": 16,
+        "observer_reserved_requests": 4
+      },
+      "observer_response": {
+        "summary": "Create tests/ledger.rs.",
+        "response_contract": {
+          "required": true
+        },
+        "suggestions": [
+          {
+            "kind": "edit",
+            "reason": "Run a valid fixture first, then change just the parent ID and assert rejection.",
+            "confidence": 0.92,
+            "suggested_tool": "write_file",
+            "suggested_args": {
+              "path": "tests/ledger.rs",
+              "content": "Author the complete CLI test file using the repository's existing fixtures."
+            }
+          }
+        ]
+      },
+      "checks": [
+        {
+          "kind": "suggestion_parsed"
+        },
+        {
+          "kind": "hint_queued"
+        },
+        {
+          "kind": "observer_tool_contains",
+          "value": "retained as advice without a tool call"
+        },
+        {
+          "kind": "coder_system_contains",
+          "value": "Run a valid fixture first, then change just the parent ID and assert rejection."
+        }
+      ]
     }
   ]
 }

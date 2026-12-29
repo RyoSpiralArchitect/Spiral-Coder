@@ -387,7 +387,7 @@ fn build_next_action_body(
     view["task_horizon"] = crate::observer_action::strategy::general_horizon(packet);
     format!(
         "This is intervention mode, not critique.\n\
-Tool calls, code changes, and diff application are forbidden.\n\
+Propose actions in JSON only. You cannot execute them. On accept the runtime can dispatch your exact arguments. For write_file supply the entire literal file. If you have only a test design or instructions, use kind=clarify with no tool and empty suggested_args, and put the scenario in reason.\n\
 {verification_hint}Connect the primary action to the human goal.\n\
 Write explanations in {lang_name}. Preserve enum values, tool names and paths. Return JSON only.\n\n\
 Output JSON Schema (return an instance, not this schema):\n\

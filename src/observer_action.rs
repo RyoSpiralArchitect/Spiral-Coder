@@ -139,12 +139,22 @@ pub(crate) fn resolve_advice(
         .as_ref()
         .and_then(suggestion::primary_suggestion)
         .cloned();
-    let test_recipe_retained = envelope.as_mut().is_some_and(|env| {
-        test_recipe::keep_as_advice(env, messages, test_command, tool_root, remaining)
+    let work = std::cell::OnceCell::new();
+    let recipe = envelope.as_mut().map_or(Ok(false), |env| {
+        test_recipe::keep_as_advice(
+            env,
+            || {
+                work.get_or_init(|| {
+                    agent::task_obligations::project_advisory(messages, test_command, tool_root)
+                })
+            },
+            tool_root,
+            remaining,
+        )
     });
+    let test_recipe_retained = matches!(recipe, Ok(true));
     let advisory = test_recipe_retained
         .then(|| serde_json::to_string(&envelope).expect("test advisory serializes"));
-    let work = std::cell::OnceCell::new();
     let rejection = validate_action(
         advisory.as_deref().unwrap_or(raw),
         messages,
@@ -152,7 +162,8 @@ pub(crate) fn resolve_advice(
         tool_root,
         remaining,
         &work,
-    );
+    )
+    .or_else(|| recipe.err().map(Rejection::from));
     let (mut issue, reread_handoff) = match rejection {
         Some(rejection) => (Some(rejection.reason), rejection.handoff),
         None => (None, None),
