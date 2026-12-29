@@ -384,14 +384,13 @@ pub fn done_tool_def(base_url: &str) -> serde_json::Value {
         "type": "function",
         "function": {
             "name": "done",
-            "description": "Signal that the task is complete and end the agent loop. \
-                            Use only after verifying with commands/tests.",
+            "description": "Report verified completion or explain a blocker with remaining_acceptance and concrete next_steps.",
             "parameters": {
                 "type": "object",
                 "properties": {
                     "summary": {
                         "type": "string",
-                        "description": "Brief [DONE] summary: what was built/changed and where it lives."
+                        "description": "Summarize changes and actual verification results. State any blocker and unfinished work."
                     },
                     "completed_acceptance": {
                         "type": "array",

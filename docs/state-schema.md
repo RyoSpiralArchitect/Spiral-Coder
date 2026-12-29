@@ -1421,8 +1421,12 @@ directory names. Web working-directory markers preserve the command's exit
 status. When either receipt lacks a directory, a later execution of the same
 command supersedes the earlier receipt. Check IDs require a new root-scoped
 success after a rerun in a different or unknown directory.
-An evidence row can use `command: "@required-1"` to select that original command. Coder,
-Observer and blocked-report validation resolve the same table while retaining
+An evidence row may use an ID prefixed by `@` to select its command only while
+the ID is citable. Report guidance and repair hints use the same live list.
+When it is empty, both explicitly state that no ID can be cited. Each
+criterion belongs to exactly one of the two acceptance lists. If every
+criterion remains, the completed and evidence arrays must both be empty.
+Coder, Observer and blocked-report validation resolve the same table while retaining
 the authored arguments and criterion mapping. A failed rerun, later mutation
 or new human task changes which checks are citable. A literal successful
 command beginning with `@` keeps its literal meaning. Requested command names

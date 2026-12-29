@@ -243,3 +243,77 @@ fn coder_and_observer_schemas_offer_the_same_short_citations() {
         assert!(!choices.to_string().contains(&command));
     }
 }
+
+#[test]
+fn report_guidance_cannot_offer_a_stale_check_id_after_an_edit() {
+    let first = "cargo test --test visible";
+    let second = "cargo test --test extra";
+    let mut m = vec![
+        json!({"role":"user","content":format!("Repair the source.\n<task_requirements>\n{}\n</task_requirements>",
+        json!({"version":1,"requirements":[{"id":"repair","description":"Fix and test",
+            "artifacts":[{"path":"src/main.rs","kind":"source"}],
+            "checks":[{"command":first},{"command":second}]}]}))}),
+    ];
+    let plan = PlanBlock {
+        goal: "Repair the source".into(),
+        steps: vec!["Inspect".into(), "Edit".into(), "Verify".into()],
+        acceptance_criteria: vec!["Behavior repaired".into(), "Checks pass".into()],
+        risks: "regression".into(),
+        assumptions: "source exists".into(),
+    };
+    result(&mut m, "exec", json!({"command":first}), SUCCESS);
+    result(
+        &mut m,
+        "patch_file",
+        json!({"path":"src/main.rs","search":"old","replace":"new"}),
+        "OK: patched 'src/main.rs'",
+    );
+    let old = json!([{"criterion":"acceptance 1","command":"@required-1"}]);
+    for pass_second in [false, true] {
+        if pass_second {
+            result(&mut m, "exec", json!({"command":second}), SUCCESS);
+        }
+        let evidence = CurrentEvidence::from_native(&m, None, Some(WORKSPACE));
+        assert!(resolve_evidence(&old, &evidence).is_err());
+        let hint = hint(Some(&plan), &evidence);
+        assert!(!hint.contains("@required-1"));
+        assert!(hint.contains("exactly once"));
+        let mut obligations = task_obligations::project_advisory(&m, None, Some(WORKSPACE));
+        obligations.acceptance_criteria = criteria(Some(&plan));
+        for endpoint in [
+            "https://api.openai.com/v1",
+            "https://generativelanguage.googleapis.com/v1beta/openai",
+        ] {
+            let mut tools = json!([super::super::done_tool_def(endpoint)]);
+            super::super::acceptance_schema::bind(
+                &mut tools,
+                Some(&plan),
+                &evidence.commands,
+                &evidence.citable_checks,
+            );
+            let mut schemas = crate::tui::suggestion::tool_schemas_for(endpoint);
+            obligations.bind_observer_tools(&mut schemas);
+            let done = schemas
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|t| t["name"] == "done")
+                .unwrap();
+            let coder = &tools[0]["function"]["parameters"]["properties"]["acceptance_evidence"];
+            assert_eq!(
+                coder,
+                &done["parameters"]["properties"]["acceptance_evidence"]
+            );
+            let text = coder.to_string();
+            assert!(!text.contains("@required-1"));
+            assert_eq!(text.contains("@required-2"), pass_second);
+            assert!(
+                text.contains("completed_acceptance=[]") && text.contains("acceptance_evidence=[]")
+            );
+            assert_eq!(
+                text.contains("No check ID is currently citable"),
+                !pass_second
+            );
+        }
+    }
+}
